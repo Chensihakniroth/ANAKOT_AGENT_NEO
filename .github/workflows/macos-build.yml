@@ -1,0 +1,115 @@
+name: macOS build
+
+# Builds the Anakot-Setup.dmg macOS bootstrap installer on a free GitHub-hosted
+# Apple Silicon runner, with NO Apple signing credentials.
+#
+# Why this exists: bootstrap-installer-build.yml is the real, signed, notarized
+# macOS lane, but it pins Blacksmith runners (blacksmith-12vcpu-macos-latest) and
+# requires the CSC_LINK / APPLE_API_KEY_* secrets in the release-signing
+# environment. A fork without the Blacksmith app installed can schedule nothing
+# from it, so this lane runs the identical build on `macos-15` and uploads the
+# dmg as a run artifact instead of publishing anything.
+#
+# The dmg is UNSIGNED: Gatekeeper blocks the first launch until the user
+# right-clicks Open, or runs `xattr -dr com.apple.quarantine` on the app.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit, branch or tag to build
+        required: true
+        default: main
+      pin_branch:
+        description: Branch the installer follows at install time (ANAKOT_BUILD_PIN_BRANCH)
+        required: true
+        default: main
+      pin_commit:
+        description: Optional commit pin baked in instead (ANAKOT_BUILD_PIN_COMMIT)
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: macos-build-${{ github.run_id }}
+  cancel-in-progress: false
+
+env:
+  ANAKOT_BUILD_PIN_BRANCH: ${{ inputs.pin_branch }}
+  ANAKOT_BUILD_PIN_COMMIT: ${{ inputs.pin_commit }}
+  CARGO_INCREMENTAL: '0'
+  SCCACHE_DISABLE: '1'
+
+jobs:
+  macos-arm64:
+    name: Anakot-Setup.dmg (macos arm64, unsigned)
+    # macos-14 and newer are Apple Silicon; macOS is Tier 1 on arm64 only.
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+
+      - name: Isolate the PM home
+        # setup-pm passes --home "$ANAKOT_HOME"; unset, that resolves to the
+        # checkout and the toolchain lands inside the repo. runner.temp is only
+        # usable from a step, never job-level env, so export it here.
+        run: echo "ANAKOT_HOME=$RUNNER_TEMP/anakot-home" >> "$GITHUB_ENV"
+
+      - uses: ./.github/actions/setup-pm
+        with:
+          toolchain: node
+          cache: false
+          cache-node: false
+
+      - name: Fresh cache dirs
+        run: |
+          {
+            echo "CARGO_HOME=$RUNNER_TEMP/cargo-home"
+            echo "CARGO_TARGET_DIR=$RUNNER_TEMP/target"
+            echo "pnpm_config_cache_dir=$RUNNER_TEMP/pnpm-cache"
+          } >> "$GITHUB_ENV"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Select the newest Xcode available
+        # The macOS 26 layered icon needs actool >= 26; below that Tauri only
+        # warns and ships the .icns alone. Cosmetic, so never fail the build.
+        run: |
+          xcode="$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)"
+          if [ -z "$xcode" ]; then
+            echo "::warning::no Xcode on this runner; the layered icon will be skipped"
+            exit 0
+          fi
+          echo "DEVELOPER_DIR=$xcode/Contents/Developer" >> "$GITHUB_ENV"
+          export DEVELOPER_DIR="$xcode/Contents/Developer"
+          echo "using $xcode"
+          actool --version | plutil -convert json -o - -- - 2>/dev/null || actool --version
+
+      - name: Build the app and dmg
+        run: |
+          rustup target add aarch64-apple-darwin
+          pnpm install --frozen-lockfile --filter "{./apps/bootstrap-installer}..."
+          cd apps/bootstrap-installer
+          pnpm exec tauri build --target aarch64-apple-darwin --bundles app,dmg
+
+      - name: Stage the dmg
+        run: |
+          shopt -s nullglob
+          dmgs=("$CARGO_TARGET_DIR"/aarch64-apple-darwin/release/bundle/dmg/*.dmg)
+          if [ ${#dmgs[@]} -ne 1 ]; then
+            echo "::error::expected exactly one dmg, found ${#dmgs[@]}"
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "${dmgs[0]}" "$RUNNER_TEMP/out/Anakot-Setup.dmg"
+          ls -lh "$RUNNER_TEMP/out/Anakot-Setup.dmg"
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a  # v7.0.1
+        with:
+          name: Anakot-Setup-macos-arm64-unsigned
+          path: ${{ runner.temp }}/out/Anakot-Setup.dmg
+          if-no-files-found: error
