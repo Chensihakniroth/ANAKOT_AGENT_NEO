@@ -90,11 +90,18 @@ jobs:
           actool --version | plutil -convert json -o - -- - 2>/dev/null || actool --version
 
       - name: Build the app and dmg
+        # The icon list drops icons/icon.icon. That Icon Composer package makes
+        # Tauri invoke actool for Assets.car, and it fails to emit one on the
+        # macos-15 image ("actool did not generate Assets.car file") even with
+        # Xcode 26 selected — after Rust has already compiled. icons/icon.icns
+        # still becomes the app icon; the macOS 26 layered variant is the only
+        # loss.
         run: |
           rustup target add aarch64-apple-darwin
           pnpm install --frozen-lockfile --filter "{./apps/bootstrap-installer}..."
           cd apps/bootstrap-installer
-          pnpm exec tauri build --target aarch64-apple-darwin --bundles app,dmg
+          pnpm exec tauri build --target aarch64-apple-darwin --bundles app,dmg \
+            -c '{"bundle":{"icon":["icons/32x32.png","icons/128x128.png","icons/128x128@2x.png","icons/icon.icns","icons/icon.ico"]}}'
 
       - name: Stage the dmg
         run: |
