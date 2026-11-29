@@ -457,11 +457,16 @@ def return_to_args(*, op: Optional[str] = None) -> dict[str, Any]:
     can send the browser back to the app that asked for the connection.
 
     Only the desktop registers a URL scheme for that return, so every other surface sends neither
-    field and keeps the vendor's own done page. The dev build registers ``anakot-dev://`` instead, and
-    announces itself to its backend with ``ANAKOT_DESKTOP_DEV_SERVER``."""
+    field and keeps the vendor's own done page.
+
+    ``return_to`` is a WIRE value, not a brand: the connector gateway validates it against its own
+    allowlist and answers 400 ``invalid_value`` (``path: ["returnTo"]``) for anything else. The hosted
+    gateway still names the desktop ``hermes-desktop``, so the fork sends those values until the
+    service accepts the Anakot ones — sending ``anakot-desktop`` here is what bricks the
+    Capabilities-tab Connect button, because the agent path omits the field entirely."""
     if session_platform() != "desktop":
         return {}
-    target = "anakot-desktop-dev" if os.environ.get("ANAKOT_DESKTOP_DEV_SERVER") else "anakot-desktop"
+    target = "hermes-desktop-dev" if os.environ.get("ANAKOT_DESKTOP_DEV_SERVER") else "hermes-desktop"
     return {"return_to": target, "op": op} if op else {"return_to": target}
 
 

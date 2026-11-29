@@ -23,8 +23,11 @@ CONNECTOR_FILE_MAX_BYTES = 20 * 1024 * 1024
 # INITIALIZING and INITIATED both arrive as `pending`). Present only once the session binds an
 # account; a value outside this set is a contract break and fails validation.
 ConnectionStatus = Literal["pending", "active", "failed", "expired", "revoked", "inactive"]
-# Where the vendor's done page sends the browser after consent; the dev desktop registers anakot-dev://.
-ConnectorReturnTarget = Literal["anakot-desktop", "anakot-desktop-dev", "portal"]
+# Where the vendor's done page sends the browser after consent. These are WIRE values, not branding:
+# the connector gateway validates them against its own allowlist and answers 400 `invalid_value` for
+# anything else. The hosted gateway still names the desktop `hermes-desktop`, so the upstream spelling
+# stays here even though the app's own URL scheme is `anakot://`.
+ConnectorReturnTarget = Literal["hermes-desktop", "hermes-desktop-dev", "portal"]
 # Who asked for a connect, so the gateway can attribute each minted link. The gateway sets
 # ``execute_link`` and ``portal`` itself; an older gateway ignores the field.
 ConnectorInitiator = Literal["agent_tool", "desktop_page", "card_retry"]
