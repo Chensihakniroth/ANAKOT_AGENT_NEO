@@ -4,7 +4,7 @@
   "private": true,
   "version": "0.0.0",
   "description": "Native desktop shell for Anakot Agent.",
-  "author": "Nous Research",
+  "author": "Chensihakniroth (OASIS)",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Chensihakniroth/ANAKOT_AGENT_NEO.git"
