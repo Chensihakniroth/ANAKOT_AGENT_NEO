@@ -758,12 +758,16 @@ def execute_code(
             f"execute_code lifecycle guard did not finish within {_probe_timeout}s "
             "(process-identity probe wedged); the code was not run. Retry the call."
         )
+    from cron.lifecycle_guard import (
+        HOST_INTERPRETER_KILL_REJECTION,
+        contains_gateway_lifecycle_command,
+        contains_host_interpreter_kill,
+    )
+    if not _probe.value and contains_host_interpreter_kill(code):
+        # A manual `gateway run` is still this interpreter: image-name kills
+        # terminate it with no exit path and no supervisor to respawn it.
+        return tool_error(HOST_INTERPRETER_KILL_REJECTION)
     if _probe.value:
-        from cron.lifecycle_guard import (
-            HOST_INTERPRETER_KILL_REJECTION,
-            contains_gateway_lifecycle_command,
-            contains_host_interpreter_kill,
-        )
         if contains_gateway_lifecycle_command(code):
             if contains_host_interpreter_kill(code):
                 return tool_error(HOST_INTERPRETER_KILL_REJECTION)

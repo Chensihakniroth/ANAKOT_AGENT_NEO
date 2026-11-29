@@ -697,6 +697,10 @@ def resolve_unknown_session_input(db, *, epoch: int, admission_id: str, generati
 def _worker_public(row):
     result = dict(row)
     result.pop('adoption_digest')
+    # A store written before ``last_sequence`` carried NOT NULL DEFAULT 0 keeps NULL on rows that
+    # never persisted a receipt. The wire contract (``WorkerExecution.last_sequence: int``) and the
+    # sequence fence both need an int, so the read copy normalizes it.
+    result['last_sequence'] = result.get('last_sequence') or 0
     return result
 
 
@@ -756,8 +760,10 @@ def register_worker_execution(db, *, epoch: int, execution_id: str, session_id: 
             raise RuntimeStoreError('stale_generation')
         if any(conn.execute("SELECT 1 FROM session_admissions WHERE target_session_id=? AND status='unknown'", (sid,)).fetchone() for sid in targets):
             raise RuntimeStoreError('unknown_execution')
-        conn.execute("""INSERT INTO worker_executions(execution_id,session_id,kind,owner_epoch,generation,status,adoption_digest)
-            VALUES(?,?,?,?,?,'registered',?)""", (execution_id, session_id, kind, epoch, generation, digest))
+        # ``last_sequence`` is written explicitly: a legacy store's column is nullable with no
+        # default, so omitting it inserts NULL and every later receipt fails the sequence fence.
+        conn.execute("""INSERT INTO worker_executions(execution_id,session_id,kind,owner_epoch,generation,status,adoption_digest,last_sequence)
+            VALUES(?,?,?,?,?,'registered',?,0)""", (execution_id, session_id, kind, epoch, generation, digest))
         return _worker_public(_worker_assignment(conn, execution_id, session_id, generation))
     return db._execute_write(write)
 
@@ -983,7 +989,7 @@ def apply_worker_receipt(db, *, epoch, execution_id, session_id, generation, seq
             return json.loads(old['result_json'])
         if row['status'] not in ('registered', 'running'):
             raise RuntimeStoreError('stale_generation')
-        if sequence != row['last_sequence'] + 1:
+        if sequence != (row['last_sequence'] or 0) + 1:
             raise RuntimeStoreError('invalid_params')
         # Each SQLite retry gets fresh rows; rolled-back annotations must not escape.
         changes = conn.total_changes

@@ -582,7 +582,20 @@ def gateway_lifecycle_block(
 
     # A hosted command runs in the agent's remote sandbox, which cannot reach this gateway; the
     # scan below would read the scripts it names on this host.
-    if hosted_scope() is not None or not _is_supervised_gateway_process():
+    if hosted_scope() is not None:
+        return None
+    if not _is_supervised_gateway_process():
+        # A foreground `anakot gateway run` is still this very interpreter: `taskkill /IM
+        # python.exe` / `Get-Process python | Stop-Process` kills it with no exit path and
+        # no supervisor to respawn it. Block that one class unconditionally. Other
+        # lifecycle verbs stay allowed here because a manual launch has no KeepAlive.
+        from cron.lifecycle_guard import (
+            HOST_INTERPRETER_KILL_REJECTION,
+            contains_host_interpreter_kill,
+            lifecycle_scan_root_within_budget,
+        )
+        if lifecycle_scan_root_within_budget(command) and contains_host_interpreter_kill(command):
+            return _blocked_json(HOST_INTERPRETER_KILL_REJECTION, "error")
         return None
     from cron.lifecycle_guard import (
         _MAX_REFERENCED_SCRIPT_BYTES,

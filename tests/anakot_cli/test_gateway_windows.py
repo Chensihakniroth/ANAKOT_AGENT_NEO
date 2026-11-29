@@ -885,3 +885,41 @@ def test_decode_schtasks_output_honours_a_utf16_bom():
     text = "Herm\u00e9s"
     assert gateway_windows._decode_schtasks_output(text.encode("utf-16")) == text
     assert gateway_windows._decode_schtasks_output(b"\xff\xfe<\x00?")
+
+
+def test_launch_gateway_detached_uses_scheduled_task_when_job_forbids_breakaway(monkeypatch):
+    """When breakaway is forbidden and a Scheduled Task is registered, launch via schtasks /Run."""
+    schtasks_calls, reports, spawns = [], [], []
+    monkeypatch.setattr(gateway_windows, "is_task_registered", lambda: True)
+    monkeypatch.setattr(gateway_windows, "get_task_name", lambda: "Anakot_Gateway")
+    monkeypatch.setattr(gateway_windows, "windows_job_forbids_breakaway", lambda: True)
+    monkeypatch.setattr(
+        gateway_windows, "_exec_schtasks", lambda args: schtasks_calls.append(args) or (0, "SUCCESS", "")
+    )
+    monkeypatch.setattr(gateway_windows, "_spawn_detached", lambda *a, **k: spawns.append(1) or 1)
+    monkeypatch.setattr(gateway_windows, "_report_gateway_start", lambda via: reports.append(via))
+    gateway_windows._LAST_SPAWN_BREAKAWAY_FALLBACK["fallback"] = True
+    try:
+        gateway_windows._launch_gateway_detached()
+    finally:
+        gateway_windows._LAST_SPAWN_BREAKAWAY_FALLBACK["fallback"] = False
+
+    assert schtasks_calls == [["/Run", "/TN", "Anakot_Gateway"]]
+    assert spawns == []
+    assert reports == ["Scheduled Task 'Anakot_Gateway'"]
+
+
+def test_launch_gateway_detached_falls_back_to_direct_spawn_if_schtasks_run_fails(monkeypatch):
+    """If schtasks /Run fails while breakaway is forbidden, fall back to direct spawn."""
+    reports, spawns = [], []
+    monkeypatch.setattr(gateway_windows, "is_task_registered", lambda: True)
+    monkeypatch.setattr(gateway_windows, "get_task_name", lambda: "Anakot_Gateway")
+    monkeypatch.setattr(gateway_windows, "windows_job_forbids_breakaway", lambda: True)
+    monkeypatch.setattr(gateway_windows, "_exec_schtasks", lambda args: (1, "", "Access is denied"))
+    monkeypatch.setattr(gateway_windows, "_spawn_detached", lambda *a, **k: spawns.append(1) or 1)
+    monkeypatch.setattr(gateway_windows, "_report_gateway_start", lambda via: reports.append(via))
+
+    gateway_windows._launch_gateway_detached()
+
+    assert spawns == [1]
+    assert reports == ["direct spawn"]

@@ -31,6 +31,7 @@ from anakot_cli._subprocess_compat import (
     windows_detach_flags,
     windows_detach_flags_without_breakaway,
     windows_hide_flags,
+    windows_job_forbids_breakaway,
 )
 
 logger = logging.getLogger(__name__)
@@ -942,6 +943,23 @@ def _report_already_running(running_pids: list[int]) -> None:
     print(f"✓ Gateway already running (PID: {', '.join(map(str, running_pids))})")
 
 
+def _launch_gateway_detached(*, task_registered: bool | None = None) -> None:
+    """Launch the gateway detached; delegate to the Scheduled Task when our Job Object refuses breakaway."""
+    if task_registered is None:
+        task_registered = is_task_registered()
+    if task_registered and windows_job_forbids_breakaway():
+        task_name = get_task_name()
+        code, _out, err = _exec_schtasks(["/Run", "/TN", task_name])
+        if code == 0:
+            _LAST_SPAWN_BREAKAWAY_FALLBACK["fallback"] = False
+            _report_gateway_start(f"Scheduled Task '{task_name}'")
+            return
+        logger.warning("Scheduled Task %r start failed (code=%s: %s); falling back to direct spawn",
+                       task_name, code, (err or "").strip())
+    _spawn_detached()
+    _report_gateway_start("direct spawn")
+
+
 def _start_or_report_running(running_pids: list[int] | None = None) -> None:
     """Spawn the gateway unless one is already running for this profile."""
     if running_pids is None:
@@ -949,8 +967,7 @@ def _start_or_report_running(running_pids: list[int] | None = None) -> None:
     if running_pids:
         _report_already_running(running_pids)
     else:
-        _spawn_detached()
-        _report_gateway_start("direct spawn")
+        _launch_gateway_detached()
 
 
 def _install_startup_fallback(script_path: Path, start_now: bool, detail: str) -> None:
@@ -1768,7 +1785,8 @@ def start() -> None:
         _report_already_running(running_pids)
         return
 
-    if not is_task_registered() and not is_startup_entry_installed():
+    task_registered = is_task_registered()
+    if not task_registered and not is_startup_entry_installed():
         # Login persistence is a lasting system change: a bare ``start`` installs it only on an explicit
         # answer — the ANAKOT_GATEWAY_INSTALL_START_ON_LOGIN override or a real TTY prompt — never on a
         # non-TTY default (#113977). Declining still starts the gateway; the command is ``start``.
@@ -1789,13 +1807,10 @@ def start() -> None:
             install(force=False, start_now=True, start_on_login=True)
             return
         print("ℹ Login auto-start not installed; add it later with: anakot gateway install")
-    elif is_task_registered():
+    elif task_registered:
         reconcile_scheduled_task(get_task_name())   # like systemd's regenerate-on-stale before a start
 
-    # Manual starts use the same console-less direct spawn as restart() and install --start-now;
-    # Scheduled Task / Startup entries are only login persistence.
-    _spawn_detached()
-    _report_gateway_start("direct spawn")
+    _launch_gateway_detached(task_registered=task_registered)
 
 
 def _drain_gateway_pid(pid: int, drain_timeout: float) -> bool:
