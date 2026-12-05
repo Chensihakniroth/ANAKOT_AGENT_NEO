@@ -289,8 +289,7 @@ export MY_BACKEND_API_KEY=your-test-key
 anakot plugins enable my-backend
 
 # Pick it as the active provider
-echo "image_gen:" >> $ANAKOT_HOME/config.yaml
-echo "  provider: my-backend" >> $ANAKOT_HOME/config.yaml
+anakot config set image_gen.provider my-backend
 
 # Exercise it
 anakot -z "Generate an image of a corgi in a spacesuit"

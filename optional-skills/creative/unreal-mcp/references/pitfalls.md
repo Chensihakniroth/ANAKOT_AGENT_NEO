@@ -55,7 +55,8 @@ if tools were lost).
 
 `ModelContextProtocol.GenerateClientConfig` writes config files for Claude
 Code/Cursor/VSCode/Gemini/Codex into the project root. Anakot' connection
-lives in `~/.anakot/config.yaml` via `anakot mcp install unreal-engine`.
+lives in `~/.anakot/config.yaml` via
+`anakot mcp add unreal-engine --url http://127.0.0.1:8000/mcp`.
 Running GenerateClientConfig neither helps nor harms Anakot — just don't
 mistake it for the Anakot setup step.
 

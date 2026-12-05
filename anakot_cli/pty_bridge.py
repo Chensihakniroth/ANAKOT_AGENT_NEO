@@ -32,7 +32,7 @@ except ImportError:  # pragma: no cover - dev env without ptyprocess
 __all__ = ["PTY_HOST_DASHBOARD", "PTY_HOST_ENV", "PtyBridge", "PtyUnavailableError"]
 
 # Set on the spawned TUI so Ink knows which emulator is hosting it. Mirrored in
-# ui-tui/packages/anakot-ink/src/ink/termio/host.ts — keep the two in sync.
+# ui-tui/packages/hermes-ink/src/ink/termio/host.ts — keep the two in sync.
 PTY_HOST_ENV = "ANAKOT_PTY_HOST"
 PTY_HOST_DASHBOARD = "dashboard"
 
@@ -126,7 +126,7 @@ class PtyBridge:
         os.set_blocking(self._fd, False)
         # A selector, never select.select() (ValueError at fd >= FD_SETSIZE, #94928) or poll()
         # (macOS poll() reports a PTY master as POLLNVAL, so read() would spin).
-        from tools.environments.fd_wait import open_fd_waiter
+        from terminal_backends.fd_wait import open_fd_waiter
 
         self._waiter = open_fd_waiter(self._fd)
 
@@ -149,7 +149,7 @@ class PtyBridge:
         # env=None: callers own env policy (process_registry already sanitizes), so inherit via the
         # factory with exact preservation. Backfill TERM when missing/blank — CI often lacks it and
         # probes like `tput cols` then fail before winsize reads; explicit overrides are kept.
-        from tools.environments.local import build_subprocess_env
+        from terminal_backends.local import build_subprocess_env
         spawn_env = build_subprocess_env(scrub_secrets=False, inherit_profile_home=False) if env is None else env.copy()
         if not spawn_env.get("TERM"):
             spawn_env["TERM"] = "xterm-256color"

@@ -16,7 +16,7 @@ import pytest
 
 from tests.tools.test_sandbox_scope_conformance import A
 from tests.tools.test_sandbox_scope_conformance import provider as _conformance_provider
-from tools.environments import sandbox_conformance as c
+from terminal_backends import conformance as c
 
 provider = _conformance_provider  # the recording-sandbox fixture, by its name
 
@@ -68,7 +68,7 @@ def _serve_file(monkeypatch, content: str = CONFIG) -> None:
 
     def execute(self, command, **kwargs):
         result = original(self, command, **kwargs)
-        found = re.search(r"echo (__ANAKOT_RF_[0-9a-f]+__)", command)
+        found = re.search(r"echo (__HERMES_RF_[0-9a-f]+__)", command)
         if not found:
             return result
         mark, data = found.group(1) + "\n", content.encode()

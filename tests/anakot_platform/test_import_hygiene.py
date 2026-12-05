@@ -13,6 +13,7 @@ import sys
 before = set(sys.modules)
 import anakot_platform.host.facts
 import anakot_platform.host.gpu_adapters
+import anakot_platform.host.cuda_driver
 import anakot_platform.host.runtime
 import anakot_platform.host.products
 import anakot_platform.host.summary

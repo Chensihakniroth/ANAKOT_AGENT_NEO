@@ -13,14 +13,14 @@ import { act, cleanup, render, renderHook } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
-// Switching profiles has exactly one door at a time: the rail at the sidebar
+// In the classic shell, switching profiles has exactly one door at a time: the rail at the sidebar
 // foot, or the statusbar picker beside the gateway switcher when the user hides
 // the rail. The Webapp (browser-hosted Desktop) always draws the rail as its
 // dropdown, never the squares; native Desktop keeps the squares until the
 // dropdown threshold. The host is fixed per page load, so each case loads a
 // fresh module graph after declaring its host.
 
-type SurfaceWindow = Window & { __ANAKOT_UI_SURFACE__?: string }
+type SurfaceWindow = Window & { __HERMES_UI_SURFACE__?: string }
 
 const noop = () => {}
 
@@ -33,7 +33,7 @@ afterEach(() => {
 
 async function importHost(webapp: boolean) {
   if (webapp) {
-    ;(window as SurfaceWindow).__ANAKOT_UI_SURFACE__ = 'webapp'
+    ;(window as SurfaceWindow).__HERMES_UI_SURFACE__ = 'webapp'
   }
 
   vi.resetModules()
@@ -47,6 +47,10 @@ async function importHost(webapp: boolean) {
       import('@/components/pane-shell/tree/store'),
       import('@/store/profile-rail-prefs')
     ])
+
+  // Static imports would bind the pre-reset store, not this host's fresh module graph.
+  const { $shellChoice } = await import('@/store/shell-variant')
+  $shellChoice.set(false)
 
   return { $layoutTree, ChatSidebar, group, prefs, SidebarProvider, useStatusbarItems }
 }
@@ -119,7 +123,7 @@ describe.each([
   })
 
   afterAll(() => {
-    delete (window as SurfaceWindow).__ANAKOT_UI_SURFACE__
+    delete (window as SurfaceWindow).__HERMES_UI_SURFACE__
     vi.resetModules()
   })
 

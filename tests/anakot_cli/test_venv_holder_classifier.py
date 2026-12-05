@@ -28,6 +28,10 @@ class TestHolderSubcommand:
             # unhinted) subcommand candidates — pin that shape honestly
             (r"python -m anakot_cli.main -c mysession serve", "serve"),
             (r"C:\bin\anakot.exe dashboard", "dashboard"),
+            # `dashboard password` sets the sign-in and exits: not a dashboard server
+            (r"python.exe -m anakot_cli.main dashboard password --password-stdin", "dashboard-password"),
+            (r"C:\bin\anakot.exe -p work dashboard password", "dashboard-password"),
+            (r"C:\bin\anakot.exe dashboard --host password", "dashboard"),
             (r"/usr/local/bin/anakot serve", "serve"),
             # no anakot entry at all
             (r"python -c import time; time.sleep(3)", None),

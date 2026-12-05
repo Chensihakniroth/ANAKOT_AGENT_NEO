@@ -27,8 +27,6 @@ def anakot_env(tmp_path, monkeypatch):
 
     # Reload modules that cache get_anakot_home() at import time.
     import importlib
-    import anakot_constants
-    importlib.reload(anakot_constants)
     import cron.jobs
     importlib.reload(cron.jobs)
     import cron.scheduler

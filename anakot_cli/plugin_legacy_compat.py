@@ -1,9 +1,9 @@
-"""Backward-compatible import names for Hermes-era plugins.
+"""Backward-compatible import names for Anakot-era plugins.
 
 The official plugin catalogue and many third-party plugins were authored
-against Hermes, whose Python modules were named ``hermes_*`` and whose home
+against Anakot, whose Python modules were named ``anakot_*`` and whose home
 resolver was ``get_hermes_home()``. Anakot renamed those modules, but plugins
-installed from a Hermes source still import the old names at call time. Without
+installed from a legacy source still import the old names at call time. Without
 this shim their dashboard API (the ``plugin_api.py`` behind a plugin's connector
 tab) fails with ``ModuleNotFoundError`` even though the plugin itself is fine.
 
@@ -11,7 +11,7 @@ Registering aliases in ``sys.modules`` fixes every such plugin at once — no
 per-install editing — and keeps the names pointing at the live Anakot runtime,
 so a plugin always resolves the active profile's home and state DB.
 
-The Hermes names below are deliberate compatibility surface. They are listed
+The Anakot names below are deliberate compatibility surface. They are listed
 in ``brand/protected-strings.txt`` so ``scripts/rebrand.py`` never rewrites them.
 """
 

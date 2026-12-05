@@ -13,6 +13,14 @@ export const frBoot = {
       startingDesktopConnection: 'Démarrage de la connexion desktop',
       startingAnakotDesktop: 'Démarrage de Anakot Desktop…'
     },
+    // Les textes de démarrage de la Webapp : un onglet de navigateur ne nomme pas l’app de bureau (lib/boot-copy).
+    webapp: {
+      ready: 'Anakot est prêt',
+      steps: {
+        startingConnection: 'Démarrage de la connexion',
+        startingAnakot: 'Démarrage de Anakot…'
+      }
+    },
     errors: {
       backgroundExited: "Le processus en arrière-plan de Anakot s'est arrêté.",
       backgroundExitedDuringStartup: "Le processus en arrière-plan de Anakot s'est arrêté pendant le démarrage.",

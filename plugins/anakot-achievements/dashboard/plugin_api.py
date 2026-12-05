@@ -1,4 +1,4 @@
-"""Anakot Achievements dashboard plugin backend, mounted at /api/plugins/anakot-achievements/.
+"""Anakot Achievements dashboard plugin backend, mounted at /api/plugins/hermes-achievements/.
 
 Scans the session history into per-session stats (checkpointed by fingerprint so warm
 scans are cheap), aggregates them, and evaluates the tiered / multi-condition catalog.
@@ -9,14 +9,16 @@ from __future__ import annotations
 import json
 import math
 import re
+import sys
 import threading
 import time
+from contextlib import ExitStack
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
 from fastapi import APIRouter
 
-from anakot_constants import get_anakot_home
+from anakot_constants import get_anakot_home, mkdir_under_anakot_home
 
 router = APIRouter()
 
@@ -145,23 +147,21 @@ _CHECKPOINT_SCHEMA_VERSION = 2
 
 
 def _data_dir() -> Path:
-    """Durable data root (``<anakot home>/plugin-data/anakot-achievements/``). State used to
+    """Durable data root (``<anakot home>/plugin-data/hermes-achievements/``). State used to
     live in the install tree and died on ``anakot plugins remove``/``update``; legacy files
     migrate on first read (see ``_data_file``)."""
     try:
         from plugins.plugin_storage import plugin_data_dir
-        return plugin_data_dir("anakot-achievements")
-    except Exception:
+    except ImportError:
         # Standalone dashboard import (no plugins package on sys.path): same layout, computed locally.
-        root = get_anakot_home() / "plugin-data" / "anakot-achievements"
-        root.mkdir(parents=True, exist_ok=True)
-        return root
+        return mkdir_under_anakot_home(get_anakot_home() / "plugin-data" / "hermes-achievements")
+    return plugin_data_dir("hermes-achievements")
 
 
 def _data_file(name: str) -> Path:
     path = _data_dir() / name
     if not path.exists():
-        legacy = get_anakot_home() / "plugins" / "anakot-achievements" / name
+        legacy = get_anakot_home() / "plugins" / "hermes-achievements" / name
         if legacy.exists():
             try:
                 # Two statements so the read (utf-8-sig, tolerates a BOM)
@@ -184,7 +184,6 @@ def _read_json(name: str) -> Any:
 
 def _write_json(name: str, data: Any) -> None:
     path = _data_file(name)
-    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(_json_safe(data), indent=2, sort_keys=True), encoding="utf-8")
 
 
@@ -368,7 +367,7 @@ def analyze_messages(session_id: str, title: str, messages: list[dict[str, Any]]
         "tiny_patch_after_errors_events": 1 if error_count >= 5 and re.search(r"one character|single character|typo", full_text, re.IGNORECASE) else 0,
         "context_events": hits(r"compress|context window|token|cache"),
         "gateway_events": hits(r"gateway|discord|telegram|slack|api_server"),
-        "plugin_events": hits(r"plugin|dashboard-plugins|__ANAKOT_PLUGIN|manifest\.json"),
+        "plugin_events": hits(r"plugin|dashboard-plugins|__HERMES_PLUGIN|manifest\.json"),
         "rollback_events": hits(r"rollback|checkpoint"),
         "docs_activity_events": hits(r"docs|documentation|docusaurus|README"),
         "model_events": hits(r"model|provider|openrouter|codex|gemini|claude|anthropic|openai|mistral|qwen|deepseek|llama|ollama|vllm|gguf"),
@@ -547,34 +546,43 @@ def _scan_meta(mode: str, total: int, *, rescanned: int = 0, reused: int = 0, sc
 def scan_sessions(limit: Optional[int] = None, progress_callback: Optional[Any] = None, progress_every: int = 250) -> dict[str, Any]:
     """Scan Anakot sessions and build per-session achievement stats.
 
-    ``limit=None`` (default) scans the ENTIRE history (SQLite ``LIMIT -1``); a former cap
-    of 200 silently shrank lifetime totals on long-running installs. The checkpoint stores
+    ``limit=None`` (default) scans the ENTIRE history (a window of ``sys.maxsize`` rows); a former
+    cap of 200 silently shrank lifetime totals on long-running installs. The checkpoint stores
     per-session stats keyed by ``(started_at, last_active)`` fingerprint so warm scans only
     re-analyze changed sessions. ``progress_callback(partial_sessions, scanned_so_far,
     total)`` fires every ``progress_every`` sessions so background scans can publish
     intermediate snapshots.
     """
+    handles = ExitStack()
     try:
-        from anakot_state import SessionDB
+        from persistence.conversation.messages import TranscriptRead, TranscriptView
+        from persistence.conversation.sessions import SessionQuery, SessionWindow
+        from persistence_assembly import open_persistence_reader, profile_scope
 
         # The scan only reads. A writable open here was a second writer connection (schema
         # init, write lock, close-time checkpoint) beside the dashboard's own store on every
-        # scan, and counted toward the "live SessionDB handles" precursor (#100896).
-        db = SessionDB(read_only=True)
+        # scan, and counted toward the live store-handle warning precursor (#100896).
+        store = handles.enter_context(open_persistence_reader(profile_scope().profile_dir))
+        store.ready()
     except Exception as exc:
+        handles.close()
         return {"sessions": [], "aggregate": {}, "error": f"Could not open SessionDB: {exc}", "scan_meta": _scan_meta("failed", 0)}
 
     previous_checkpoint = load_checkpoint()
     previous_sessions = previous_checkpoint["sessions"]  # load_checkpoint guarantees a dict
     checkpoint_is_current = int(previous_checkpoint.get("schema_version") or 0) == _CHECKPOINT_SCHEMA_VERSION
     reused = rescanned = 0
-    db_limit = -1 if (limit is None or limit <= 0) else int(limit)
+    db_limit = sys.maxsize if (limit is None or limit <= 0) else int(limit)
     try:
-        sessions_meta = db.list_sessions_rich(limit=db_limit, include_children=True, project_compression_tips=False)
-        total_sessions = len(sessions_meta)
+        entries = store.sessions.list_sessions(
+            SessionQuery(include_children=True, project_compression_tips=False), SessionWindow(limit=db_limit))
+        total_sessions = len(entries)
         sessions: list[dict[str, Any]] = []
         checkpoint_sessions: dict[str, Any] = {}
-        for idx, meta in enumerate(sessions_meta, start=1):
+        for idx, entry in enumerate(entries, start=1):
+            row = entry.session
+            meta = {"id": row.session_id, "title": row.title, "preview": entry.preview, "started_at": row.started_at,
+                    "last_active": entry.last_active, "source": row.source, "model": row.model}
             sid = meta.get("id")
             if not sid:
                 continue
@@ -589,7 +597,8 @@ def scan_sessions(limit: Optional[int] = None, progress_callback: Optional[Any] 
                 # Compaction-archived display history too (deduped, no Undo/Rewind rows): the active
                 # window shrinks after compaction, and stats read from it were never monotonic
                 # (#112273). Rewound rows stay out — that work was undone.
-                stats = analyze_messages(sid, title or "Untitled", db.get_messages(sid, include_compacted=True))
+                transcript = store.messages.read_transcript(sid, TranscriptRead(view=TranscriptView.DISPLAY))
+                stats = analyze_messages(sid, title or "Untitled", [r.as_wire_row() for r in transcript])
                 rescanned += 1
             stats.update(session_id=sid, title=title or stats.get("title") or "Untitled", started_at=meta.get("started_at"), last_active=meta.get("last_active"), source=meta.get("source"))
             if meta.get("model"):
@@ -612,7 +621,7 @@ def scan_sessions(limit: Optional[int] = None, progress_callback: Optional[Any] 
                     pass  # Advisory — a broken publisher must never abort the scan.
         _write_json(CHECKPOINT_FILE, {"schema_version": _CHECKPOINT_SCHEMA_VERSION, "generated_at": int(time.time()), "sessions": checkpoint_sessions})
     finally:
-        db.close()
+        handles.close()
     return {
         "sessions": sessions,
         "aggregate": aggregate_stats(sessions),
@@ -810,7 +819,7 @@ def _start_background_scan() -> None:
         existing = _BACKGROUND_SCAN_THREAD
         if existing is not None and existing.is_alive():
             return
-        thread = threading.Thread(target=_run_scan_and_update_cache, kwargs={"publish_partial_snapshots": True}, name="anakot-achievements-scan", daemon=True)
+        thread = threading.Thread(target=_run_scan_and_update_cache, kwargs={"publish_partial_snapshots": True}, name="hermes-achievements-scan", daemon=True)
         _BACKGROUND_SCAN_THREAD = thread
         thread.start()
 

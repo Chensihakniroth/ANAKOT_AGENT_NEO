@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { displayPath, normalizeDisplayPath, pathLeaf } from './display-path'
+import { displayPath, displayProfilePath, normalizeDisplayPath, pathLeaf } from './display-path'
 
 describe('displayPath', () => {
   it('collapses a macOS home prefix to ~', () => {
@@ -43,5 +43,21 @@ describe('pathLeaf', () => {
     expect(pathLeaf('/Users/me/www/anakot-agent')).toBe('anakot-agent')
     expect(pathLeaf('~/www/anakot-agent')).toBe('anakot-agent')
     expect(pathLeaf('/')).toBe('/')
+  })
+})
+
+describe('displayProfilePath', () => {
+  it('collapses the home the profile folder lives under, wherever that is', () => {
+    expect(displayProfilePath('/srv/sandbox/home/.anakot')).toBe('~/.anakot')
+    expect(displayProfilePath('/srv/sandbox/home/.anakot/profiles/ops')).toBe('~/.anakot/profiles/ops')
+    expect(displayProfilePath('C:\\Users\\me\\.anakot')).toBe('~/.anakot')
+  })
+
+  it('keeps every character of a dotted path', () => {
+    expect(displayProfilePath('/home/me/.cache/x/.anakot-custom')).toBe('~/.cache/x/.anakot-custom')
+  })
+
+  it('leaves a custom ANAKOT_HOME outside a home untouched', () => {
+    expect(displayProfilePath('/opt/anakot')).toBe('/opt/anakot')
   })
 })

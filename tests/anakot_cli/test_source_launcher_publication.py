@@ -17,6 +17,8 @@ from pm.environments import install_state_dir, site_packages
 ROOT = Path(__file__).resolve().parents[2]
 BOOT_FILES = (
     "anakot_bootstrap.py", "anakot_constants.py", "anakot_cli/__init__.py", "anakot_cli/_launchers.py",
+    "anakot_agent/__init__.py", "anakot_agent/compat/__init__.py", "anakot_agent/compat/finder.py",
+    "anakot_agent/compat/moves.py",
     "pm/environments.py", "pm/filesystem.py", "pm/paths.py", "anakot_cli/runtime_state.py",
     "anakot_cli/_early_recovery.py", "anakot_cli/_parser.py",
     "anakot_cli/venv_sync.py", "anakot_cli/steward.py",

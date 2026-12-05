@@ -136,7 +136,7 @@ def _former_attribute(name: str) -> Any:
     if name in _FORWARDED:
         return getattr(_acp, name)
     if name == "anakot_subprocess_env":
-        from tools.environments.local import anakot_subprocess_env  # lazy: anakot_cli.config may still be importing
+        from terminal_backends.local import anakot_subprocess_env  # lazy: anakot_cli.config may still be importing
 
         return anakot_subprocess_env
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

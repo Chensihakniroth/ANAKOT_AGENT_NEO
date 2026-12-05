@@ -13,8 +13,8 @@ def test_nous_portal_tags_contains_product_and_client():
     from anakot_cli.version_info import get_version_info
 
     tags = nous_portal_tags()
-    assert "product=anakot-agent" in tags
-    assert f"client=anakot-client-v{get_version_info().base_version}" in tags
+    assert "product=hermes-agent" in tags
+    assert f"client=hermes-client-v{get_version_info().base_version}" in tags
 
 
 
@@ -83,7 +83,7 @@ def test_ambient_context_propagates_via_thread_context_helper():
         reset_conversation_context,
         set_conversation_context,
     )
-    from tools.thread_context import propagate_context_to_thread
+    from tools.context import propagate_context_to_thread
 
     token = set_conversation_context("moa-root")
     try:

@@ -106,8 +106,8 @@ foreach ($asset in @(@('Square44x44Logo.png',44,44), @('Square150x150Logo.png',1
   })
   const cases = [
     ['stable', { ANAKOT_PAYLOAD_TAG: 'v1.2.3' }],
-    ['canary', { ANAKOT_PAYLOAD_TAG: 'v1.2.3+canary.20260902T000000Z' }],
-    ['canary-update', { ANAKOT_PAYLOAD_TAG: 'v1.2.3+canary.20260903T000000Z' }],
+    ['canary', { ANAKOT_PAYLOAD_TAG: 'canary.20260902T000000Z-v1.2.3' }],
+    ['canary-update', { ANAKOT_PAYLOAD_TAG: 'canary.20260903T000000Z-v1.2.3' }],
     ['commit-a', { ANAKOT_BUILD_COMMIT: commitA, ANAKOT_PAYLOAD_VERSION: '1.2.4' }],
     ['commit-b', { ANAKOT_BUILD_COMMIT: commitB, ANAKOT_PAYLOAD_VERSION: '1.2.4' }],
     ...[65535, 65536, 0xffffffff].map(sequence => [`channel-${sequence}`, { _ANAKOT_CHANNEL_REQUEST_JSON: JSON.stringify(channelRequest(sequence)) }]),

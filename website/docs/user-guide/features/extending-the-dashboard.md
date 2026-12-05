@@ -17,7 +17,7 @@ All three are **drop-in at runtime**: no repo clone, no `pnpm run build`, no pat
 If you just want to use the dashboard, see [Web Dashboard](./web-dashboard). If you want to reskin the terminal CLI (not the web dashboard), see [Skins & Themes](./skins) — the CLI skin system is unrelated to dashboard themes.
 
 :::note Not the desktop app
-This page covers the **web dashboard** (`anakot dashboard`) plugin system — `window.__ANAKOT_PLUGIN_SDK__`, a `manifest.json`, and a pre-built JS bundle. The **native desktop app** (`anakot desktop`) has its own, unrelated SDK — `@anakot/plugin-sdk`, a single ESM file, no build step — documented at [Desktop Plugin SDK](../../developer-guide/desktop-plugin-sdk.md). Only the backend `plugin_api.py` namespace (`/api/plugins/<name>`) is shared between them.
+This page covers the **web dashboard** (`anakot dashboard`) plugin system — `window.__HERMES_PLUGIN_SDK__`, a `manifest.json`, and a pre-built JS bundle. The **native desktop app** (`anakot desktop`) has its own, unrelated SDK — `@anakot/plugin-sdk`, a single ESM file, no build step — documented at [Desktop Plugin SDK](../../developer-guide/desktop-plugin-sdk.md). Only the backend `plugin_api.py` namespace (`/api/plugins/<name>`) is shared between them.
 :::
 
 :::note How the pieces compose
@@ -363,7 +363,7 @@ Refresh the dashboard after creating the file. Switch themes live from the heade
 
 A dashboard plugin is a directory with a `manifest.json`, a pre-built JS bundle, and optionally a CSS file and a Python file with FastAPI routes. Plugins live next to other Anakot plugins in `~/.anakot/plugins/<name>/` — the dashboard extension is a `dashboard/` subfolder inside that plugin directory, so one plugin can extend both the CLI/gateway and the dashboard from a single install.
 
-Plugins don't bundle React or UI components. They use the **Plugin SDK** exposed on `window.__ANAKOT_PLUGIN_SDK__`. This keeps plugin bundles tiny (typically a few KB) and avoids version conflicts.
+Plugins don't bundle React or UI components. They use the **Plugin SDK** exposed on `window.__HERMES_PLUGIN_SDK__`. This keeps plugin bundles tiny (typically a few KB) and avoids version conflicts.
 
 ### Quick start — your first plugin
 
@@ -397,7 +397,7 @@ Write the JS bundle (a plain IIFE — no build step needed):
 (function () {
   "use strict";
 
-  const SDK = window.__ANAKOT_PLUGIN_SDK__;
+  const SDK = window.__HERMES_PLUGIN_SDK__;
   const { React } = SDK;
   const { Card, CardHeader, CardTitle, CardContent } = SDK.components;
 
@@ -414,7 +414,7 @@ Write the JS bundle (a plain IIFE — no build step needed):
     );
   }
 
-  window.__ANAKOT_PLUGINS__.register("my-plugin", MyPage);
+  window.__HERMES_PLUGINS__.register("my-plugin", MyPage);
 })();
 ```
 
@@ -494,10 +494,10 @@ Need a different icon? Open a PR to `web/src/App.tsx`'s `ICON_MAP` — pure addi
 
 ### The Plugin SDK
 
-Everything a plugin needs is on `window.__ANAKOT_PLUGIN_SDK__`. Plugins should never import React directly.
+Everything a plugin needs is on `window.__HERMES_PLUGIN_SDK__`. Plugins should never import React directly.
 
 ```javascript
-const SDK = window.__ANAKOT_PLUGIN_SDK__;
+const SDK = window.__HERMES_PLUGIN_SDK__;
 
 // React + hooks
 SDK.React                    // the React instance
@@ -568,8 +568,8 @@ Slots let a plugin inject components into named locations of the app shell — t
 Register from inside the plugin bundle:
 
 ```javascript
-window.__ANAKOT_PLUGINS__.registerSlot("my-plugin", "sidebar", MySidebar);
-window.__ANAKOT_PLUGINS__.registerSlot("my-plugin", "header-left", MyCrest);
+window.__HERMES_PLUGINS__.registerSlot("my-plugin", "sidebar", MySidebar);
+window.__HERMES_PLUGINS__.registerSlot("my-plugin", "header-left", MyCrest);
 ```
 
 #### Slot catalogue
@@ -613,7 +613,7 @@ function PinnedSessionsBanner() {
   );
 }
 
-window.__ANAKOT_PLUGINS__.registerSlot("my-plugin", "sessions:top", PinnedSessionsBanner);
+window.__HERMES_PLUGINS__.registerSlot("my-plugin", "sessions:top", PinnedSessionsBanner);
 ```
 
 Combine page-scoped slots with `tab.hidden: true` if your plugin only augments existing pages and doesn't need a sidebar tab of its own.
@@ -675,7 +675,7 @@ Minimal example — pin a banner to the top of the Sessions page:
 ```javascript
 // ~/.anakot/plugins/session-notes/dashboard/dist/index.js
 (function () {
-  const SDK = window.__ANAKOT_PLUGIN_SDK__;
+  const SDK = window.__HERMES_PLUGIN_SDK__;
   const { React } = SDK;
   const { Card, CardContent } = SDK.components;
 
@@ -687,10 +687,10 @@ Minimal example — pin a banner to the top of the Sessions page:
   }
 
   // Placeholder for the hidden tab.
-  window.__ANAKOT_PLUGINS__.register("session-notes", function () { return null; });
+  window.__HERMES_PLUGINS__.register("session-notes", function () { return null; });
 
   // The real work.
-  window.__ANAKOT_PLUGINS__.registerSlot("session-notes", "sessions:top", Banner);
+  window.__HERMES_PLUGINS__.registerSlot("session-notes", "sessions:top", Banner);
 })();
 ```
 
@@ -762,23 +762,19 @@ delays only that profile's hosted plugin requests, and one with no answer after 
 
 #### Accessing Anakot internals
 
-Backend routes run inside the dashboard process, so they can import from the anakot-agent codebase directly:
+Backend routes run inside the dashboard process, so they can import from the anakot-agent codebase directly. Session history is read through the storage interface (`persistence_assembly`, see [Session Storage](../../developer-guide/session-storage.md#common-operations)); a reader handle never creates or migrates the store, and a plain `def` route keeps the read off the event loop:
 
 ```python
 from fastapi import APIRouter
-from anakot_state import SessionDB
 from anakot_cli.config import load_config
+from persistence_assembly import open_persistence_reader, profile_scope
 
 router = APIRouter()
 
 @router.get("/session-count")
-async def session_count():
-    db = SessionDB()
-    try:
-        count = len(db.list_sessions(limit=9999))
-        return {"count": count}
-    finally:
-        db.close()
+def session_count():
+    with open_persistence_reader(profile_scope().profile_dir) as store:
+        return {"count": store.sessions.count_sessions()}
 
 @router.get("/config-snapshot")
 async def config_snapshot():
@@ -824,6 +820,12 @@ The dashboard scans three directories for `dashboard/manifest.json`:
 | 2 | `<repo>/plugins/<name>/dashboard/` | `bundled` |
 | 3 | `./.anakot/plugins/<name>/dashboard/` | `project` — only when `ANAKOT_ENABLE_PROJECT_PLUGINS` is set |
 
+A user plugin's tab, files and backend are served only while it is turned on with `anakot plugins enable <directory name>` (its `plugin.yaml` name or its dashboard `name` also counts, each only when no other installed plugin has that name), and a plugin in `plugins.disabled` is never served. A dashboard `name` that is another installed plugin's name is not registered, so give each plugin its own `name` in `dashboard/manifest.json`.
+
+:::note Upgrading
+A dashboard `name` must be the plugin's own name. The names of plugins that ship with Anakot (including its platform, provider and backend plugins, such as `telegram`, `openai` or `kanban`) and of other installed plugins are not registered as another plugin's dashboard name, and the log says which plugin has the name. If a plugin's tab disappeared after an update, change `name` in its `dashboard/manifest.json` and turn it on by its directory name: `anakot plugins enable <directory name>`.
+:::
+
 On a gateway serving several profiles, a request for a profile other than the one the gateway started
 with sees that profile's own `plugins/<name>/dashboard/`, then the root `~/.anakot/plugins/<name>/dashboard/`
 (as a standalone `anakot --profile <name> dashboard` did; the profile's own copy wins a same-name
@@ -842,10 +844,10 @@ curl http://127.0.0.1:9119/api/dashboard/plugins/rescan
 
 #### Plugin load lifecycle
 
-1. Dashboard loads. `main.tsx` exposes the SDK on `window.__ANAKOT_PLUGIN_SDK__` and the registry on `window.__ANAKOT_PLUGINS__`.
+1. Dashboard loads. `main.tsx` exposes the SDK on `window.__HERMES_PLUGIN_SDK__` and the registry on `window.__HERMES_PLUGINS__`.
 2. `App.tsx` calls `usePlugins()` → fetches `GET /api/dashboard/plugins`.
 3. For each manifest: CSS `<link>` is injected (if declared), then a `<script>` tag loads the JS bundle.
-4. The plugin's IIFE runs and calls `window.__ANAKOT_PLUGINS__.register(name, Component)` — and optionally `.registerSlot(name, slot, Component)` for each slot.
+4. The plugin's IIFE runs and calls `window.__HERMES_PLUGINS__.register(name, Component)` — and optionally `.registerSlot(name, slot, Component)` for each slot.
 5. The dashboard resolves the registered component against the manifest, adds the tab to navigation (unless `hidden`), and mounts the component as a route.
 
 Plugins have up to **2 seconds** after their script loads to call `register()`. After that the dashboard stops waiting and finishes initial render. If a plugin later registers, it still appears — the nav is reactive.
@@ -908,9 +910,9 @@ Read the plugin source (`strike-freedom-cockpit/dashboard/dist/index.js` in the 
 
 | Global | Type | Provider |
 |--------|------|----------|
-| `window.__ANAKOT_PLUGIN_SDK__` | object | `registry.ts` — React, hooks, UI components, API client, utils. |
-| `window.__ANAKOT_PLUGINS__.register(name, Component)` | function | Register a plugin's main component. |
-| `window.__ANAKOT_PLUGINS__.registerSlot(name, slot, Component)` | function | Register into a named shell slot. |
+| `window.__HERMES_PLUGIN_SDK__` | object | `registry.ts` — React, hooks, UI components, API client, utils. |
+| `window.__HERMES_PLUGINS__.register(name, Component)` | function | Register a plugin's main component. |
+| `window.__HERMES_PLUGINS__.registerSlot(name, slot, Component)` | function | Register into a named shell slot. |
 
 ---
 
@@ -923,8 +925,8 @@ Check that the file is in `~/.anakot/dashboard-themes/` and ends in `.yaml` or `
 1. Check the manifest is at `~/.anakot/plugins/<name>/dashboard/manifest.json` (note the `dashboard/` subdirectory).
 2. `curl http://127.0.0.1:9119/api/dashboard/plugins/rescan` to force re-discovery.
 3. Open browser dev tools → Network — confirm `manifest.json`, `index.js`, and any CSS loaded without 404s.
-4. Open browser dev tools → Console — look for errors during the IIFE or `window.__ANAKOT_PLUGINS__ is undefined` (indicates the SDK didn't initialize, usually a React render crash earlier).
-5. Verify your bundle calls `window.__ANAKOT_PLUGINS__.register(...)` with the **same name** as `manifest.json:name`.
+4. Open browser dev tools → Console — look for errors during the IIFE or `window.__HERMES_PLUGINS__ is undefined` (indicates the SDK didn't initialize, usually a React render crash earlier).
+5. Verify your bundle calls `window.__HERMES_PLUGINS__.register(...)` with the **same name** as `manifest.json:name`.
 
 **Slot-registered components don't render.**
 The `sidebar` slot only renders when the active theme has `layoutVariant: cockpit`. Other slots always render. If you're registering into a slot with no hits, add `console.log` inside `registerSlot` to confirm the plugin bundle ran at all.

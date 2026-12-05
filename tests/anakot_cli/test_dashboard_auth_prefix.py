@@ -5,7 +5,7 @@ prefix (e.g. ``mission-control.tilos.com/anakot/*`` -> local Caddy ->
 :9119), injecting ``X-Forwarded-Prefix: /anakot`` on every request.
 
 The dashboard already honours this for the SPA bundle (rewriting asset
-URLs and the bootstrap ``__ANAKOT_BASE_PATH__``). The OAuth gate must
+URLs and the bootstrap ``__HERMES_BASE_PATH__``). The OAuth gate must
 honour it too:
 
   1. The gate's ``Location:`` redirect to /login (in
@@ -112,7 +112,7 @@ class TestForwardedPrefixNormalisation:
     ):
         """Home Assistant Supervisor ingress prefixes are 63 chars before
         add-ons append their own mount path. They must survive validation so
-        the SPA receives the correct __ANAKOT_BASE_PATH__ and asset prefix."""
+        the SPA receives the correct __HERMES_BASE_PATH__ and asset prefix."""
         prefix_mod._warned_malformed_prefixes.clear()
         assert len(HA_INGRESS_DASHBOARD_PREFIX) > 64
 
@@ -320,7 +320,9 @@ class TestPublicUrlOverride:
             "ANAKOT_DASHBOARD_PUBLIC_URL", "https://from-env.example",
         )
         patch_config("https://from-config.example")
-        redirect_uri = self._redirect_uri(gated_app_direct)
+        # The browser is on the public URL; the proxy forwards its host.
+        redirect_uri = self._redirect_uri(
+            gated_app_direct, headers={"x-forwarded-host": "from-env.example"})
         assert redirect_uri == "https://from-env.example/auth/callback", (
             "env var must override config.yaml — Fly secret injection "
             "depends on this precedence"
@@ -517,7 +519,7 @@ class TestCookiePathRespectsPrefix:
         cookies = r2.headers.get_list("set-cookie")
         at_cookies = [
             c for c in cookies
-            if c.startswith("__Secure-anakot_session_at=")
+            if c.startswith("__Secure-hermes_session_at=")
         ]
         assert at_cookies, (
             f"session_at missing __Secure- prefix: {cookies!r}"
@@ -653,20 +655,22 @@ class TestLoginPageWholeClassPrefix:
     must stay inside the proxy mount, and the empty-prefix deploy must be
     byte-identical to today's output."""
 
-    def test_login_page_fonts_prefixed_behind_proxy(self, gated_app_proxied):
+    def test_login_page_fonts_need_no_prefix_behind_proxy(self, gated_app_proxied):
+        """The page's fonts are absolute Google Fonts URLs: nothing under the
+        mount to rewrite, and no root-absolute ``/fonts/`` URL to escape it."""
         r = gated_app_proxied.get(
             "/login", headers={"X-Forwarded-Prefix": "/anakot"})
         assert r.status_code == 200
-        assert "url('/fonts/" not in r.text
-        assert "url('/anakot/fonts/" in r.text
+        assert "/fonts/" not in r.text
+        assert "https://fonts.googleapis.com/css2?" in r.text
 
     def test_login_page_byte_identical_without_prefix(self, gated_app_direct):
-        # No X-Forwarded-Prefix: no data-prefix, no rewritten fonts,
-        # bare-root hrefs — the direct deploy is unchanged.
+        # No X-Forwarded-Prefix: no data-prefix, bare-root hrefs — the
+        # direct deploy is unchanged.
         r = gated_app_direct.get("/login")
         assert r.status_code == 200
         assert "data-prefix" not in r.text
-        assert "url('/fonts/" in r.text
+        assert "/fonts/" not in r.text
         assert 'href="/auth/login?provider=' in r.text
 
     def test_password_form_script_reads_data_prefix(self, gated_app_proxied):
@@ -690,9 +694,9 @@ class TestLoginPageWholeClassPrefix:
         finally:
             clear_providers()
 
-    def test_native_chooser_fonts_prefixed_behind_proxy(self):
+    def test_native_chooser_stays_inside_the_mount_behind_proxy(self):
         """The RFC 8252 desktop provider chooser shares the login template,
-        so its font URLs must honour the prefix too (rendered when more
+        so it must carry the prefix too (rendered when more
         than one interactive provider is registered)."""
         from tests.anakot_cli.conftest_dashboard_auth import StubAuthProvider
         from anakot_cli.dashboard_auth.login_page import (
@@ -711,8 +715,8 @@ class TestLoginPageWholeClassPrefix:
             state="cli-state",
             prefix="/anakot",
         )
-        assert "url('/fonts/" not in html
-        assert "url('/anakot/fonts/" in html
+        assert "/fonts/" not in html
+        assert 'data-prefix="/anakot"' in html
         # The chooser buttons re-enter the mount, not the origin root.
         assert 'href="/anakot/auth/native/authorize?' in html
 
@@ -734,4 +738,4 @@ class TestLoginPageWholeClassPrefix:
             state="cli-state",
         )
         assert "data-prefix" not in html
-        assert "url('/fonts/" in html
+        assert "/fonts/" not in html

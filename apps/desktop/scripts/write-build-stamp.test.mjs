@@ -148,7 +148,7 @@ test('buildStampPayload keeps schemaVersion + provenance in the staged shape', (
 })
 
 test('commit builds retain exact provenance without entering an update channel', () => {
-  for (const platform of ['win32', 'darwin']) {
+  for (const platform of ['win32', 'darwin', 'linux']) {
     const env = { ANAKOT_DESKTOP_VARIANT: 'bundled', ANAKOT_BUILD_COMMIT: baseStamp.commit }
     const payload = buildStampPayload(baseStamp, env, platform, { runtime })
     assert.equal(payload.commit, baseStamp.commit)

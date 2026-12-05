@@ -52,7 +52,7 @@ You need at least one way to connect to an LLM. Use `anakot model` to switch pro
 | **AWS Bedrock** | `anakot model` → "AWS Bedrock" (provider: `bedrock`; standard AWS credentials chain via boto3) |
 | **NVIDIA Build** | `NVIDIA_API_KEY` in `~/.anakot/.env` (provider: `nvidia`; NIM-hosted models on build.nvidia.com) |
 | **Ollama Cloud** | `anakot model` → "Ollama Cloud" (provider: `ollama-cloud`; cloud-hosted Ollama API) |
-| **Qwen OAuth** | `anakot model` → "Qwen OAuth" (provider: `qwen-oauth`; browser PKCE login) |
+| **Qwen OAuth** | Discontinued: Qwen ended the free tier on 2026-04-15. Use Alibaba Cloud (Token Plan), Alibaba Cloud (Coding Plan) or Qwen Cloud instead (see [Qwen Portal (OAuth)](#qwen-portal-oauth)) |
 | **MiniMax OAuth** | `anakot model` → "MiniMax (OAuth)" (provider: `minimax-oauth`; browser PKCE login) |
 | **StepFun** | `STEPFUN_API_KEY` in `~/.anakot/.env` (provider: `stepfun`) |
 | **LM Studio** | `anakot model` → "LM Studio" (provider: `lmstudio`, optional `LM_API_KEY`) |
@@ -83,7 +83,7 @@ Don't have a subscription yet? Get one at [portal.nousresearch.com/manage-subscr
 
 **For full details:** see the dedicated [Nous Portal integration page](./nous-portal.md) (what's in the subscription, model catalog, troubleshooting) and the step-by-step [Run Anakot Agent with Nous Portal guide](../guides/run-anakot-with-nous-portal.md).
 
-**Client identification.** Every Portal request from Anakot Agent carries a `client=anakot-client-v<version>` tag (e.g. `client=anakot-client-v0.13.0`) auto-aligned to your installed release. This is sent on all Portal pathways — main chat loop, auxiliary calls, compression summarizer, web extraction — and lets Portal-side telemetry distinguish Anakot traffic from other clients. No config required; the tag updates automatically when you `anakot update`.
+**Client identification.** Every Portal request from Anakot Agent carries a `client=hermes-client-v<version>` tag (e.g. `client=hermes-client-v0.13.0`) auto-aligned to your installed release. This is sent on all Portal pathways — main chat loop, auxiliary calls, compression summarizer, web extraction — and lets Portal-side telemetry distinguish Anakot traffic from other clients. No config required; the tag updates automatically when you `anakot update`.
 
 **JWT auth (automatic).** Anakot prefers scoped `inference:invoke` JWTs for Portal requests with the legacy opaque session-key path as a fallback. No configuration is required — credentials are managed by the OAuth flow and rotate transparently. Revoked refresh tokens are quarantined to avoid replay loops.
 
@@ -309,6 +309,40 @@ Base URLs can be overridden with `NOVITA_BASE_URL`, `GLM_BASE_URL`, `KIMI_BASE_U
 When using the Z.AI / GLM provider, Anakot automatically probes multiple endpoints (global, China, coding variants) to find one that accepts your API key. You don't need to set `GLM_BASE_URL` manually — the working endpoint is detected and cached automatically.
 :::
 
+### OpenAI GPT-6.2 Astra and Sol
+
+Select `gpt-6.2-astra` or `gpt-6.2-sol` with `anakot model` under **OpenAI API**
+(API key) or **OpenAI Codex** (ChatGPT subscription). Explicit model selections are unchanged.
+When no model is configured, OpenAI API defaults to `gpt-6.2-sol`. Codex can use the
+account's catalog when available, with `gpt-6-sol` as its curated offline fallback.
+The Codex picker shows GPT-6.2 when the account's catalog offers it.
+If your ChatGPT plan doesn't include GPT-6.2, select `gpt-6-sol` instead.
+
+If your plan includes GPT-6.2 but the optional [Codex app-server runtime](../user-guide/features/codex-app-server-runtime.md)
+rejects it on an older binary, update the binary Anakot launches (including any explicit
+`model.codex_bin` path) to a compatible release, such as [0.169.1](https://github.com/openai/codex/releases/tag/rust-v0.169.1).
+Alternatively, use `/model --runtime auto` and start a fresh session to use Anakot' native route.
+Neither option changes your plan's model access.
+
+Both models use Responses for tool calling, accept text and images, and support reasoning
+efforts `low`, `medium`, `high`, `xhigh`, and `max`. An explicit `none` or `minimal` effort
+is clamped to `low`; disabling reasoning omits the unsupported disable field.
+
+The direct API has a 1,050,000-token window, a 922,000-token input cap, and 128,000 maximum
+output tokens. Codex uses its account catalog's window instead, with offline defaults of
+272,000 for Astra and 500,000 for Sol from OpenAI's Codex catalog. Anakot does not invent
+`-900k` or `-pro` picker variants for either model.
+
+`/fast` supports both models. Fast supports US and EU processing; Ultrafast supports US
+processing only and remains account-gated on Codex. Direct API cost estimates use the served
+tier, including the Ultrafast launch discount through February 28, 2027, Pacific time.
+Codex usage stays subscription-included, not an API invoice.
+
+Sources: [Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra),
+[Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol),
+[migration guide](https://developers.openai.com/api/docs/guides/latest-model), and
+[Codex catalog](https://github.com/openai/codex/blob/main/codex-rs/models-manager/models.json).
+
 ### xAI (Grok) — Responses API + Prompt Caching
 
 xAI is wired through the Responses API (`codex_responses` transport) for automatic reasoning support on Grok 4 models — no `reasoning_effort` parameter needed, the server reasons by default. Set `XAI_API_KEY` in `~/.anakot/.env` and pick xAI in `anakot model`, or drop `grok` as a shortcut into `/model grok-4-fast-reasoning`.
@@ -440,18 +474,13 @@ vertex:
 
 ### Qwen Portal (OAuth)
 
-Alibaba's Qwen Portal with browser-based OAuth login. Pick **Qwen OAuth (Portal)** in `anakot model`, sign in through the browser, and Anakot persists the refresh token.
+:::warning Discontinued
+Qwen ended the Qwen OAuth free tier on 2026-04-15, and current Qwen CLI no longer offers the login or writes `~/.qwen/oauth_creds.json`. New logins cannot complete. To keep using Qwen models, pick an API-key provider in `anakot model`: **Alibaba Cloud (Token Plan)** (`alibaba-token-plan`), **Alibaba Cloud (Coding Plan)** (`alibaba-coding-plan`) or **Qwen Cloud** (`alibaba`, `DASHSCOPE_API_KEY`). Qwen Plus subscription logins (`~/.qwen/subscription_credentials.json`) are not supported yet ([#156945](https://github.com/NousResearch/hermes-agent/issues/156945)).
+:::
 
-```bash
-anakot model
-# → pick "Qwen OAuth (Portal)"
-# → browser opens; sign in with your Alibaba account
-# → confirm — credentials are saved to ~/.anakot/auth.json
+`qwen-oauth` reads the token file the old Qwen CLI free-tier login wrote (`~/.qwen/oauth_creds.json`) and keeps working only while an existing token from that login is still accepted. Anakot refreshes that token in place but cannot create a new login.
 
-anakot chat   # uses portal.qwen.ai/v1 endpoint
-```
-
-Or configure `config.yaml`:
+To use an existing token, configure `config.yaml`:
 ```yaml
 model:
   provider: "qwen-oauth"
@@ -461,7 +490,7 @@ model:
 Set `ANAKOT_QWEN_BASE_URL` only if the portal endpoint relocates (default: `https://portal.qwen.ai/v1`).
 
 :::tip Qwen OAuth vs Qwen Cloud (Alibaba DashScope)
-`qwen-oauth` uses the consumer-facing Qwen Portal with OAuth login — ideal for individual users. The `alibaba` provider uses Qwen Cloud (Alibaba DashScope) with a `DASHSCOPE_API_KEY` — ideal for programmatic / production workloads. Both route to Qwen-family models but live at different endpoints.
+`qwen-oauth` used the consumer Qwen Portal through the old Qwen CLI login, which is discontinued. The `alibaba` provider uses Qwen Cloud (Alibaba DashScope) with a `DASHSCOPE_API_KEY`, and `alibaba-token-plan` / `alibaba-coding-plan` use Alibaba Cloud's subscription keys. Both route to Qwen-family models but live at different endpoints.
 :::
 
 ### Alibaba Cloud (Coding Plan)
@@ -1261,8 +1290,11 @@ looping model running.
 
 Native Anthropic Messages (including the native Anthropic Bedrock path) requires
 `max_tokens`, so Anakot supplies an internal value. Bedrock Converse is a separate
-protocol: its optional `inferenceConfig.maxTokens` is omitted by default, which
-[AWS documents as the model maximum](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_InferenceConfiguration.html).
+protocol: its optional `inferenceConfig.maxTokens` is omitted by default for most vendors.
+[AWS documents the omitted value as the model maximum](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_InferenceConfiguration.html),
+but for Anthropic Claude Bedrock applies 4,096 output tokens (measured: `stopReason=max_tokens`
+at exactly 4,096 tokens on Claude Sonnet 5.5), and thinking counts toward that. Anakot therefore
+sends Claude's own output ceiling on Converse, as it does on the Messages wire.
 Internal bounded tasks and provider-specific protocol requirements remain implementation
 details. Omission does not universally select a model's maximum output.
 
@@ -1335,9 +1367,13 @@ providers:
     transport: anthropic_messages  # for Anthropic-compatible proxies
 ```
 
-Each entry accepts: `api` (the endpoint base URL — `base_url`/`url` are accepted aliases), `name` (optional display name; defaults to the dict key), `key_env` or inline `api_key` or `key_cmd` (see below), `transport` (`chat_completions` / `anthropic_messages` / `codex_responses`), `default_model`, `models`, `context_length`, `discover_models`, `extra_body`, `extra_headers`, `session_affinity_header` (name of a header that carries the conversation id, for session-aware proxies; off unless set), `ssl_ca_cert` / `ssl_verify`, `catalog_provider` (see below), and `enabled: false` to hide an entry without deleting it.
+Each entry accepts: `api` (the endpoint base URL — `base_url`/`url` are accepted aliases), `name` (optional display name; defaults to the dict key), `key_env` or inline `api_key` or `key_cmd` (see below), `transport` (`chat_completions` / `anthropic_messages` / `codex_responses`), `default_model`, `models`, `context_length`, `discover_models`, `extra_body`, `extra_headers`, `session_affinity_header` (name of a header that carries the conversation id, for session-aware proxies; off unless set), `ssl_ca_cert` / `ssl_verify`, `catalog_provider` (see below), and `enabled: false` to hide an entry without deleting it. `anakot doctor` flags the active entry when its `key_env` names an unset variable and it has no `api_key` or `key_cmd` to fall back on, since every request would otherwise fail with an auth error.
 
-An entry keyed like a built-in provider (`openrouter:`, `Anthropic:`, `deepseek:`, in any case) that sets its own `api`/`base_url` **is** what that name means: `--provider openrouter`, `/model`, `anakot model` and the dashboard save it as `custom:openrouter` and every turn goes to your endpoint. When the entry declares a key (`api_key` or `key_env`), that key is used and the built-in's env key is never sent; an entry with no key falls back to the built-in's env key, the same as `custom:<name>`. A same-named block without an endpoint (for example `providers.openrouter: {request_timeout_seconds: 300}`) only tunes the built-in. `anakot doctor` warns when `model.provider` names a built-in that such an entry takes over.
+An entry keyed like a built-in provider (`openrouter:`, `Anthropic:`, `deepseek:`, in any case) that sets its own `api`/`base_url` **is** what that name means: `--provider openrouter`, `/model`, `anakot model` and the dashboard save it as `custom:openrouter` and every turn goes to your endpoint. When the entry declares a key (`api_key`, `key_env` or `key_cmd`), that key is used and the built-in's own key is never sent. An entry with no key gets the built-in's env and pooled keys only while its address is on the built-in's own host (scheme, host and port); anywhere else (a proxy, a mirror, another region's host such as Kimi's `.cn` endpoint) it sends no key, because a built-in's key is never sent to a host other than its own unless you say so. To use the built-in's key on your endpoint, name it: `key_env: DEEPSEEK_API_KEY` (the built-in's variable), or add the endpoint's key with `anakot auth add deepseek` while the entry is configured, which records the entry's address. A same-named block without an endpoint (for example `providers.openrouter: {request_timeout_seconds: 300}`) only tunes the built-in. `anakot doctor` warns when `model.provider` names a built-in that such an entry takes over.
+
+:::note Migration: built-in keys and same-named entries
+Earlier releases sent the built-in's env key (for example `DEEPSEEK_API_KEY`) to a key-less `providers.deepseek` entry on any address. Now that key stays on the built-in's own host. If such an entry now gets `401`, add `key_env: DEEPSEEK_API_KEY` (use your provider's variable) to the entry. Anakot logs one warning per entry naming the remedy when this happens. Pooled keys added before addresses were recorded (`anakot auth add`, the dashboard) for a built-in's pool belong to the built-in's own address. To use one on the entry's host, re-add it with `anakot auth add <name>` while the entry is configured.
+:::
 
 #### Command-minted credentials (`key_cmd`)
 
@@ -1430,6 +1466,35 @@ model:
 The same key is honored on per-named-provider models (`providers.<name>.models.<id>.supports_vision`) and accepts standard YAML booleans (`true/false/yes/no/on/off/1/0`).
 
 A `model_overrides` entry that only corrects metadata (for example `context_window`) for a model the catalog does not know leaves vision and reasoning capability and the output-token limit **unknown** — `vision_analyze`, `video_analyze` and the reasoning-effort picker stay available. Only an explicit `supports_vision: false` / `supports_reasoning: false` in the override marks the model as text-only or non-reasoning.
+
+**Chat request compatibility overrides.** Set these fields for an exact provider/model under
+`model_overrides` when an endpoint needs a different Chat Completions request shape:
+
+```yaml
+model_overrides:
+  custom:
+    my-model:
+      max_tokens_param: max_tokens
+      system_role: system
+      prompt_cache_key: false
+      stream_usage: false
+      unsupported_params: [temperature, stream_options]
+```
+
+`max_tokens_param` is `max_tokens` or `max_completion_tokens`; absent it, the normal route hook chooses the name.
+`system_role` is `system` or `developer`; `prompt_cache_key` and `stream_usage` are booleans.
+`unsupported_params` removes named optional top-level request keys after merging; nested fields are not
+removed, and required `model` and `messages` cannot be removed. Filtering applies to the chat builder's output;
+request and execution middleware run afterward and can reintroduce keys. `stream_options` is also checked at
+stream open. A learned stream rejection overrides
+`stream_usage: true`. User declarations take precedence over profile declarations for the model;
+provider aliases and case-insensitive model matching are supported. Invalid values are ignored with a
+debug log. Profile `model_capabilities` uses an exact model key; user `model_overrides` uses provider
+aliases and a case-insensitive model fallback. The builder record controls max-token name, role, cache key
+and unsupported parameters; stream policy is resolved separately at stream open. No bundled profile
+currently declares these fields. A matching user entry that already contains `max_tokens_param`,
+`system_role`, `prompt_cache_key`, `stream_usage` or `unsupported_params` now takes effect, even if the
+key was previously ignored; without a matching declaration of those keys, requests remain unchanged.
 
 **Inheriting a catalogued vendor's metadata (`catalog_provider`).** When a named custom provider (a gateway, proxy or reseller) serves models that Anakot already knows under a built-in provider, point the entry at that vendor and its models inherit the catalogued context window, output limit, vision and reasoning flags — no `model_overrides` needed:
 

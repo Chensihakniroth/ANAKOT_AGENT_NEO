@@ -27,8 +27,6 @@ def curator_env(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("ANAKOT_HOME", str(home))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
-    import anakot_constants
-    importlib.reload(anakot_constants)
     from agent import curator
     importlib.reload(curator)
     from anakot_cli import update_cmd_maint

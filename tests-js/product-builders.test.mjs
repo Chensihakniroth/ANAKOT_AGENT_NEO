@@ -186,7 +186,7 @@ function tuiSource(source) {
   put(source, 'package.json', '{"private":true}')
   put(source, 'ui-tui/package.json', '{"type":"module"}')
   put(source, 'ui-tui/src/entry.tsx', '#!/usr/bin/env node\nimport { answer } from "@anakot/ink"; console.log(answer);')
-  put(source, 'ui-tui/packages/anakot-ink/src/entry-exports.ts', 'import devtools from "react-devtools-core"; devtools.initialize(); export const answer: string = "prepared source";')
+  put(source, 'ui-tui/packages/hermes-ink/src/entry-exports.ts', 'import devtools from "react-devtools-core"; devtools.initialize(); export const answer: string = "prepared source";')
   for (const name of ['gateway_bootstrap.py', 'clipboard_image.py']) {
     put(source, `ui-tui/scripts/${name}`, `print(${JSON.stringify(name)})\n`)
   }
@@ -298,7 +298,7 @@ test('built TUI stays current after documentation, test and unrelated recipe cha
   const before = readFileSync(entry)
   for (const name of [
     'ui-tui/README.md', 'ui-tui/src/__tests__/new.test.ts', 'ui-tui/src/value.spec.ts',
-    'ui-tui/packages/anakot-ink/src/value.test.ts', 'apps/shared/src/value.test.ts',
+    'ui-tui/packages/hermes-ink/src/value.test.ts', 'apps/shared/src/value.test.ts',
     'apps/shared/README.md', 'scripts/build/web.mjs', 'scripts/build/desktop.mjs',
     'scripts/build/README.md', 'scripts/build/node-deps.mjs',
   ]) {
@@ -347,9 +347,9 @@ test('TUI freshness invalidates source, configuration and compiler inputs and da
   for (const name of [
     'ui-tui/src/value.ts', 'apps/shared/src/value.ts',
     'ui-tui/scripts/gateway_bootstrap.py', 'ui-tui/scripts/clipboard_image.py',
-    'ui-tui/packages/anakot-ink/src/entry-exports.ts',
-    'ui-tui/tsconfig.json', 'ui-tui/packages/anakot-ink/tsconfig.json', 'apps/shared/tsconfig.json',
-    'ui-tui/package.json', 'ui-tui/packages/anakot-ink/package.json', 'apps/shared/package.json',
+    'ui-tui/packages/hermes-ink/src/entry-exports.ts',
+    'ui-tui/tsconfig.json', 'ui-tui/packages/hermes-ink/tsconfig.json', 'apps/shared/tsconfig.json',
+    'ui-tui/package.json', 'ui-tui/packages/hermes-ink/package.json', 'apps/shared/package.json',
     'tsconfig.json', 'package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.npmrc', 'pm/lock.json',
     'scripts/build/tui.mjs', 'scripts/build/frontend-common.mjs', 'scripts/build/freshness.mjs',
   ]) {
@@ -393,6 +393,8 @@ function webappSource(source) {
   put(source, 'apps/desktop/package.json', '{"name":"desktop","type":"module"}')
   put(source, 'apps/desktop/index.html', '<html><body><script type="module" src="/src/main.ts"></script></body></html>')
   put(source, 'apps/desktop/src/main.ts', 'import { answer } from "../../shared/src/value"; document.body.textContent = answer;')
+  put(source, 'apps/desktop/scripts/preload-main-bundle.mjs',
+    readFileSync(path.join(repo, 'apps/desktop/scripts/preload-main-bundle.mjs'), 'utf8'))
   put(source, 'apps/shared/package.json', '{"name":"shared"}')
   put(source, 'apps/shared/src/value.ts', 'export const answer: string = "browser renderer";')
   put(source, 'web/package.json', '{"name":"web"}')
@@ -466,7 +468,7 @@ test('a Webapp rebuild keeps the previous generation for tabs that booted it, ne
     if (generation === 'gen-two') {
       // An update that could not rebuild gen-two marks it (anakot_cli/webapp.py mark_webapp_stale):
       // the marker still forces the rebuild, and must not cost gen-two's tabs their chunks.
-      writeFileSync(path.join(out, '.anakot-stale'), 'anakot update could not rebuild this bundle\n')
+      writeFileSync(path.join(out, '.hermes-stale'), 'anakot update could not rebuild this bundle\n')
       expect(productCurrent({ source, product: 'webapp', out })).toBe(false)
     }
   }
@@ -524,5 +526,66 @@ test('Webapp builds install privately and never disturb the native Desktop insta
   expect(existsSync(path.join(workspace, 'node_modules/vite/package.json'))).toBe(true)
   expect(readFileSync(path.join(source, 'node_modules/electron/dist/electron'), 'utf8')).toBe('native install')
   expect(readFileSync(path.join(source, 'apps/desktop/dist/index.html'), 'utf8')).toBe('native renderer')
-  expect(existsSync(path.join(source, 'apps/desktop/dist-webapp/anakot-build.json'))).toBe(true)
+  expect(existsSync(path.join(source, 'apps/desktop/dist-webapp/hermes-build.json'))).toBe(true)
+}, 60_000)
+
+test('a desktop bundle build compiles the Webapp in its prepared checkout, beside its other products', async () => {
+  const { productCurrent } = await import('../scripts/build/freshness.mjs')
+  const source = path.join(fixture(), 'source')
+  webappSource(source)
+  // scripts/bundles/desktop.py installed the Desktop workspace's dependencies into the checkout itself.
+  dependency(source, 'apps/desktop', 'vite')
+  const out = path.join(source, 'apps/desktop/build/products/webapp')
+  execFileSync(process.execPath, [path.join(repo, 'scripts/build/webapp.mjs'), '--source', source, '--out', out],
+    { stdio: 'pipe' })
+  expect(readFileSync(path.join(out, 'index.html'), 'utf8')).toContain('<script')
+  expect(productCurrent({ source, product: 'webapp', out })).toBe(true)
+  expect(existsSync(path.join(source, 'apps/desktop/dist-webapp'))).toBe(false)
+}, 60_000)
+
+test('Webapp builds preload the dynamic main bundle and its static CSS without preloading lazy chunks or altering Electron', async () => {
+  const { buildWebapp } = await import('../scripts/build/webapp.mjs')
+  const { mirrorWebappInputs } = await import('../apps/desktop/scripts/build-webapp.mjs')
+  const base = fixture()
+  const source = path.join(base, 'source')
+  const workspace = path.join(base, 'workspace')
+  const out = path.join(source, 'apps/desktop/dist-webapp')
+  webappSource(source)
+  put(source, 'apps/desktop/vite.config.mjs', 'export default { base: "./", build: { minify: false } }\n')
+  put(source, 'apps/desktop/index.html', '<!doctype html><html><head><title>Anakot</title></head><body><div id="root"></div><script type="module" src="/src/entry.ts"></script></body></html>')
+  put(source, 'apps/desktop/src/entry.ts', 'export const boot = () => import("./main")\nvoid boot()\n')
+  put(source, 'apps/desktop/src/styles.css', `body { color: #111; /* ${'x'.repeat(2048)} */ }\n`)
+  put(source, 'apps/desktop/src/heavy.ts', `export const heavy = "${'h'.repeat(4096)}"\n`)
+  put(source, 'apps/desktop/src/lazy.ts', `export const lazy = "${'l'.repeat(8192)}"\n`)
+  put(source, 'apps/desktop/src/main.ts', 'import "./styles.css"\nimport { heavy } from "./heavy"\nexport const loadLazy = () => import("./lazy")\ndocument.body.textContent = heavy\n')
+  dependency(workspace, '', 'vite')
+  mirrorWebappInputs(source, workspace)
+  await buildWebapp({ source, workspace, out })
+
+  const html = readFileSync(path.join(out, 'index.html'), 'utf8')
+  const manifest = JSON.parse(readFileSync(path.join(out, 'renderer-manifest.json'), 'utf8'))
+  const mainChunk = manifest['src/main.ts']
+  const lazyChunk = manifest['src/lazy.ts']
+  const mainCss = mainChunk.css[0]
+
+  expect(html).toContain(`<link rel="modulepreload" crossorigin href="./${mainChunk.file}">`)
+  expect(html).toContain(`<link rel="preload" as="style" crossorigin href="./${mainCss}">`)
+  expect(html).not.toContain('<link rel="stylesheet"')
+  expect(html).not.toContain(lazyChunk.file)
+}, 60_000)
+
+test('a Webapp checkout without its preload plugin fails the build, whatever its Vite config is named', async () => {
+  const { buildWebapp } = await import('../scripts/build/webapp.mjs')
+  const { mirrorWebappInputs } = await import('../apps/desktop/scripts/build-webapp.mjs')
+  const base = fixture()
+  const source = path.join(base, 'source')
+  const workspace = path.join(base, 'workspace')
+  const out = path.join(source, 'apps/desktop/dist-webapp')
+  webappSource(source)
+  put(source, 'apps/desktop/vite.config.mjs', 'export default { base: "./" }\n')
+  rmSync(path.join(source, 'apps/desktop/scripts/preload-main-bundle.mjs'))
+  dependency(workspace, '', 'vite')
+  mirrorWebappInputs(source, workspace)
+  await expect(buildWebapp({ source, workspace, out })).rejects.toThrow(/preload-main-bundle\.mjs/)
+  expect(existsSync(path.join(out, 'index.html'))).toBe(false)
 }, 60_000)

@@ -14,7 +14,7 @@ from gateway.platforms.base import MessageEvent, MessageType
 from gateway.run import GatewayRunner, _profile_runtime_scope
 from gateway.session import SessionSource
 from anakot_constants import get_anakot_home
-from tools import write_approval as wa
+from approval import write_approval as wa
 
 
 @pytest.fixture

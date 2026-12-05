@@ -3,7 +3,7 @@
 // scripts/write-build-stamp.mjs writes build/install-stamp.json during
 // `pnpm run build`.
 // bundle-electron-main.mjs bakes that file into the
-// production bundle by defining the __ANAKOT_INSTALL_STAMP__ global as
+// production bundle by defining the __HERMES_INSTALL_STAMP__ global as
 // the stamp.  The stamp is a constant of the artifact.
 // It cannot be missing, stale, or edited after signing.
 //
@@ -93,11 +93,13 @@ export interface InstallStamp {
   channelBuild?: Readonly<ChannelBuildRequest>
   /** Cross-application receiver shipped in this artifact, absent on older builds. */
   receiverProtocol?: 1
+  /** Outer macOS DMG signed and notarized by this build's packaging hooks. */
+  signedDmg?: true
   /** Pinned release tag; null for channel builds, one-offs and bootstrap. */
   tag: string | null
 }
 
-declare const __ANAKOT_INSTALL_STAMP__: InstallStamp
+declare const __HERMES_INSTALL_STAMP__: InstallStamp
 
 /** The baked request is immutable as well as its containing artifact stamp. */
 function freezeStamp(stamp: InstallStamp): Readonly<InstallStamp> {
@@ -112,7 +114,7 @@ function freezeStamp(stamp: InstallStamp): Readonly<InstallStamp> {
 
 /** The baked stamp of this artifact, or null on dev bundles. */
 export const INSTALL_STAMP: Readonly<InstallStamp> | null =
-  typeof __ANAKOT_INSTALL_STAMP__ === 'undefined' ? null : freezeStamp(__ANAKOT_INSTALL_STAMP__)
+  typeof __HERMES_INSTALL_STAMP__ === 'undefined' ? null : freezeStamp(__HERMES_INSTALL_STAMP__)
 
 /**
  * The install shape this process runs as — THE single split every

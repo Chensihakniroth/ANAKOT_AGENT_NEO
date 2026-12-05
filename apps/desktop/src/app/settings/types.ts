@@ -6,6 +6,7 @@ import type { EnvVarInfo } from '@/types/anakot'
 
 export type SettingsView =
   | 'about'
+  | 'backup'
   | 'billing'
   | 'connections'
   | 'gateway'

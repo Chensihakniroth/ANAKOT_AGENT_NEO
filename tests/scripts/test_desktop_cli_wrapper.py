@@ -192,10 +192,10 @@ def test_configure_without_localappdata_leaves_pycache_alone(tmp_path):
 def _render(tmp_path: Path) -> Path:
     text = _WRAPPER.read_text(encoding="utf-8")
     for placeholder, value in {
-        "__ANAKOT_ENTRY_MODULE__": "anakot_cli.main",
-        "__ANAKOT_ENTRY_FUNC__": "main",
-        "__ANAKOT_REPO_REL__": "../repo",
-        "__ANAKOT_SITE_REL__": "../venv/Lib/site-packages",
+        "__HERMES_ENTRY_MODULE__": "anakot_cli.main",
+        "__HERMES_ENTRY_FUNC__": "main",
+        "__HERMES_REPO_REL__": "../repo",
+        "__HERMES_SITE_REL__": "../venv/Lib/site-packages",
     }.items():
         text = text.replace(placeholder, value)
     bin_dir = tmp_path / "bin"

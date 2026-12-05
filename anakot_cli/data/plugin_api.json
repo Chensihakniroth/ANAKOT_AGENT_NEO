@@ -17,10 +17,12 @@
         "agent.browser_provider",
         "agent.context_engine",
         "agent.credential_pool",
+        "agent.credential_pool_plugin:external_process_pool_key",
         "agent.delegation_backends",
         "agent.delegation_provider",
         "anakot_cli.auth_model_picker:prompt_model_selection",
         "anakot_cli.auth:resolve_external_process_provider_credentials",
+        "anakot_cli.auth_zai_kimi:detect_cached_zai_base_url",
         "anakot_cli.model_setup",
         "agent.image_gen_provider",
         "agent.memory_manager",
@@ -49,7 +51,42 @@
         "anakot_cli.plugin_provider_requests",
         "anakot_constants",
         "anakot_platform",
-        "anakot_state",
+        "anakot_state:AsyncSessionDB",
+        "anakot_state:DEFAULT_DB_PATH",
+        "anakot_state:DeletedWalGenerationError",
+        "anakot_state:SessionCompressionInProgressError",
+        "anakot_state:SessionDB",
+        "anakot_state:SessionExportTooLargeError",
+        "anakot_state:SessionResumeTooLargeError",
+        "anakot_state:StateDbCorruptError",
+        "anakot_state:StateDbReplacedError",
+        "anakot_state:WriterMutexTimeout",
+        "anakot_state:apply_database_pragmas",
+        "anakot_state:apply_wal_with_fallback",
+        "anakot_state:classify_persistence_error",
+        "anakot_state:divert_session_transcript_jsonl",
+        "anakot_state:format_session_db_unavailable",
+        "anakot_state:get_anakot_home",
+        "anakot_state:get_last_init_error",
+        "anakot_state:holder_pid_checkable",
+        "anakot_state:is_malformed_db_error",
+        "anakot_state:is_sqlite_lock_error",
+        "anakot_state:maintain_after_commit",
+        "anakot_state:make_user_dir",
+        "anakot_state:mkdir_under_anakot_home",
+        "anakot_state:note_read_pool_exhausted",
+        "anakot_state:preflight_db_writability",
+        "anakot_state:read_only_db_uri",
+        "anakot_state:resolved_max_export_messages",
+        "anakot_state:resolved_max_resume_messages",
+        "anakot_state:storage_corrupt_reason",
+        "anakot_state:storage_state",
+        "anakot_state:write_site",
+        "anakot_state:writer_mutex_until",
+        "anakot_state_registry:acquire",
+        "anakot_state_registry:release",
+        "anakot_state_registry:release_or_close",
+        "anakot_time:deadline_clock",
         "plugins.plugin_storage",
         "plugins.plugin_utils",
         "pm",
@@ -59,6 +96,32 @@
         "tools.browser_supervisor_capture",
         "tools.computer_use.backend",
         "tools.registry"
+      ]
+    },
+    {
+      "source": "developer-guide/plugins/index.md § `anakot_state` deprecated: the storage interface replacements",
+      "entries": [
+        "persistence",
+        "persistence.conversation.messages",
+        "persistence.conversation.search",
+        "persistence.conversation.sessions",
+        "persistence.housekeeping.maintenance",
+        "persistence.housekeeping.state_meta",
+        "persistence_assembly",
+        "sqlite_support:apply_wal_with_fallback",
+        "sqlite_support:apply_database_pragmas",
+        "sqlite_support:preflight_db_writability",
+        "sqlite_support:read_only_db_uri",
+        "storage_errors:classify_persistence_error",
+        "storage_errors:is_sqlite_lock_error",
+        "storage_errors:is_malformed_db_error",
+        "session_rescue:divert_session_transcript_jsonl",
+        "storage_user_copy:format_session_db_unavailable",
+        "storage_user_copy:get_last_init_error",
+        "storage_limits:resolved_max_export_messages",
+        "storage_limits:resolved_max_resume_messages",
+        "process_identity:holder_pid_checkable",
+        "anakot_dir_acl:make_user_dir"
       ]
     },
     {
@@ -82,6 +145,7 @@
         "agent.runtime_cwd:resolve_agent_cwd",
         "agent.usage_pricing:CostResult",
         "anakot_cli.auth_constants:AuthError",
+        "plugins.memory.config_schema",
         "tools.environments.base:BaseEnvironment",
         "tools.environments:BaseEnvironment",
         "utils:atomic_json_write",
@@ -95,6 +159,7 @@
         "tools.approval:resolve_gateway_approval",
         "tools.approval:resolve_gateway_approval_card",
         "gateway.approval_actor:approval_refusal",
+        "gateway.approval_actor:approval_is_list_only",
         "gateway.approval_actor:refusal_text",
         "gateway.approval_actor:slash_confirm_refusal",
         "gateway.approval_actor:clarify_refusal",
@@ -106,6 +171,7 @@
         "tools.clarify_gateway:SKIPPED",
         "tools.url_safety:is_safe_url",
         "tools.url_safety:create_ssrf_safe_async_client",
+        "tools.url_safety:create_ssrf_safe_client",
         "gateway.platforms._http_client_limits:platform_httpx_limits",
         "anakot_cli.gateway_setup_wizard:print_setup_header",
         "anakot_cli.gateway_setup_wizard:confirm_reconfigure",
@@ -115,7 +181,10 @@
         "anakot_cli.setup:prompt",
         "anakot_cli.setup:prompt_choice",
         "anakot_cli.setup:prompt_yes_no",
-        "anakot_cli.cli_output"
+        "anakot_cli.cli_output",
+        "gateway.response_filters:is_autonomous_silence_response",
+        "gateway.response_filters:is_intentional_silence_response",
+        "gateway.response_filters:strip_trailing_silence_marker"
       ]
     },
     {
@@ -153,6 +222,117 @@
       "source": "user-guide/features/plugins.md § Plugin code inside the gateway: which client created the session",
       "entries": [
         "anakot_cli.plugin_session:session_client"
+      ]
+    },
+    {
+      "source": "user-guide/features/plugins.md § Plugin code inside the gateway: which client sent the turn and who is attached",
+      "entries": [
+        "anakot_cli.plugin_session:turn_client",
+        "anakot_cli.plugin_session:turn_origin",
+        "anakot_cli.plugin_session:session_viewers"
+      ]
+    },
+    {
+      "source": "user-guide/features/plugins.md § Plugin code inside the gateway: how the session was created, delegated children and forks",
+      "entries": [
+        "anakot_cli.plugin_session:session_source",
+        "anakot_cli.plugin_session:in_delegated_child",
+        "anakot_cli.plugin_session:fork_origin"
+      ]
+    },
+    {
+      "source": "plugins/index.md § Check file paths and read YAML with Anakot's own helpers",
+      "entries": [
+        "agent.file_safety:get_read_block_error",
+        "agent.file_safety:raise_if_read_blocked",
+        "agent.file_safety:is_write_denied",
+        "agent.file_safety:get_write_denied_error",
+        "anakot_yaml:safe_load",
+        "anakot_yaml:safe_dump"
+      ]
+    },
+    {
+      "source": "plugins/index.md § Send a credentialed HTTP request without leaking it on redirect",
+      "entries": [
+        "anakot_cli.urllib_security:open_credentialed_url"
+      ]
+    },
+    {
+      "source": "plugins/index.md § Read a Retry-After header the way Anakot does",
+      "entries": [
+        "agent.retry_utils:parse_retry_after_seconds"
+      ]
+    },
+    {
+      "source": "plugins/index.md § Price a main-endpoint call with the key Anakot uses",
+      "entries": [
+        "agent.aux_accounting:main_endpoint_pricing_key"
+      ]
+    },
+    {
+      "source": "plugins/index.md § Send the Anakot User-Agent header",
+      "entries": [
+        "anakot_cli.version_info:anakot_user_agent"
+      ]
+    },
+    {
+      "source": "plugins/index.md § Call xAI with the credentials Anakot resolves",
+      "entries": [
+        "anakot_cli.auth_xai:resolve_xai_http_credentials",
+        "anakot_cli.auth_xai:has_xai_credentials"
+      ]
+    },
+    {
+      "source": "user-guide/features/plugins.md § A plugin with its own chat client",
+      "entries": [
+        "anakot_cli.chat_launch:anakot_command",
+        "anakot_cli.chat_launch:print_exit_summary",
+        "anakot_cli.gateway_chat:shell_client_env",
+        "anakot_cli.session_worktree:create",
+        "anakot_cli.session_worktree:restore",
+        "anakot_cli.session_worktree:finish"
+      ]
+    },
+    {
+      "source": "user-guide/multi-profile-gateways.md § Profiles a plugin runs elsewhere",
+      "entries": [
+        "anakot_cli.profiles_run_elsewhere:mark_profile_run_elsewhere",
+        "anakot_cli.profiles_run_elsewhere:clear_profile_run_elsewhere",
+        "anakot_cli.profiles_run_elsewhere:run_elsewhere"
+      ]
+    },
+    {
+      "source": "plugins/index.md § Schedule a job once and read where cron delivers it",
+      "entries": [
+        "cron.plugin_api"
+      ]
+    },
+    {
+      "source": "model-provider-plugin.md § Public helpers for native Gemini reasoning",
+      "entries": [
+        "agent.bounded_response:read_streaming_error_body",
+        "agent.gemini_model_family",
+        "agent.gemini_urls",
+        "agent.output_budget_timeout",
+        "agent.process_bootstrap:build_keepalive_http_client",
+        "agent.reasoning_effort:bare_gemini_model_id",
+        "agent.reasoning_effort:clamp_effort",
+        "agent.reasoning_effort:gemini_thinking_config",
+        "agent.reasoning_effort:gemini_top_thinking_level",
+        "agent.ssl_verify:resolve_httpx_verify",
+        "anakot_cli.auth:default_httpx_verify",
+        "anakot_cli.auth:get_provider_auth_state",
+        "anakot_cli.auth:nous_portal_base_url",
+        "anakot_cli.auth:resolve_nous_access_token",
+        "anakot_cli.config_providers:get_custom_provider_tls_settings",
+        "tools.schema_sanitizer:normalize_type_array"
+      ]
+    },
+    {
+      "source": "plugins/index.md § Read the root Anakot home's config",
+      "entries": [
+        "anakot_cli.config_effective:load_root_config",
+        "anakot_cli.config_effective:RootConfigUnavailable"
       ]
     }
   ]

@@ -44,7 +44,9 @@ def completion(tmp_path, monkeypatch):
     # in the working checkout is modified, even by import-time self-heals.
     for path in ROOT.glob("*.py"):
         shutil.copy2(path, source / path.name)
-    for name in ("anakot_cli", "anakot_platform", "pm", "agent", "gateway", "tools", "cron"):
+    for name in ("anakot_cli", "anakot_platform", "anakot_agent", "pm", "agent", "gateway", "tools", "cron", "utils",
+                 "persistence", "session_rules", "browser", "speech", "approval", "bots",
+                 "terminal_backends"):
         shutil.copytree(ROOT / name, source / name,
                         ignore=shutil.ignore_patterns("__pycache__", "web_dist", "tui_dist"))
     shutil.copytree(ROOT / "scripts/build", source / "scripts/build",
@@ -453,7 +455,7 @@ def test_selected_child_builds_and_finalizes_under_parent_lock(completion):
     assert built.stdout.strip() == "compiled local graph"
     assert (source / "anakot_cli/web_dist/index.html").is_file()
     assert any("compiled local graph" in p.read_text() for p in (source / "anakot_cli/web_dist/assets").glob("*.js"))
-    assert (source / "node_modules/.anakot-node-deps").is_file()
+    assert (source / "node_modules/.hermes-node-deps").is_file()
     environment = json.loads((source / "build-environment.json").read_text())
     assert "repairing the recorded dependency environment" not in child.stderr
     lifecycle_python = json.loads((source / "lifecycle-python.json").read_text())

@@ -117,6 +117,8 @@ apps/desktop/electron/**/*.d.ts
 # e.g. anakot-bots): plugin.js IS the source, not tsc output. No .tsx
 # sibling exists, so the stale-shadow hazard above cannot apply.
 !apps/desktop/src/plugins/*/plugin.js
+# ...and plain-ESM plugin fixtures (the contract probe), source for the same reason.
+!apps/desktop/src/contrib/__fixtures__/*/plugin.js
 !apps/desktop/src/global.d.ts
 !apps/desktop/src/vite-env.d.ts
 
@@ -240,6 +242,9 @@ docs/superpowers/*
 /hooks/
 /cache/
 /checkpoints/
+# Subfolders only: sandbox workspaces live in sandboxes/<backend>/..., and a rule on
+# the whole folder would hide a new source file placed in it.
+/sandboxes/*/
 /pending_messages/
 /plugin-data/
 /kanban/
@@ -339,58 +344,3 @@ infografico/
 /pm/.lock.json.lock
 
 apps/desktop/.dist-build*
-
-# ==========================================
-# Common OS files & temporary clutter
-# ==========================================
-Thumbs.db
-Thumbs.db:encryptable
-ehthumbs.db
-ehthumbs_vista.db
-*.stackdump
-[Dd]esktop.ini
-$RECYCLE.BIN/
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-
-# ==========================================
-# IDEs, Editors & Tooling
-# ==========================================
-.idea/
-*.swp
-*.swo
-*~
-*.bak
-*.tmp
-*.orig
-
-# ==========================================
-# Caches & Test artifacts
-# ==========================================
-.ruff_cache/
-.mypy_cache/
-.git_backup/
-
-
-# ==========================================
-# Logs & debug dumps
-# ==========================================
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-
-# Build output. `dist/` is ignored generally, but three plugin dashboards SHIP
-# their prebuilt bundle from `plugins/*/dashboard/dist` — the negations below
-# keep those (and their future hashed assets) trackable. `ui-tui/` and
-# `apps/bootstrap-installer/` carry their own nested `.gitignore`s for theirs.
-dist/
-!plugins/*/dashboard/dist/
-!plugins/*/dashboard/dist/**
-# Cross-process `web/` build dir, sibling of the `.dist-webapp-build-*` lock dir
-# above: a killed build leaves it behind and it is never committed.
-anakot_cli/.web_dist-build-*/
-

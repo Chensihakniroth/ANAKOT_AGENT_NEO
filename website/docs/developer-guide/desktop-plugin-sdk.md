@@ -1,6 +1,6 @@
 ---
 sidebar_label: "Desktop Plugin SDK"
-title: "Desktop Plugin SDK (@anakot/plugin-sdk)"
+title: "Desktop Plugin SDK (@hermes/plugin-sdk)"
 description: "Extend the native Anakot Desktop app — panes, pages, sidebar nav, status bar, palette commands, keybinds, themes, and a scoped backend namespace, with one import and no build step."
 ---
 
@@ -13,7 +13,7 @@ its surfaces exactly the way a plugin does, so the plugin story is the real one,
 not a bolted-on afterthought.
 
 A **desktop plugin** is a single ESM file that default-exports a `AnakotPlugin`.
-It imports one module — `@anakot/plugin-sdk` — and gets everything: the app's
+It imports one module — `@hermes/plugin-sdk` — and gets everything: the app's
 live state, the gateway JSON-RPC door, a scoped REST/socket backend namespace,
 React Query, and the app's own UI kit so plugin UI looks native by default. No
 repo clone, no `pnpm run build`, no patching app source. Drop the file in
@@ -22,9 +22,9 @@ and hot-reloads every save.
 
 :::warning This is not the web-dashboard plugin SDK
 "Plugin" means several unrelated things across Anakot. This page is the **native
-desktop app** (`anakot desktop`) SDK — the `@anakot/plugin-sdk` module and
+desktop app** (`anakot desktop`) SDK — the `@hermes/plugin-sdk` module and
 `$ANAKOT_HOME/desktop-plugins/`. The **web dashboard** (`anakot dashboard`) has
-its own, unrelated plugin system on `window.__ANAKOT_PLUGIN_SDK__` with a
+its own, unrelated plugin system on `window.__HERMES_PLUGIN_SDK__` with a
 `manifest.json` — documented at
 [Extending the Dashboard](../user-guide/features/extending-the-dashboard.md). Python
 CLI/gateway plugins are documented at [Build a Anakot Plugin](./plugins/index.md).
@@ -86,6 +86,48 @@ toggle and contributes nothing while disabled. Reference demos live in the compa
 [`anakot-example-plugins`](https://github.com/NousResearch/anakot-example-plugins)
 repo.
 
+## Two shells — classic and the redesign {#two-shells}
+
+The app renders one of two shells. The **redesign** is the default; **Settings →
+Appearance → Redesigned interface** switches a window back to **classic**, which
+reads exactly as it did before the redesign. Each also has a **Simple** and an
+**Advanced** interface mode. A plugin never branches on any of this: every
+contribution area below renders in both shells, and core decides where. What
+moves is the place it lands:
+
+| Area | Classic | Redesign |
+|---|---|---|
+| `panes` | The pane tree: a pane stacks with its `placement` role's zone (left beside Sessions, right in the right column, bottom under the chat) or docks where `dock` says. | The same pane tree and placement rules. |
+| `panes` with `collapsible: true` | Leave the grid below 640px and reveal as an edge overlay. | Leave the grid below 1024px and open as a sheet past the rail; a plugin pane's sheet keeps the `width` it declared (up to the room a sheet may take). |
+| `routes` | A full page in the workspace pane. | A page painted over the kept chat (the chat stays mounted underneath). |
+| Page sizing | The page gets a block box with a definite height. | The same. Size your root with `h-full`; a `flex-1 min-h-0` root collapses to its content in both shells. |
+| `sidebar.nav` | A nav row in the sidebar. | A button on the 60px global rail: your `codicon`, your `label` as its tooltip, lit on your route and its sub-routes; right-click opens your Settings ▸ Plugins page. |
+| `sidebarNav.prefs` | Hide/order the nav rows. | The same ids on the rail (`capabilities`, `artifacts`, `cron`, plugin pages). Chats and Agents lead and Settings stays at the foot; `new-session` and `messaging` have no rail button. |
+| `sessionRow.leading` / `.trailing` | After the row's status dot / before its actions. | Inside the row's one button: before the title / before the age. [Keep them decorations](#session-rows--decorations--the-session-list-api). |
+| `sidebar.profileGroup.header` | Top of an expanded profile group (Sessions grouped by profile). | Under each expanded agent's heading in the Agents section; `route.connectionId` is that agent's machine. |
+| `titleBar.left` / `.center` / `.right`, `titleBar.tools.*` | The titlebar's clusters; unmounted while an overlay page (Settings, Agents, …) is open. | The band's clusters; kept mounted (hidden) while Agents, Routines or Settings is open, since those are everyday destinations. |
+| `workspace.pageHeader` | The workspace page header. | The same. |
+| `statusBar.left` / `.right` | The status bar (Advanced; Simple shows the bar only when it carries something that must stay reachable). | **Currently limited**: no status bar. Items are listed in the rail's **System** popover, under its collapsed System disclosure, in Advanced mode only. |
+| `themes` | Listed and painted. | Listed; the redesign paints its own layout tokens over a theme, and **theme CSS written against classic markup is currently limited** there. |
+| Composer areas, `modelMenu.row`, `palette`, `keybinds`, `chat.empty`, `transcript.*`, `kanban.card.badges`, `appearance.extra`, Settings ▸ Plugins pages, `layouts`, `host.openWorkspace` | Their surface. | The same surface in the redesign's frame. |
+
+Contracts that do not change with the shell:
+
+- `host.state.viewport.narrow` is true below 640px in both.
+- `ctx.runAction` runs the same handlers; an action with nothing to act on in this
+  shell (the status-bar toggle in the redesign) answers `{ ok: false, reason: 'unavailable' }`.
+- **Capabilities → Plugins**: one switch turns a package on or off whole — its
+  desktop half and its agent half for the selected agent (and Kanban's agent
+  tools with its panel) — in both shells. In the redesign an agent's own
+  settings page can switch the agent half for that agent alone.
+- Your plugin's own strings can carry a [redesign wording layer](#plugin-strings).
+
+To make a plugin page read as the redesign, open **Design system** from ⌘K (the
+`/design-system` route, redesign only): it lists every redesign token with its value
+in the current theme and renders the shared primitives in their variants, both from
+the app's own source. The page's path is a built-in route, so a `routes`
+contribution cannot claim it.
+
 ## Quick start — your first plugin
 
 Create `$ANAKOT_HOME/desktop-plugins/hello/plugin.js` (that's `~/.anakot/...`
@@ -94,7 +136,7 @@ or remote machine the window connects to. The folder name must equal the plugin 
 
 ```javascript
 // ~/.anakot/desktop-plugins/hello/plugin.js
-import { host, haptic, useValue } from '@anakot/plugin-sdk'
+import { host, haptic, useValue } from '@hermes/plugin-sdk'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
 function HelloPane() {
@@ -150,7 +192,7 @@ save again.
 :::note No JSX, no build
 The disk file is loaded **uncompiled**, so JSX syntax will not parse. Write UI
 with `jsx()` / `jsxs()` calls from `react/jsx-runtime` (or `React.createElement`).
-The only importable specifiers are `@anakot/plugin-sdk`, `react`, and
+The only importable specifiers are `@hermes/plugin-sdk`, `react`, and
 `react/jsx-runtime` — everything else fails to resolve, on purpose.
 :::
 
@@ -300,7 +342,7 @@ A route mounts a full page in the workspace pane, like any built-in view. Pair i
 with a sidebar nav row (and/or a palette command) to make it reachable.
 
 ```javascript
-import { ROUTES_AREA, SIDEBAR_NAV_AREA } from '@anakot/plugin-sdk'
+import { ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin-sdk'
 
 ctx.registerMany([
   {
@@ -327,7 +369,7 @@ Simplest is a `render` function; for a plain button use `data` as a
 `StatusbarItem` (`{ id, label?, icon?, detail?, variant?, menuItems?, … }`).
 
 ```javascript
-import { STATUSBAR_AREAS, TITLEBAR_AREAS } from '@anakot/plugin-sdk'
+import { STATUSBAR_AREAS, TITLEBAR_AREAS } from '@hermes/plugin-sdk'
 
 ctx.register({
   id: 'count',
@@ -359,7 +401,7 @@ shows up in the workspace pane.
 ### Palette commands and keybinds
 
 ```javascript
-import { PALETTE_AREA, KEYBINDS_AREA } from '@anakot/plugin-sdk'
+import { PALETTE_AREA, KEYBINDS_AREA } from '@hermes/plugin-sdk'
 
 ctx.registerMany([
   {
@@ -399,7 +441,7 @@ A theme contribution ships a full `DesktopTheme` as its `data` (name, label,
 colors, …). It appears in the theme picker like a built-in.
 
 ```javascript
-import { THEMES_AREA } from '@anakot/plugin-sdk'
+import { THEMES_AREA } from '@hermes/plugin-sdk'
 
 ctx.register({ id: 'noir', area: THEMES_AREA, data: myDesktopTheme })
 ```
@@ -409,7 +451,7 @@ painted appearance (`theme`, `themeName`, `availableThemes`, `resolvedMode`) and
 changes it (`setTheme`, `setMode`, `previewTheme`) from a component:
 
 ```javascript
-import { Button, useTheme } from '@anakot/plugin-sdk'
+import { Button, useTheme } from '@hermes/plugin-sdk'
 
 function ThemePicker() {
   const { availableThemes, setTheme, themeName } = useTheme()
@@ -429,7 +471,7 @@ coerced to the default skin, so the return value doubles as the availability
 check and a wrong name can never silently reset someone's appearance:
 
 ```javascript
-import { host, requestTheme } from '@anakot/plugin-sdk'
+import { host, requestTheme } from '@hermes/plugin-sdk'
 
 host.onEvent('gateway.ready', () => {
   if (!requestTheme('noir')) {
@@ -505,7 +547,7 @@ style and keyboard-navigate like the built-in ones; a plugin never touches the
 menu's DOM.
 
 ```javascript
-import { COMPOSER_AREAS, host } from '@anakot/plugin-sdk'
+import { COMPOSER_AREAS, host } from '@hermes/plugin-sdk'
 
 ctx.register({
   id: 'spelling',
@@ -590,7 +632,7 @@ composer, in the primary pane or a tile; `'new'` = the fresh draft that has no
 session id yet.
 
 ```javascript
-import { host } from '@anakot/plugin-sdk'
+import { host } from '@hermes/plugin-sdk'
 
 // Append to the active composer (modes: 'block' | 'inline' | 'prefix';
 // 'prefix' seats a slash command at the start). Acknowledged like setDraft:
@@ -669,7 +711,7 @@ returns a small element (a badge, a swatch, a tag) or `null` for rows you don't
 own — registering costs nothing on every other row:
 
 ```ts
-import { SESSION_ROW_AREAS, type SessionRowSlotContribution } from '@anakot/plugin-sdk'
+import { SESSION_ROW_AREAS, type SessionRowSlotContribution } from '@hermes/plugin-sdk'
 
 ctx.register({
   area: SESSION_ROW_AREAS.trailing,
@@ -679,6 +721,15 @@ ctx.register({
   } satisfies SessionRowSlotContribution
 })
 ```
+
+Both shells render the slots. Classic puts `leading` right after the row's status
+dot and `trailing` before its hover actions. The redesigned sidebar's row is one
+button: `leading` sits before the title (after the pinned row's dot), `trailing`
+after the title and before the age, both inside that button and on its hover and
+selected ramp. Keep a decoration a decoration there: a nested control is not a
+separate tab stop, so anything clickable must `stopPropagation()` (or the click
+opens the chat) and should have another way in. A slot that renders `null` takes
+no room — rows a plugin declines keep their exact geometry.
 
 Pair it with the session list API, which writes the same stores the app's own
 controls write (so a plugin action and a hand click can never disagree):
@@ -741,7 +792,7 @@ MutationObserver text-rewriting plugins do today.
 #### Model pill label providers
 
 ```ts
-import { COMPOSER_AREAS, type ComposerModelPillContext, type ComposerModelPillProvider } from '@anakot/plugin-sdk'
+import { COMPOSER_AREAS, type ComposerModelPillContext, type ComposerModelPillProvider } from '@hermes/plugin-sdk'
 
 interface ComposerModelPillContext {
   model: string            // the model slug the pill would show
@@ -810,7 +861,7 @@ and a **trailing badge** after core's own chips. The row's markup, name,
 star, submenu and click stay core's.
 
 ```ts
-import { MODEL_MENU_ROW_AREA, type ModelMenuRowContribution } from '@anakot/plugin-sdk'
+import { MODEL_MENU_ROW_AREA, type ModelMenuRowContribution } from '@hermes/plugin-sdk'
 
 interface ModelMenuRowContext {
   provider: string  // provider slug: 'anthropic', 'openrouter', …
@@ -867,7 +918,7 @@ import {
   KANBAN_CARD_AREAS,
   KANBAN_CARD_BADGE_HUES,
   type KanbanCardBadgeContribution
-} from '@anakot/plugin-sdk'
+} from '@hermes/plugin-sdk'
 
 interface KanbanCard {            // frozen; identity and routing fields only
   id: string                      // task id (t_…): key your own per-card data by it
@@ -1104,7 +1155,7 @@ Register a named directive and the agent can render your component inline in
 an assistant message by emitting a paragraph of the form `::name{key="value"}`:
 
 ```javascript
-import { TRANSCRIPT_DIRECTIVE_AREA } from '@anakot/plugin-sdk'
+import { TRANSCRIPT_DIRECTIVE_AREA } from '@hermes/plugin-sdk'
 
 ctx.register({
   id: 'task-card',
@@ -1187,7 +1238,7 @@ the path, earlier in the transcript. If the plugin that owns that tool registere
 the tool's name, your component replaces the built-in player:
 
 ```javascript
-import * as sdk from '@anakot/plugin-sdk'
+import * as sdk from '@hermes/plugin-sdk'
 import { useEffect, useState } from 'react'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
@@ -1280,7 +1331,7 @@ die with a component that's already on screen (a page's own header control
 leaves when the page unmounts), render `<Contribute>` inside it instead:
 
 ```javascript
-import { Contribute, WORKSPACE_PAGE_HEADER_AREA } from '@anakot/plugin-sdk'
+import { Contribute, WORKSPACE_PAGE_HEADER_AREA } from '@hermes/plugin-sdk'
 
 jsx(Contribute, {
   area: WORKSPACE_PAGE_HEADER_AREA,
@@ -1298,7 +1349,7 @@ tile) it renders its children in place. Put it where the control should sit
 when inline:
 
 ```javascript
-import { WorkspacePageHeaderControl } from '@anakot/plugin-sdk'
+import { WorkspacePageHeaderControl } from '@hermes/plugin-sdk'
 
 jsx(WorkspacePageHeaderControl, {
   id: 'my-page:switcher', // namespace with your slug
@@ -1309,7 +1360,7 @@ jsx(WorkspacePageHeaderControl, {
 `WorkspacePageHeaderControl` is new in this release. Older desktop builds don't
 export it, and a named import of a missing SDK export stops the plugin module
 from loading. A plugin that must also run on older builds either feature-detects
-through a namespace import (`import * as sdk from '@anakot/plugin-sdk'`, then
+through a namespace import (`import * as sdk from '@hermes/plugin-sdk'`, then
 `sdk.WorkspacePageHeaderControl ?? …`) or keeps the raw `Contribute` form above.
 
 ### Sidebar nav visibility and order (`SIDEBAR_NAV_PREFS_AREA`)
@@ -1320,7 +1371,7 @@ contribution at render and applies the result to the rows it would otherwise
 show; the default list itself never changes.
 
 ```ts
-import { SIDEBAR_NAV_PREFS_AREA, type SidebarNavPrefsContribution } from '@anakot/plugin-sdk'
+import { SIDEBAR_NAV_PREFS_AREA, type SidebarNavPrefsContribution } from '@hermes/plugin-sdk'
 
 // Payload (`data`) of a sidebarNav.prefs contribution
 interface SidebarNavPrefsContribution {
@@ -1376,6 +1427,13 @@ ctx.storage.set('navPrefs', next); apply(next)
 
 Session sections (Pinned, Recents, Cron jobs) are not covered — nav rows only.
 
+**In the redesign** the same preferences apply to the global rail, by the same ids:
+`capabilities`, `artifacts` (Library) and `cron` (Routines) are its movable core
+destinations, beside plugin pages. Chats and Agents always lead the rail and
+Settings stays at its foot — the redesign's homes for what classic keeps outside
+its nav rows — so a preference never moves or hides them; `new-session` and
+`messaging` have no rail button there and are inert, like any unknown id.
+
 ## Host API
 
 Everything on `host` is reachable from anywhere in a plugin. State atoms are
@@ -1398,7 +1456,12 @@ host.state.profile          // ReadableAtom<string>
 host.state.viewport         // ReadableAtom<{ width, height, narrow }>
 ```
 
-`gatewayActivationEpoch` is a named SDK export: `import { gatewayActivationEpoch } from '@anakot/plugin-sdk'`.
+`viewport.narrow` is true below the 640px sidebar dock point, in both shells. The redesign
+turns its own sidebar and page panels into sheets below 1024px; that is shell chrome, not
+this contract, so a plugin that adapts its layout to `narrow` sees the same breakpoint
+whichever shell hosts it.
+
+`gatewayActivationEpoch` is a named SDK export: `import { gatewayActivationEpoch } from '@hermes/plugin-sdk'`.
 It reads the canonical activation counter, which changes on every active route
 selection, including same-profile source swaps. Capture `const epoch = gatewayActivationEpoch()`
 alongside the route before asynchronous work, then check both the captured route
@@ -1432,9 +1495,12 @@ host.openSession(id, { profile?, intent? }) // open a stored session core-style;
                                            //   profile: soft-swap to that profile's backend first
                                            //   intent: 'in-place' (default) | 'stack' | 'tab' | 'window'
 host.newChat(profile?)                     // fresh chat draft, optionally in another profile
-host.openWorkspace(id, { render, title?, minWidth?, onClose? })
+host.openWorkspace(id, { render, title?, minWidth?, onClose?, approvalScope? })
                                            // dock a plugin-rendered tab into the MAIN
-                                           //   workspace zone and reveal it; returns a disposer
+                                           //   workspace zone and reveal it; returns a disposer.
+                                           //   approvalScope: 'per-profile' (a room of several
+                                           //   profiles) shows a per-profile approvals hint in
+                                           //   the statusbar instead of the active profile's mode
 host.paneVisibility(paneId)                // ReadableAtom<boolean> — is a contributed pane
                                            //   actually on screen (its zone's active tab)?
 host.onEvent(type, fn)                     // gateway event stream ('*' = all); returns disposer.
@@ -1457,6 +1523,9 @@ host.skills.setEnabled(name, on, profile?)  // enable/disable a skill — the Ca
 host.toolsets.list(profile?)               // toolsets + enabled state
 host.toolsets.setEnabled(name, on, profile?)// enable/disable a toolset
 host.profiles.list(scope?: ProfileScope)   // the profile list the profile rail reads
+host.setProfileBackend({ plugin, profile, purpose?, prepare? | url, token })  // run a profile's backend yourself → { applied }
+host.clearProfileBackend({ plugin, profile, beforeApply? })  // give it back to this computer's backend → { applied }
+host.profileBackendFeatures                // { prepare, purpose, beforeApply }: what this build supports
 host.pluginDecisions                       // READ-ONLY atom: this window's plugin on/off decisions (frozen copies)
 host.i18n.registerAppLocale(id, { endonym?, rtl?, translations? })  // add a whole UI language (language pack); returns disposer
 host.i18n.languageOptions()                // [{ id, endonym, rtl, source }] — what the language switcher lists
@@ -1487,6 +1556,71 @@ programmatically. Feature-detect it (`typeof host.openWorkspace ===
 'function'`) and fall back to a regular contributed pane on older desktop
 builds — Bot Mode's group-chat rooms are the reference consumer (main-window
 takeover when available, in-panel view otherwise).
+
+`host.setProfileBackend()` routes one profile to a backend your plugin runs on
+this computer, typically a sandbox behind a loopback proxy. The app asks the
+user first in a native dialog that names your plugin and the profile, says the
+chats will run "on this computer", and shows your optional `purpose` (one line,
+at most 160 characters) as your plugin's own words. It accepts only
+`http://127.0.0.1`, `localhost` or `[::1]` addresses and refuses a profile that
+already connects to a remote host or runs through another plugin. It resolves
+`{ applied: false }` when the user declines.
+
+- Pass `url` and `token` for a backend that is already running, or `prepare`
+  to start it only after the user agrees: the app confirms, awaits
+  `prepare()` for `{ url, token }`, then switches without asking again. The
+  profile stays on this computer's backend until then. A Cancel never calls
+  `prepare`; if it throws, nothing changes and the error propagates.
+- A hook (`prepare`, `beforeApply`) may run for up to 10 minutes. The composer
+  and the queue hold messages for as long as it runs. A hook that has not
+  returned after 10 minutes loses the hold, and messages then go to the backend
+  the profile is still on. The user's answer is kept for 5 minutes: when a hook
+  returns later than that, the app asks once more before it switches.
+- On a switch, only that profile's chats reconnect, in place, in every open
+  window; each window stays on the profile it shows. A window connected to
+  another gateway is left as it is, also when the profile it shows there has
+  the same name. The profile rail marks it
+  Sandboxed, the app lists profiles from this computer for it, and it stops
+  copying desktop plugins out of that profile's home.
+- `host.clearProfileBackend()` routes the profile back after the same kind of
+  confirm. Pass `beforeApply` to stop your backend in between (and clear core's
+  `profiles_run_elsewhere` marker): the app asks, awaits `beforeApply()`, then
+  switches back without asking again. A profile that had its own local entry
+  (saved SSH settings) gets it back.
+- The app skips that home's desktop plugins only while the profile is routed
+  to your backend or marked. After the switch back the home is this computer's
+  again and is read like any other profile's: desktop plugins found in it are
+  copied out and loaded, and Anakot's own backend uses its `config.yaml`,
+  hooks, cron jobs and skills. If your sandbox can write the home, grant
+  `plugins/` and `desktop-plugins/` read-only inside it, and treat whatever
+  else it can write there as input the user's own backend will trust.
+- While core's `profiles_run_elsewhere/<profile>.json` marker names a profile,
+  the app refuses to start it on this computer, so a lost route fails closed.
+- While the profile's connection is down, the app asks
+  `GET /api/plugins/<plugin>/status` on the profile's route. Answer
+  `{ "state": "starting" | "restarting" | "stopping" }` for a planned
+  transition and `"running"` once the backend is back: the status bar and
+  composer then show "Restarting sandbox…" instead of offline. A request the
+  restart or the switch cut off waits for the backend and is sent again only
+  when a second run cannot repeat work: it was never written to the socket, it
+  is a read the app repeats (`session.resume`, `session.history`), or it
+  carries a `submission_id` or `input_id`. Any other request fails with the
+  connection's error, as it does without a plugin, and nothing sends it again.
+  Any other answer is a failure. With no planned transition, a request whose
+  connection went silent (a heartbeat timeout) is not sent again: its caller
+  gets the error.
+- The composer keeps a message away from a backend that is about to go away.
+  During a switch (`"starting"`, `"stopping"`) the message stays in the composer
+  until the profile is on its new backend. During a switch the composer also
+  does not take `host.composer.submit` or other requests sent through it:
+  nothing is sent or queued, although the call still returns `true` while a
+  composer is visible.
+  During `"restarting"` a message waits in the chat's queue and is sent when the
+  backend is back, so report `"restarting"` only when the same backend returns
+  with the same sessions.
+
+Feature-detect with `typeof host.setProfileBackend === 'function'` and
+`host.profileBackendFeatures`.
 
 `host.paneVisibility(paneId)` returns a readonly reactive atom that is `true`
 while a contributed pane is actually on screen: present in the layout tree,
@@ -1749,7 +1883,7 @@ runs, so the user rebinding (or unbinding) that shortcut in Settings ▸ Keyboar
 Shortcuts changes nothing for you:
 
 ```ts
-import { TITLEBAR_AREAS } from '@anakot/plugin-sdk'
+import { TITLEBAR_AREAS } from '@hermes/plugin-sdk'
 import { jsx } from 'react/jsx-runtime'
 
 register(ctx) {
@@ -1804,8 +1938,10 @@ action that is not on the list (archive, pin, profile / model / reasoning
 switches, terminals, new window, open folder, HUD, close tab, …),
 `reason: 'unknown'` for an id that does not exist. Either way nothing runs and a
 `[plugin:<id>] runAction: …` warning is logged. `reason: 'unavailable'` means the
-app shell that owns the handlers is not mounted yet (very early startup); retry
-from a user action. Destructive and privileged operations (deleting sessions,
+app shell that owns the handlers is not mounted yet (very early startup; retry
+from a user action), or that the action does nothing in this window's interface:
+`view.toggleStatusbar` in the redesigned shell, which has no status bar, answers
+`unavailable` instead of reporting a toggle that changed nothing. Destructive and privileged operations (deleting sessions,
 signing out, approvals, model/provider changes, updates, quitting) are not app
 actions a plugin can run.
 
@@ -2011,6 +2147,30 @@ localStorage.setItem('anakot.desktop.pluginDecisions.v2')  // declined — host.
 row.querySelector('[data-slot="switch"]').click()          // same: the app's Plugins tab owns the toggle
 ```
 
+### Your plugin's strings — `ctx.i18n.register` {#plugin-strings}
+
+A plugin ships its own locale bundles and reads them with `usePluginI18n(id)` in
+React or `ctx.i18n.t` elsewhere; resolution is the active locale, then your `en`
+bundle, then the key. The two shells word some things differently (classic says
+Bots, Profiles, Gateways, Cron jobs, Sessions; the redesign says Agents,
+Machines, Routines, Chats — see the desktop `DESIGN.md` terminology table). If
+your copy uses those nouns, register a `redesign` layer with ONLY the strings
+whose words differ; the redesigned shell merges it over your bundles per locale,
+classic reads your bundles verbatim, and a locale missing a key falls back to
+English in the same shell's wording. Without a layer, a plugin reads the same in
+both shells.
+
+```ts
+ctx.i18n.register(
+  { en: { title: 'Bots', count: n => `${n} bots` }, ja: { title: 'ボット' } },
+  { redesign: { en: { title: 'Agents', count: n => `${n} agents` }, ja: { title: 'エージェント' } } }
+)
+```
+
+`usePluginI18n` re-renders on a shell flip as it does on a locale switch;
+`ctx.i18n.t` reads the shell at call time. Bot Mode (`src/plugins/anakot-bots`,
+`redesign-wording.ts`) is the reference consumer.
+
 ### Language packs — `host.i18n.registerAppLocale` / `ctx.i18n.registerAppLocale`
 
 `ctx.i18n.register` localizes YOUR plugin's strings. A **language pack** does the
@@ -2070,7 +2230,7 @@ Plugins share the app's single `QueryClient`, so plugin queries cache, dedupe,
 poll, and invalidate exactly like core screens — never hand-roll a fetch loop.
 
 ```javascript
-import { useQuery, useMutation, useQueryClient, atom, computed, useValue } from '@anakot/plugin-sdk'
+import { useQuery, useMutation, useQueryClient, atom, computed, useValue } from '@hermes/plugin-sdk'
 
 function MyPanel() {
   const { data, isLoading } = useQuery({
@@ -2087,7 +2247,7 @@ renders the value with `useValue`. To invalidate a query from **outside** React
 (e.g. a `ctx.socket` frame arriving), import the shared `queryClient`:
 
 ```javascript
-import { queryClient } from '@anakot/plugin-sdk'
+import { queryClient } from '@hermes/plugin-sdk'
 
 ctx.socket('/events', () => {
   queryClient.invalidateQueries({ queryKey: ['my-plugin', 'items'] })
@@ -2261,7 +2421,7 @@ async def action(body: dict):
 
 Routes mount under `/api/plugins/<id>/` (`GET /api/plugins/<id>/board`, …).
 Backend code runs inside the gateway process, so it can import from the
-anakot-agent codebase directly (`anakot_state`, `anakot_cli.config`, …). See
+anakot-agent codebase directly (`persistence_assembly`, `anakot_cli.config`, …). See
 [Extending the Dashboard → Backend API routes](../user-guide/features/extending-the-dashboard.md#backend-api-routes)
 for the full backend reference — the mount is identical.
 
@@ -2407,8 +2567,8 @@ no import, no registry edit — and shares the exact inventory + live
 enable/disable contract as a disk plugin. The two differences:
 
 1. It goes through the app's Vite build, so you can write **real JSX** and import
-   the SDK by its `@anakot/plugin-sdk` alias.
-2. It's still lint-fenced to `@anakot/plugin-sdk` + `react` only — no `@/…` app
+   the SDK by its `@hermes/plugin-sdk` alias.
+2. It's still lint-fenced to `@hermes/plugin-sdk` + `react` only — no `@/…` app
    internals.
 
 No desktop plugins ship in the core tree today; the shipped app stays uncluttered
@@ -2432,7 +2592,7 @@ your machine — which is why the disk door only loads local files you (or your
 agent) wrote. For [catalog](../user-guide/features/plugin-catalog.md#trust-model)
 installs the trust comes from admission — a human reviewed the exact pinned
 commit — backed by two tripwires: the `desktop surface` lint at admission and
-the loader's import allowlist (`@anakot/plugin-sdk` and `react*` only; a static
+the loader's import allowlist (`@hermes/plugin-sdk` and `react*` only; a static
 or dynamic `import` of anything else, including `https:` URLs, fails the load).
 Neither is a sandbox. Doors that touch user data outside the app are gated
 on top of that: `ctx.preview.executeJavaScript` needs a declared capability
@@ -2451,7 +2611,7 @@ pipeline as a trust boundary.
 - **JSX won't parse in a disk plugin.** The file loads uncompiled — use `jsx()` /
   `jsxs()` (or `React.createElement`), not JSX syntax. (Bundled plugins are built,
   so JSX is fine there.)
-- **Only three specifiers resolve:** `@anakot/plugin-sdk`, `react`,
+- **Only three specifiers resolve:** `@hermes/plugin-sdk`, `react`,
   `react/jsx-runtime`. Any other import surfaces an up-front load error.
 - **Never hardcode colors** (`#000`, `black`, `rgb(...)`). Leave the background
   alone; use theme variables (`var(--ui-*)`) for everything.
@@ -2491,7 +2651,7 @@ pipeline as a trust boundary.
 | React / state | `useValue`, `atom`, `computed`, `useQuery`, `useMutation`, `useQueryClient`, `queryClient`, `Contribute`, `WorkspacePageHeaderControl` |
 | Theming | `useTheme`, `requestTheme`, `setAccentOverride`, `$accentOverride`, `retintTheme`, `themeHue`, `DesktopTheme`, `DesktopThemeColors`, plus OKLCH math (`hexToOklch`, `oklchToHex`, `oklchToSrgb255`, `mixOklab`, `maxChroma`, `hueDelta`, `normalizeHex`) and sRGB measures (`contrastRatio` — `number | null`, null for unparseable input — `readableOn`) |
 | UI kit | `Button`, `Input`, `Textarea`, `Select*`, `Switch`, `Checkbox`, `SegmentedControl`, `Tabs*`, `Dialog*`, `ConfirmDialog`, `DropdownMenu*`, `ContextMenu*`, `Popover*`, `Tip`/`Tooltip*`, `Badge`, `Kbd`/`KbdGroup`, `SearchField`, `ScrollArea`, `Separator`, `Skeleton`, `GlyphSpinner`, `Loader`, `EmptyState`, `ErrorState`, `CopyButton`, `StatusDot`, `LogView`, `Codicon`, `DecodeText`, `SandboxedFrame` |
-| Helpers | `cn`, `icons`, `haptic`, `useI18n`, `profileColor`, `profileColorSoft`, `relativeTime`, `fmtDateTime`, `fmtDayTime`, `coarseElapsed`, `evaluateRuntimeReadiness`, `catalogProviderMatches` |
+| Helpers | `cn`, `icons`, `haptic`, `useI18n`, `profileColor`, `profileColorSoft`, `relativeTime`, `fmtDateTime`, `fmtDayTime`, `coarseElapsed`, `evaluateRuntimeReadiness`, `catalogProviderMatches`, `PROFILE_ID_ARG_RE` (the profile-id grammar) |
 
 The canonical, always-current export list is `apps/desktop/src/sdk/index.ts`.
 

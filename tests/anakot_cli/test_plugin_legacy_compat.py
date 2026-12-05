@@ -1,6 +1,6 @@
-"""Hermes-era plugin imports must resolve against the Anakot runtime.
+"""Anakot-era plugin imports must resolve against the Anakot runtime.
 
-Installed plugins from a Hermes source import ``hermes_constants`` /
+Installed plugins from a Anakot source import ``hermes_constants`` /
 ``hermes_state``; without the aliases their dashboard API (the connector half)
 dies with ModuleNotFoundError even though the plugin itself is fine.
 """
@@ -62,7 +62,7 @@ def test_install_is_idempotent():
 
 
 def test_legacy_plugin_api_loads_and_resolves_active_home(_restore_compat_state, tmp_path: Path):
-    """A real Hermes-era plugin_api.py imports cleanly through the compat shim."""
+    """A real Anakot-era plugin_api.py imports cleanly through the compat shim."""
     from anakot_cli.plugin_legacy_compat import install
 
     install()

@@ -66,11 +66,11 @@ anakot bundles              Skill bundles (one /<name> alias loads several skill
 
 ```
 anakot mcp add NAME (--url or --command) | remove | list | test NAME
-anakot mcp catalog | install NAME     Curated catalog install
+anakot mcp add NAME --url URL --auth oauth   Remote server with OAuth sign-in
 anakot mcp configure NAME             Toggle tool selection
 anakot mcp-serve                      Run Anakot as an MCP server (mcp-serve plugin)
 ```
-Details (transport, tool discovery, catalog): `references/native-mcp.md`.
+Details (transport, tool discovery): `references/native-mcp.md`.
 
 ### Gateway (Messaging Platforms)
 

@@ -33,7 +33,7 @@ def test_source_activate_exports_the_pm_env(tmp_path: Path):
     store, _ = fake_store(tmp_path)
     script = (
         f'source "{posix(root / "activate")}" && '
-        f'test -n "$__ANAKOT_ACTIVATED" && '
+        f'test -n "$__HERMES_ACTIVATED" && '
         f'printf "%s" "${CANARY}"'
     )
     result = subprocess.run(
@@ -57,9 +57,9 @@ def test_activate_exports_the_sentinel_to_child_processes(tmp_path: Path):
     store, _ = fake_store(tmp_path)
     script = (
         f'source "{posix(root / "activate")}" && '
-        f'"$BASH" -c \'test -n "$__ANAKOT_ACTIVATED"\' && '
+        f'"$BASH" -c \'test -n "$__HERMES_ACTIVATED"\' && '
         f'deactivate && '
-        f'! "$BASH" -c \'test -n "$__ANAKOT_ACTIVATED"\' && '
+        f'! "$BASH" -c \'test -n "$__HERMES_ACTIVATED"\' && '
         f'echo exported-then-cleared'
     )
     result = subprocess.run(
@@ -81,7 +81,7 @@ def test_deactivate_restores_the_prior_shell(tmp_path: Path):
     script = (
         f'source "{posix(root / "activate")}" && deactivate && '
         f'test -z "${{{CANARY}+set}}" && '
-        f'test -z "${{__ANAKOT_ACTIVATED+set}}" && '
+        f'test -z "${{__HERMES_ACTIVATED+set}}" && '
         f"! declare -F deactivate >/dev/null && "
         f'echo restored'
     )

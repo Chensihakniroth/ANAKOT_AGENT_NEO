@@ -27,10 +27,15 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'anakot.desktop.backdrop.v1',
   'anakot.desktop.chat-text-scale.v1',
   'anakot.desktop.interfaceMode.v1',
+  'anakot.desktop.portalAccent.v1',
+  'anakot.desktop.portalArtwork.v1',
+  'anakot.desktop.portalDensity.v1',
+  'anakot.desktop.portalReadingWidth.v1',
   'anakot.desktop.textDirection',
   'anakot.desktop.translucency.v2',
   'anakot.desktop.user-bubble-transparency.v1',
   // Sessions sidebar and profile rail.
+  'anakot.desktop.agentShell.v1',
   'anakot.desktop.agentsGroupedByWorkspace',
   'anakot.desktop.profileColors',
   'anakot.desktop.profileOrder',
@@ -69,6 +74,7 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   // Guidance: what the user already skipped, saw or dismissed does not come
   // back in every new browser or origin (#145600).
   'anakot-onboarding-skipped-v1',
+  'anakot.desktop.guidance.v1',
   'anakot.desktop.tips.last.v1',
   'anakot.desktop.tips.next.v1',
   'anakot.desktop.tips.retired.v1',

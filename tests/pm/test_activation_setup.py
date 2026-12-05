@@ -60,11 +60,11 @@ def test_activation_real_setup_pm_lifecycle(tmp_path, served):
         "LANG": "C.UTF-8", "PYTHONNOUSERSITE": "1", "UV_OFFLINE": "1",
         "UV_CACHE_DIR": str(home / ".cache" / "uv"), "UV_PYTHON_DOWNLOADS": "never",
     }
-    for name in ("activate", "setup-anakot.sh", "anakot_constants.py", "anakot_yaml.py", "utils.py",
+    for name in ("activate", "setup-anakot.sh", "anakot_constants.py", "anakot_yaml.py",
                  "scripts/_activation.sh"):
         (core / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(REPO / name, core / name)
-    for name in ("pm", "anakot_cli"):
+    for name in ("pm", "anakot_cli", "utils"):
         shutil.copytree(REPO / name, core / name, ignore=shutil.ignore_patterns("__pycache__"))
     # Plugin selection imports the real CLI config reader even with no plugins.
     # Supply its installed YAML dependency, not a stub parser or config module.
@@ -172,12 +172,12 @@ status=$?
 if [ "$status" != 0 ]; then
     test "$PATH" = "$prior_path" || exit 91
     test "${PYTHONPATH-}" = "$prior_pythonpath" || exit 92
-    test -z "${__ANAKOT_ACTIVATED-}" || exit 93
+    test -z "${__HERMES_ACTIVATED-}" || exit 93
     printf 'CALLER_SURVIVED:%s\\n' "$status"
     exit "$status"
 fi
 python3 -c 'import activation_dep, json, os; print(json.dumps({"version": activation_dep.__version__, "module": activation_dep.__file__, "pythonpath": os.environ["PYTHONPATH"]}))' || exit 94
-"$__ANAKOT_TEST_PYTHON" -c 'import dev_fixture, test_fixture' || exit 97
+"$__HERMES_TEST_PYTHON" -c 'import dev_fixture, test_fixture' || exit 97
 python3 -c 'import importlib.util; assert importlib.util.find_spec("dev_fixture") is None' || exit 98
 deactivate
 test "$PATH" = "$prior_path" || exit 95

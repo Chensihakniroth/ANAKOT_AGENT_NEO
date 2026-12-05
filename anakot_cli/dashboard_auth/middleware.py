@@ -173,12 +173,12 @@ def _verify_access_token(
 
 #: The header Anakot Desktop's "Session token" connection presents its token in, and the provider
 #: that alone may verify it there: the deployment session token (``ANAKOT_DASHBOARD_SESSION_TOKEN``).
-_SESSION_TOKEN_HEADER = "x-anakot-session-token"
+_SESSION_TOKEN_HEADER = "x-hermes-session-token"
 _SESSION_TOKEN_PROVIDER = "session-token"
 
 
 def _session_token_header_session(request: Request):
-    """The Session for the deployment session token in ``X-Anakot-Session-Token``, or ``None``.
+    """The Session for the deployment session token in ``X-Hermes-Session-Token``, or ``None``.
 
     The gate consults it only when no bearer was sent (a bearer wins). Only the registered
     session-token provider verifies the value (constant time), so no other provider's token opens
@@ -282,6 +282,9 @@ async def gated_auth_middleware(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
     """Engaged only when ``app.state.auth_required is True``."""
     if not getattr(request.app.state, "auth_required", False):
+        return await call_next(request)
+    from anakot_cli.dashboard_auth.plugin_activation import has_plugin_activation_token
+    if has_plugin_activation_token(request):
         return await call_next(request)
     # Already authenticated by the token-auth seam (service caller on a registered token
     # route): not a cookie session, must not bounce to /login.

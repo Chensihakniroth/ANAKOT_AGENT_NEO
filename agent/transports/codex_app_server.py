@@ -19,7 +19,7 @@ from typing import Any, Optional
 
 from agent.deadline import kill_process_tree
 from agent.transports.anakot_tools_mcp_server import ANAKOT_TOOLS_MCP_SERVER_NAME
-from tools.environments.local import anakot_subprocess_env
+from terminal_backends.local import anakot_subprocess_env
 
 MIN_CODEX_VERSION = (0, 125, 0)
 

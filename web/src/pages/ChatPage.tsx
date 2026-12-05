@@ -99,6 +99,8 @@ import {
 } from "@/lib/terminal-font-refit";
 import { generateChannelId } from "@/lib/chat-channel-id";
 import { sendCopyLastCommand } from "@/lib/chat-copy-last";
+import { isUserInitiatedTerminalInput } from "@/lib/learn-handoff";
+import { useLearnHandoff } from "@/lib/use-learn-handoff";
 import { CopyLastButton } from "@/lib/chat-copy-last-button";
 import {
   probeWebglSupport,
@@ -166,8 +168,8 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
   // so a missing token there is expected, not an error.
   const tokenMissing =
     typeof window !== "undefined" &&
-    !window.__ANAKOT_SESSION_TOKEN__ &&
-    !window.__ANAKOT_AUTH_REQUIRED__;
+    !window.__HERMES_SESSION_TOKEN__ &&
+    !window.__HERMES_AUTH_REQUIRED__;
   const [banner, setBanner] = useState<string | null>(() =>
     tokenMissing ? PTY_TOKEN_MISSING_BANNER.text : null,
   );
@@ -357,6 +359,7 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
     () => generateChannelId(`${resumeParam ?? ""}\0${scopedProfile}`),
     [resumeParam, scopedProfile],
   );
+  const learnHandoff = useLearnHandoff(isActive, channel);
   const titleScope = `${channel}\0${reconnectNonce}`;
   const sessionTitle =
     sessionTitleState.scope === titleScope ? sessionTitleState.title : null;
@@ -505,8 +508,8 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
     // may point elsewhere by then — react-hooks/exhaustive-deps).
     const termWrap = termWrapRef.current;
 
-    const token = window.__ANAKOT_SESSION_TOKEN__;
-    const gated = !!window.__ANAKOT_AUTH_REQUIRED__;
+    const token = window.__HERMES_SESSION_TOKEN__;
+    const gated = !!window.__HERMES_AUTH_REQUIRED__;
     // Banner already initialised above; just bail before wiring xterm/WS.
     // In gated mode the token is absent by design — api.buildWsUrl() mints
     // a WS ticket instead, so don't bail; let the effect reach that path.
@@ -1058,7 +1061,7 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
     // hasn't swapped in yet (#92899).
     const stopFontRefit = refitWhenTerminalFontLoads(term, syncTerminalMetrics);
 
-    // WebSocket. In gated mode (``window.__ANAKOT_AUTH_REQUIRED__``) this
+    // WebSocket. In gated mode (``window.__HERMES_AUTH_REQUIRED__``) this
     // awaits a single-use ticket via /api/auth/ws-ticket before opening;
     // in loopback mode it resolves synchronously against the injected
     // session token. The IIFE keeps the outer effect synchronous so its
@@ -1282,25 +1285,7 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
       // the bottom so the latest output is in view; released once the user
       // scrolls up (#59591).
       if (resumeParam) stickToBottomRef.current = true;
-      // One-shot: a ?learn=<text> param (set by the Skills page "Learn a
-      // skill" panel) is typed into the composer as a /learn command once the
-      // PTY is up. /learn resolves via command.dispatch → a normal agent turn,
-      // so this reuses the existing composer path — no special PTY protocol.
-      const learnSeed = searchParams.get("learn");
-      if (learnSeed) {
-        const next = new URLSearchParams(searchParams);
-        next.delete("learn");
-        setSearchParams(next, { replace: true });
-        const cmd = `/learn ${learnSeed}`.trim();
-        // Delay so Ink's composer has mounted and grabbed focus before input.
-        setTimeout(() => {
-          try {
-            wsRef.current?.send(cmd + "\r");
-          } catch {
-            /* PTY not ready / closed — user can retype */
-          }
-        }, 800);
-      }
+      learnHandoff.onSocketOpen(ws);
     };
 
     // Session resume: Ink's two-pass virtual scroll floods the PTY with
@@ -1396,6 +1381,7 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
         }
       }
       wsRef.current = null;
+      learnHandoff.onSocketClose(ws);
       connectInFlightRef.current = false;
       clearConnectingTimer();
       if (unmounting) {
@@ -1506,6 +1492,7 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
           useMobileReplacement && Date.now() <= mobileReplacementInputUntilRef.current,
         );
         ptyInputLineRef.current = normalized.nextLine;
+        if (isUserInitiatedTerminalInput(normalized.data)) learnHandoff.onUserInput();
         if (normalized.normalized) {
           mobileReplacementInputUntilRef.current = 0;
         }
@@ -1583,6 +1570,7 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
       // the ticket fetch resolves and ``wsRef.current`` was never assigned.
       wsRef.current?.close();
       wsRef.current = null;
+      learnHandoff.onTransportTeardown();
       host.removeEventListener("keydown", _imeCompositionGuard, true);
       // Every reconnect rebuilds this terminal; the WebGL addon leaves its GL
       // context alive on dispose, so a reconnect storm hits the browser's
@@ -1601,12 +1589,8 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
       }
     };
   }, [
-    hasActivated,
-    channel,
-    clearReconnectTimer,
-    resumeParam,
-    scopedProfile,
-    reconnectNonce,
+    hasActivated, channel, clearReconnectTimer, learnHandoff,
+    resumeParam, scopedProfile, reconnectNonce,
   ]);
 
   // NS-434 follow-up: attach the visualViewport keyboard-inset listeners
@@ -2067,7 +2051,7 @@ export default function ChatPage({ isActive = true }: { isActive?: boolean }) {
 
 declare global {
   interface Window {
-    __ANAKOT_SESSION_TOKEN__?: string;
-    __ANAKOT_AUTH_REQUIRED__?: boolean;
+    __HERMES_SESSION_TOKEN__?: string;
+    __HERMES_AUTH_REQUIRED__?: boolean;
   }
 }

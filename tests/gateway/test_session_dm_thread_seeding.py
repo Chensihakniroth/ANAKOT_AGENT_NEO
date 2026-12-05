@@ -21,16 +21,8 @@ from gateway.session import SessionSource, SessionStore
 
 
 @pytest.fixture()
-def store(tmp_path, monkeypatch):
-    """SessionStore with SQLite — load_transcript reads from DB only.
-
-    Pin DEFAULT_DB_PATH to tmp_path so SessionDB() can't write to the real
-    ~/.anakot/state.db. (DEFAULT_DB_PATH is a module-level constant computed
-    at anakot_state import time, before pytest's ANAKOT_HOME monkeypatch
-    fires — the autouse fixture's ANAKOT_HOME override doesn't help here.)
-    """
-    import anakot_state
-    monkeypatch.setattr(anakot_state, "DEFAULT_DB_PATH", tmp_path / "state.db")
+def store(tmp_path):
+    """SessionStore with SQLite — load_transcript reads from DB only."""
     config = GatewayConfig()
     s = SessionStore(sessions_dir=tmp_path, config=config)
     return s

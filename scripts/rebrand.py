@@ -84,6 +84,101 @@ INSTALL_REPO_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
     ),
 }
 
+# ─── fork-local treatment edits ─────────────────────────────────────────────
+# Upstream does not only overwrite brand FILES. It can REIMPLEMENT a branded
+# treatment — swap the rendered element for its own graphic and delete the
+# display face with it — so no asset changes name and ``restore_assets()`` (and
+# any asset diff) misses it entirely. The lettering then silently falls back to
+# body text while every check stays green.
+#
+# These are the surgical replacements that put the treatment back. Each needle is
+# upstream's text and each replacement is the fork's. They are IDEMPOTENT: on a
+# tree that already carries the fork's version the needle is simply absent, so a
+# second pass is a no-op. Keep every needle exact — a needle that fails to match
+# is a silent no-op, which is why tests replay upstream -> fork and diff.
+FORK_TREE_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
+    # The empty-chat wordmark: upstream renders a decorative graphic instead of
+    # the app's own name.
+    "apps/desktop/src/components/chat/intro.tsx": (
+        ("import { Wing } from './wing'", "import { Wordmark } from './wordmark'"),
+        (
+            "function pickCopy(copies: IntroCopy[], seed = 0): IntroCopy {\n"
+            "  return copies[Math.abs(seed) % copies.length] || FALLBACK_COPY[0]\n"
+            "}\n"
+            "\n"
+            "function resolveCopy(",
+            "function pickCopy(copies: IntroCopy[], seed = 0): IntroCopy {\n"
+            "  return copies[Math.abs(seed) % copies.length] || FALLBACK_COPY[0]\n"
+            "}\n"
+            "\n"
+            "const WORDMARK = 'ANAKOT AGENT'\n"
+            "\n"
+            "function resolveCopy(",
+        ),
+        ('        <Wing className="mb-3" />',
+         '        <Wordmark className="mb-1" text={WORDMARK} />'),
+    ),
+    # The face those two font-faces name. Collapse is bundled into src/fonts/
+    # rather than imported from the upstream UI package the fork does not depend
+    # on; brand/assets/ restores the file, this restores the declaration.
+    "apps/desktop/src/styles.css": (
+        (
+            "@font-face {\n"
+            "  font-family: 'JetBrains Mono';\n"
+            "  font-style: italic;\n"
+            "  font-weight: 400;\n"
+            "  font-display: swap;\n"
+            "  src: url('./fonts/JetBrainsMono-Italic.woff2') format('woff2');\n"
+            "}\n"
+            "\n"
+            "@theme inline {",
+            "@font-face {\n"
+            "  font-family: 'JetBrains Mono';\n"
+            "  font-style: italic;\n"
+            "  font-weight: 400;\n"
+            "  font-display: swap;\n"
+            "  src: url('./fonts/JetBrainsMono-Italic.woff2') format('woff2');\n"
+            "}\n"
+            "\n"
+            "/* Collapse — the display face. Bundled here rather than imported from the\n"
+            "   upstream UI package so the fork carries no dependency for one font file. */\n"
+            "@font-face {\n"
+            "  font-family: 'Collapse';\n"
+            "  font-style: normal;\n"
+            "  font-weight: 700;\n"
+            "  font-display: swap;\n"
+            "  src: url('./fonts/Collapse-Bold.woff2') format('woff2');\n"
+            "}\n"
+            "\n"
+            "/* Rostex — the Anakot display face for the empty-chat wordmark (`.wordmark`). */\n"
+            "@font-face {\n"
+            "  font-family: 'Rostex';\n"
+            "  font-style: normal;\n"
+            "  font-weight: 400;\n"
+            "  font-display: swap;\n"
+            "  src: url('./fonts/Rostex-Regular.ttf') format('truetype');\n"
+            "}\n"
+            "\n"
+            "@theme inline {",
+        ),
+        (
+            "/* The display lettering a bot's empty chat is titled with: its name, in the\n"
+            "   app's own face. Kept here beside `.fit-text` rather than as utilities on the\n"
+            "   element: the two always travel together. */\n"
+            ".wordmark {\n"
+            "  font-weight: 700;",
+            "/* The display lettering an empty chat is titled with. Kept here beside\n"
+            "   `.fit-text` rather than as utilities on the element: the two always travel\n"
+            "   together, and the face is the whole point of the treatment — it must not be\n"
+            "   something a class-merge or a missed scan can quietly drop, leaving the\n"
+            "   wordmark rendered in body text. */\n"
+            ".wordmark {\n"
+            "  font-family: 'Rostex', 'Collapse', var(--font-sans);\n"
+            "  font-weight: 400;",
+        ),
+    ),
+}
+
 SKIP_DIRS = {
     ".git", "node_modules", ".venv", "venv", ".cache",
     "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache",
@@ -124,7 +219,14 @@ SKIP_NAMES = {".hermes-product", "hermes-build.json", ".hermes-stale", ".hermes-
 SUBSTITUTIONS = (("Hermes", "Anakot"), ("HERMES", "ANAKOT"), ("hermes", "anakot"))
 
 
-def load_protected(path: str | None = None) -> list[tuple[str, re.Pattern]]:
+def load_protected(path: str | None = None) -> list[tuple[str, re.Pattern, str]]:
+    """Load protection rules. A rule may be scoped: ``path/prefix::pattern``.
+
+    Scope is not optional decoration. A protection list that can only be global is
+    how a bare ``HERMES_PYTHON`` rule froze the name in all 110 files instead of the
+    7 files under ``scripts/build/`` that actually consume the build contract — the
+    regenerate then shipped ``HERMES_PYTHON`` where the product says ``ANAKOT_PYTHON``.
+    """
     path = path or os.path.join(BRAND, "protected-strings.txt")
     rules = []
     with open(path, encoding="utf-8-sig") as fh:
@@ -133,9 +235,20 @@ def load_protected(path: str | None = None) -> list[tuple[str, re.Pattern]]:
             if not line or line.startswith("#"):
                 continue
             pattern = line.split("#")[0].strip()
+            if not pattern:
+                continue
+            scope = ""
+            if "::" in pattern:
+                scope, pattern = (part.strip() for part in pattern.split("::", 1))
             if pattern:
-                rules.append((pattern, re.compile(pattern, re.IGNORECASE)))
+                rules.append((pattern, re.compile(pattern, re.IGNORECASE), scope))
     return rules
+
+
+def _scoped(rules, rel: str):
+    for pattern, rx, scope in rules:
+        if not scope or rel.startswith(scope):
+            yield pattern, rx
 
 
 def _skip(rel: str, name: str) -> bool:
@@ -144,7 +257,7 @@ def _skip(rel: str, name: str) -> bool:
     return rel.startswith(SKIP_PATHS)
 
 
-def rewrite_text(text: str, rules: list[tuple[str, re.Pattern]]) -> tuple[str, list[str]]:
+def rewrite_text(text: str, rules, rel: str = "") -> tuple[str, list[str]]:
     """Mask protected spans, substitute, restore. Returns (new_text, protected_hits)."""
     hits: list[str] = []
     masked: list[str] = []
@@ -154,7 +267,7 @@ def rewrite_text(text: str, rules: list[tuple[str, re.Pattern]]) -> tuple[str, l
         masked.append(match.group(0))
         return f"\x00{len(masked) - 1}\x00"
 
-    for _, rx in rules:
+    for _, rx in _scoped(rules, rel):
         text = rx.sub(stash, text)
 
     for src, dst in SUBSTITUTIONS:
@@ -165,8 +278,8 @@ def rewrite_text(text: str, rules: list[tuple[str, re.Pattern]]) -> tuple[str, l
     return text, hits
 
 
-def count_protected(text: str, rules: list[tuple[str, re.Pattern]]) -> int:
-    return sum(len(rx.findall(text)) for _, rx in rules)
+def count_protected(text: str, rules, rel: str = "") -> int:
+    return sum(len(rx.findall(text)) for _, rx in _scoped(rules, rel))
 
 
 def walk_files() -> list[str]:
@@ -368,12 +481,13 @@ def main() -> int:
         except UnicodeDecodeError:
             continue
         original = text
-        for old, new in INSTALL_REPO_EDITS.get(rel, ()):
-            text = text.replace(old, new)
+        for table in (INSTALL_REPO_EDITS, FORK_TREE_EDITS):
+            for old, new in table.get(rel, ()):
+                text = text.replace(old, new)
         if "hermes" not in text.lower() and text == original:
             continue
-        protected_total += count_protected(text, rules)
-        new_text, _ = rewrite_text(text, rules)
+        protected_total += count_protected(text, rules, rel)
+        new_text, _ = rewrite_text(text, rules, rel)
         if new_text != original:
             rewritten.append(rel)
             if args.apply:

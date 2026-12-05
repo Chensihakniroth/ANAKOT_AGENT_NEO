@@ -1,6 +1,5 @@
-import { type CSSProperties } from 'react'
-
 import { HackeryButton } from '../components/hackery-button'
+import { type CSSProperties } from 'react'
 import { startInstall } from '../store'
 
 /*

@@ -2,15 +2,21 @@
 // every app window hears about a change, whoever made it.
 import { BrowserWindow, ipcMain } from 'electron'
 
-import { registerUiPreferencesIpc } from './ui-preferences'
+import { registerUiPreferencesIpc, type UiPreferencesSnapshot } from './ui-preferences'
 
 /** `anakotHome` is main's resolved ROOT home (never a profile's), the one the
- *  Webapp's Python server resolves too. */
-export function registerMachineUiPreferences(anakotHome: string): () => void {
+ *  Webapp's Python server resolves too. `onChange` lets main follow the
+ *  preferences it acts on itself (the shell's titlebar band). */
+export function registerMachineUiPreferences(
+  anakotHome: string,
+  onChange: (snapshot: UiPreferencesSnapshot) => void
+): () => void {
   return registerUiPreferencesIpc({
     ipcMain,
     anakotHome,
     broadcast: snapshot => {
+      onChange(snapshot)
+
       for (const window of BrowserWindow.getAllWindows()) {
         window.webContents.send('anakot:ui-preferences:changed', snapshot)
       }

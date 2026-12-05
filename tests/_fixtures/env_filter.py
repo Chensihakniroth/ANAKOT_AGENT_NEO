@@ -199,6 +199,7 @@ _ANAKOT_BEHAVIORAL_VARS = frozenset({
     # lineage marker must not make parent-state tests run as delegated
     # children; tests that exercise child behavior set it explicitly.
     "ANAKOT_DELEGATED_CHILD_CONTEXT",
+    "ANAKOT_TURN_LINEAGE",
     "ANAKOT_TENANT",
     # Honcho host selection changes which nested config block wins. A local
     # shell override leaked "myhost" into the full suite and flipped 20
@@ -212,6 +213,12 @@ _ANAKOT_BEHAVIORAL_VARS = frozenset({
     # these, so production tests must not see them either.
     "ANAKOT_DASHBOARD_OAUTH_CLIENT_ID",
     "ANAKOT_DASHBOARD_PORTAL_URL",
+    "ANAKOT_CONFIG_BACKEND",
+    "ANAKOT_CONFIG_REMOTE_URL",
+    "ANAKOT_CONFIG_INSTANCE_ID",
+    "ANAKOT_SERVE_HEADLESS",
+    "ANAKOT_LANGUAGE",
+    "ANAKOT_SINGLE_QUERY_SESSION",
     "TERMINAL_CWD",
     "TERMINAL_ENV",
     "TERMINAL_VERCEL_RUNTIME",

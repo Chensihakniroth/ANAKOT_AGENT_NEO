@@ -55,7 +55,7 @@ class TestNormalizeVoiceRecordKeyForPromptToolkit:
 
 
     # Round-14 Copilot review regression on #19835. On macOS the TUI
-    # parser rejects alt+c/d/l because anakot-ink reports Alt as
+    # parser rejects alt+c/d/l because hermes-ink reports Alt as
     # ``key.meta`` and isActionMod(darwin) accepts it. The CLI
     # normalizer must mirror that platform-gated rejection so shared
     # configs like ``option+c`` don't bind Alt+C in the CLI while the
@@ -454,8 +454,9 @@ class TestSpeakTextStreamingDispatch:
 
     def test_streaming_provider_routes_through_dispatcher(self, monkeypatch):
         from anakot_cli import voice
-        import tools.tts_streaming as ts
-        from tools import tts_tool, tts_tool_speaker
+        import speech.synthesis.streaming as ts
+        from speech.synthesis import speaker as tts_tool_speaker
+        from tools import tts_tool
 
         streamed = []
 

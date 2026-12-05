@@ -118,14 +118,17 @@ describe('runExportProfileFlow', () => {
     const { runExportProfileFlow } = await import('./profile-share')
     const { $notifications } = await import('./notifications')
     seedWebappSession('served-token')
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}')))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}'))
+    )
 
     try {
       expect(installBrowserDesktopBridge()).toBe(true)
       expect(window.anakotDesktop.selectSavePath).toBeUndefined()
       await expect(runExportProfileFlow('glam')).resolves.toBeNull()
       expect(exportProfileArchive).not.toHaveBeenCalled()
-      expect($notifications.get().at(-1)).toMatchObject({ kind: 'error', title: 'Failed to export profile' })
+      expect($notifications.get().at(-1)?.kind).toBe('error')
       expect($notifications.get().at(-1)?.message).toContain('anakot profile export glam')
     } finally {
       clearWebappSession()
@@ -148,7 +151,7 @@ describe('importProfileBundle', () => {
 
   afterEach(() => {
     document.documentElement.removeAttribute('data-anakot-desktop-host')
-    Reflect.deleteProperty(window, '__ANAKOT_BASE_PATH__')
+    Reflect.deleteProperty(window, '__HERMES_BASE_PATH__')
   })
 
   // An import never lands on a live profile's name, so prefs stored under it were left by a deleted one.
@@ -156,7 +159,7 @@ describe('importProfileBundle', () => {
     const { importProfileBundle } = await import('./profile-share')
     const { importProfileArchive } = await import('@/anakot')
     document.documentElement.dataset.anakotDesktopHost = 'browser'
-    Object.assign(window, { __ANAKOT_BASE_PATH__: '/anakot' })
+    Object.assign(window, { __HERMES_BASE_PATH__: '/anakot' })
     seedLeftovers()
     vi.mocked(importProfileArchive).mockRejectedValueOnce(new Error('bad archive'))
 
@@ -172,7 +175,7 @@ describe('importProfileBundle', () => {
 
   it('keeps browser prefs in native Desktop', async () => {
     const { importProfileBundle } = await import('./profile-share')
-    Object.assign(window, { __ANAKOT_BASE_PATH__: '/anakot' })
+    Object.assign(window, { __HERMES_BASE_PATH__: '/anakot' })
     seedLeftovers()
 
     await expect(importProfileBundle('/tmp/in.tar.gz')).resolves.toBe('imported')

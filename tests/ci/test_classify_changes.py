@@ -11,6 +11,7 @@ import importlib.util
 import io
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -93,6 +94,12 @@ CASES = {
     "shared JS builder → frontend + both update suites": (
         ["scripts/build/web.mjs"],
         _lanes(python=True, frontend=True, e2e_upgrade=True, e2e_desktop_update=True, docker=True),
+    ),
+    # The desktop build imports it and its JS tests judge every pattern RegExp compiles.
+    "shared build data → frontend + both update suites": (
+        ["scripts/build/transient-failures.json"],
+        _lanes(python=True, python_prod=True, frontend=True, e2e_upgrade=True, e2e_desktop_update=True,
+               docker=True),
     ),
     # The image builds the Webapp through this recipe; Desktop sources do not route to docker.
     "webapp build recipe → docker": (
@@ -293,40 +300,44 @@ CASES = {
         ["scripts/run_tests_fork_child.py"],
         _lanes(python=True, scan=True, e2e=True, e2e_upgrade=True),
     ),
+    "bytecode precompile step → same lanes as the runner": (
+        ["scripts/run_tests/precompile.py"],
+        _lanes(python=True, scan=True, e2e=True, e2e_upgrade=True),
+    ),
     # Supply-chain lanes
     ".pth file → scan": (["evil.pth"], _lanes(python=True, scan=True)),
     "setup.py → scan": (["setup.py"], _lanes(python=True, scan=True, docker=True, nix=True, e2e_upgrade=True)),
     # Files CODEOWNERS owns carry no lane of their own: they only route as code.
-    "mcp catalog manifest → python only": (
-        ["optional-mcps/foo/manifest.yaml"],
-        _lanes(python=True),
-    ),
-    "mcp_catalog.py → python + scan": (
-        ["anakot_cli/mcp_catalog.py"],
-        _lanes(python=True, scan=True),
-    ),
-    "eslint config → frontend": (
-        ["apps/desktop/eslint.config.mjs"],
+    "oxlint config → frontend": (
+        ["apps/desktop/oxlint.config.ts"],
         _lanes(frontend=True),
     ),
-    "shared eslint config → python": (
-        ["eslint.config.shared.mjs"],
-        _lanes(python=True),
-    ),
-    "ui-tui eslint config → frontend": (
-        ["ui-tui/eslint.config.mjs"],
+    "desktop oxlint plugin → frontend": (
+        ["apps/desktop/oxlint-plugins/desktop-rules.mjs"],
         _lanes(frontend=True),
     ),
-    "web eslint config → frontend": (
-        ["web/eslint.config.js"],
+    "shared oxlint config → frontend": (
+        ["oxlint.config.shared.mts"],
         _lanes(frontend=True),
     ),
-    "shared package eslint config → frontend": (
-        ["apps/shared/eslint.config.mjs"],
+    "oxlint diff-warning wrapper → python + frontend": (
+        ["scripts/ci/oxlint-check.mjs"],
+        _lanes(python=True, frontend=True),
+    ),
+    "ui-tui oxlint config → frontend": (
+        ["ui-tui/oxlint.config.ts"],
         _lanes(frontend=True),
     ),
-    "bootstrap-installer eslint config → frontend + bootstrap": (
-        ["apps/bootstrap-installer/eslint.config.mjs"],
+    "web oxlint config → frontend": (
+        ["web/oxlint.config.ts"],
+        _lanes(frontend=True),
+    ),
+    "shared package oxlint config → frontend": (
+        ["apps/shared/oxlint.config.ts"],
+        _lanes(frontend=True),
+    ),
+    "bootstrap-installer oxlint config → frontend + bootstrap": (
+        ["apps/bootstrap-installer/oxlint.config.ts"],
         _lanes(frontend=True, bootstrap=True),
     ),
     "prettier config → python": (
@@ -364,16 +375,16 @@ CASES = {
     # Real SSH/Docker backend lane: the backends, the terminal tool, the real tests
     # and their sshd harness start it; neighbouring tools code does not.
     "ssh backend → remote_backends": (
-        ["tools/environments/ssh.py"], _lanes(python=True, scan=True, remote_backends=True)),
+        ["terminal_backends/ssh.py"], _lanes(python=True, scan=True, remote_backends=True)),
     "docker backend → remote_backends": (
-        ["tools/environments/docker.py"], _lanes(python=True, scan=True, remote_backends=True)),
+        ["terminal_backends/docker.py"], _lanes(python=True, scan=True, remote_backends=True)),
     "terminal tool sibling → remote_backends": (
-        ["tools/terminal_tool_backends.py"], _lanes(python=True, scan=True, remote_backends=True)),
+        ["terminal_backends/backends.py"], _lanes(python=True, scan=True, remote_backends=True)),
     "real docker backend test → remote_backends": (
         ["tests/tools/test_docker_backend_real.py"],
         _lanes(python=True, python_prod=False, scan=True, remote_backends=True)),
     "mocked docker unit test → no remote_backends": (
-        ["tests/tools/test_docker_environment.py"], _lanes(python=True, python_prod=False, scan=True)),
+        ["tests/terminal_backends/test_docker_environment.py"], _lanes(python=True, python_prod=False, scan=True)),
     "sshd harness → remote_backends": (
         ["scripts/ci/start_test_sshd.sh"], _lanes(python=True, remote_backends=True)),
     "sshd container setup → remote_backends": (
@@ -385,7 +396,7 @@ CASES = {
         ["tests/e2e/core/sqlite/test_torture.py"],
         _lanes(python=True, python_prod=False, scan=True, e2e=True),
     ),
-    "state db → e2e": (["anakot_state_wal.py"], _lanes(python=True, scan=True, e2e=True)),
+    "state db → e2e": (["persistence/sqlite/_state/wal.py"], _lanes(python=True, scan=True, e2e=True)),
     "upgrade suite → e2e_upgrade, not e2e": (
         ["tests/e2e/core/upgrade/pm/test_pm_lifecycle.py"],
         _lanes(python=True, python_prod=False, scan=True, e2e_upgrade=True),
@@ -491,21 +502,22 @@ def test_every_slow_lane_path_matches_a_tracked_file():
     """A renamed file silently stops starting its lane on pull requests.
 
     Every prefix in the slow-lane tables must still match something in the
-    tree, or the lane only ever runs on main.
+    tree, or the lane only ever runs on main. A package init listed above a routed
+    module counts when its directory does: it may be a namespace directory.
     """
     tracked = subprocess.run(
         ["git", "ls-files"], cwd=_REPO, capture_output=True, text=True, check=False,
     )
     if tracked.returncode != 0:
         pytest.skip("not a git checkout")
-    files = tracked.stdout.splitlines()
+    files = [_mod.original_path(f) for f in tracked.stdout.splitlines()]
     tables = {**_mod._E2E_LANES, "docker": _mod._DOCKER_PATHS, "nix": _mod._NIX_LANE_PATHS,
               "remote_backends": _mod._REMOTE_BACKEND_PATHS}
     dead = {
         (lane, prefix)
         for lane, prefixes in tables.items()
         for prefix in prefixes
-        if not any(f.startswith(prefix) for f in files)
+        if not any(f.startswith(prefix.removesuffix("__init__.py")) for f in files)
     }
     assert dead == set()
 
@@ -565,14 +577,14 @@ _DESKTOP_UPDATE_PATH_FILES = (
 
 @pytest.mark.parametrize("path", _UPDATE_PATH_FILES)
 def test_every_update_path_file_starts_the_real_update_suite(path):
-    assert (_REPO / path).is_file(), f"{path} moved: update the classifier and this table"
-    assert classify([path])["e2e_upgrade"], path
+    assert (_REPO / _mod.current_path(path)).is_file(), f"{path} is gone: update the classifier and this table"
+    assert classify([_mod.current_path(path)])["e2e_upgrade"], path
 
 
 @pytest.mark.parametrize("path", _DESKTOP_UPDATE_PATH_FILES)
 def test_every_desktop_update_path_file_starts_the_desktop_update_suite(path):
-    assert (_REPO / path).is_file(), f"{path} moved: update the classifier and this table"
-    assert classify([path])["e2e_desktop_update"], path
+    assert (_REPO / _mod.current_path(path)).is_file(), f"{path} is gone: update the classifier and this table"
+    assert classify([_mod.current_path(path)])["e2e_desktop_update"], path
 
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -590,6 +602,24 @@ def test_every_lane_reaches_the_composite_action():
     lanes = set(classify(["run_agent.py"]))
     action_outputs = set(_yaml(".github/actions/detect-changes/action.yml")["outputs"])
     assert lanes - action_outputs == set(), "lane(s) missing from the composite action's outputs"
+
+
+def test_classifier_runs_in_the_detect_jobs_sparse_checkout(tmp_path):
+    """The detect job checks out only its sparse list; an import outside it fails CI on every PR."""
+    steps = _yaml(".github/workflows/ci.yaml")["jobs"]["detect"]["steps"]
+    sparse = next(s["with"]["sparse-checkout"] for s in steps if "sparse-checkout" in s.get("with", {}))
+    for rel in sparse.split():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        if (_REPO / rel).is_dir():
+            shutil.copytree(_REPO / rel, tmp_path / rel, ignore=shutil.ignore_patterns("__pycache__"))
+        else:
+            shutil.copy2(_REPO / rel, tmp_path / rel)
+    # -I -S: only the sparse tree, never the repo or an installed copy, as on the runner.
+    run = subprocess.run([sys.executable, "-I", "-S", "scripts/ci/classify_changes.py"], cwd=tmp_path,
+                         input="gateway/__init__.py\n", capture_output=True, text=True, timeout=60, check=False)
+    assert run.returncode == 0, run.stderr
+    assert "python=true" in run.stdout.splitlines()
+    assert "e2e_upgrade=true" in run.stdout.splitlines()
 
 
 def test_ci_jobs_only_gate_on_detect_outputs_that_detect_actually_declares():

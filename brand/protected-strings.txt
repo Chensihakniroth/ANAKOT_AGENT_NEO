@@ -1,16 +1,24 @@
 # Protected strings — NEVER rewritten by rebrand.py
 # Everything here is a live wire to a Hermes service, an on-disk compatibility
 # marker, or someone else's repo. Rewriting any of these breaks something real.
-# Format: <regex>  # why
+#
+# Format:  <regex>  # why
+#          <path/prefix>::<regex>  # why   <- protected ONLY under that path
+#
+# SCOPE IS NOT OPTIONAL DECORATION. A protection list that can only be global is how
+# this file shipped a regenerate with the whole brand surface inverted: bare
+# HERMES_PYTHON / get_hermes_home / @hermes/plugin-sdk rules froze those names in every
+# file, so the tree said HERMES_PYTHON in 110 files (fork: 7) and @hermes/plugin-sdk in
+# 290 (fork: 5). Protect the CONSTRUCT IN THE FILE THAT NEEDS IT — never the bare token,
+# which upstream uses hundreds of times for the thing we are renaming.
 #
 # --- 1. Docs / API / install endpoints (378 hits) ---
 hermes-agent\.nousresearch\.com                                     # docs, model-catalog.json, skills-index.json, plugin-catalog.json, install.sh/ps1
+nousresearch\.github\.io/hermes-agent                                        # GitHub Pages host carries the REPO name; anakot-agent there 404s every catalog fetch
 # --- 2. Upstream repo identity (813 hits) ---
 # Case-INsensitive on purpose: several live wires lowercase the URL before comparing
 # (install.sh's fork guard, Docker image refs, the skills-hub prefix), so the lowercase
-# spelling is just as load-bearing as the capitalised one. A case-sensitive rule here let
-# `nousresearch/anakot-agent` through and renamed 95 occurrences into a repo/image/prefix
-# that does not exist.
+# spelling is just as load-bearing as the capitalised one.
 (?i:NousResearch/hermes-agent)                                       # repo refs, catalog submissions, git origin, blob links, docker image, skills-hub prefix, install.sh fork guard
 (?i:NousResearch/hermes-agent-core)                                  # CODEOWNERS team handles
 (?i:github:NousResearch/hermes-agent)                                # catalog source specifier
@@ -24,8 +32,6 @@ hermes-build\.json                                                   # per-produ
 hermes-achievements                                                  # PCinkusz/hermes-achievements (MIT) attribution
 # --- 5. Env vars / globals external tooling reads (48 hits) ---
 __HERMES_PLUGIN_SDK__                                                # browser global third-party plugin dashboards expect
-HERMES_PYTHON                                                        # build wrapper contract
-HERMES_INSTALL_ROOT                                                  # build wrapper contract
 # --- 6. Internal UI class names asserted by tests/snapshots ---
 hermes-kanban                                                        # CSS class prefix used by kanban UI + tests
 
@@ -41,11 +47,17 @@ hermes-achievement-                                                  # download 
 hermes-frontend-product                                             # productOwner written into .hermes-product (existing dists)
 # --- 10. Vendored ink fork keeps its upstream folder name ---
 hermes-ink                                                           # ui-tui/packages/hermes-ink (dir + build:ink path); package name is @anakot/ink
+# Gateway PROTOCOL value (connector returnTo). Renaming it to `anakot-desktop` breaks the
+# Capabilities-tab Connect button: the hosted gateway accepts only hermes-desktop*.
+hermes-desktop
 
-# --- 11. Build-time env-var contracts (internal, user-invisible, upstream-managed) ---
-# Renaming these buys nothing a user can see and risks a HALF-renamed contract:
-# a var some scripts set as ANAKOT_* while another reads HERMES_* silently reads "".
-(?-i:HERMES_[A-Z0-9_]+)                                             # HERMES_PYTHON, HERMES_INSTALL_ROOT, HERMES_NODE, HERMES_RUNTIME_DIR, HERMES_MINT_*
+# --- 11. Build-time env-var contracts — SCOPED to the build scripts that consume them ---
+# The build wrapper reads HERMES_PYTHON etc. and the fork keeps it that way, but ONLY
+# under scripts/build/. Globally the product says ANAKOT_PYTHON (fork: 106 files vs 7).
+# An unscoped rule here froze 110 files on the upstream spelling.
+scripts/build/::(?-i:HERMES_[A-Z0-9_]+)                              # HERMES_PYTHON, HERMES_INSTALL_ROOT, HERMES_NODE, HERMES_RUNTIME_DIR, HERMES_MINT_*
+# Launcher template placeholders are global: generated launchers substitute
+# __HERMES_<KEY>__ wherever they are emitted, not only under scripts/build/.
 (?-i:__HERMES_)                                                      # launcher template placeholders __HERMES_<KEY>__
 
 # --- 12. Server-registered identifiers (a remote service validates them) ---
@@ -56,10 +68,23 @@ hermes-ink                                                           # ui-tui/pa
 DEFAULT_NOUS_CLIENT_ID = "hermes-cli"                                # Portal OAuth client id (server-registered)
 product=hermes-agent                                                 # Portal request attribution tag
 hermes-client-v                                                      # Portal client tag prefix
-requires_hermes                                                      # plugin-catalog.json field the remote build emits; the reader must ask for THAT name
+anakot_cli/plugin_catalog.py::data\.get\("requires_hermes"\)          # plugin-catalog.json field the remote build emits; the reader must ask for THAT name (fork maps it onto requires_anakot)
 
-# --- 13. Plugin compatibility aliases (rebranding these breaks installed plugins) ---
-hermes_constants                                                     # legacy module name aliased in anakot_cli/plugin_legacy_compat.py
-hermes_state                                                         # legacy module name aliased in anakot_cli/plugin_legacy_compat.py
-get_hermes_home                                                      # legacy home resolver forwarded to get_anakot_home
-@hermes/plugin-sdk                                                   # legacy desktop SDK specifier aliased in the runtime import map
+# --- 13. Plugin compatibility aliases — SCOPED to the compat shim and its tests ---
+# Outside these files the product name is anakot_* (fork: `from anakot_constants` in 1,278
+# files vs `from hermes_constants` in 4). An unscoped rule left 2,786 imports pointing at
+# a module that does not exist.
+anakot_cli/plugin_legacy_compat.py::hermes_(constants|state)         # legacy module names aliased here via sys.modules
+anakot_cli/plugin_legacy_compat.py::get_hermes_home                  # legacy home resolver forwarded to get_anakot_home
+tests/anakot_cli/test_plugin_legacy_compat.py::hermes_(constants|state)   # the test that pins the alias
+tests/anakot_cli/fixtures/legacy_plugin_api.py::hermes_(constants|state)  # fixture importing the legacy module
+tests/anakot_cli/test_plugin_legacy_compat.py::get_hermes_home            # asserts the forwarded resolver
+tests/anakot_cli/fixtures/legacy_plugin_api.py::get_hermes_home           # fixture calls the legacy resolver
+anakot_cli/plugin_host_child.py::hermes_(constants|state)            # compat note for Hermes-era plugins
+# The desktop plugin-SDK specifier is aliased to the live shim in ONE import map; every
+# other file imports @anakot/plugin-sdk (fork: 268 files vs 5). Scope it to the map and
+# the files that document/assert the alias, or the alias wins everywhere.
+apps/desktop/src/sdk/runtime.ts::@hermes/plugin-sdk                  # runtime import map: '@hermes/plugin-sdk': sdk
+apps/desktop/src/contrib/runtime-loader.ts::@hermes/plugin-sdk       # legacy-alias rewrite + error message
+apps/desktop/src/contrib/runtime-loader.test.ts::@hermes/plugin-sdk  # test that loads a Hermes-era plugin
+website/docs/developer-guide/desktop-plugin-sdk.md::@hermes/plugin-sdk  # documents the accepted alias

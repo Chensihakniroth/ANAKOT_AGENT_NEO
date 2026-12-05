@@ -1,5 +1,5 @@
 {
-  "count": 173,
+  "count": 174,
   "files": {
     "apps/bootstrap-installer/public/nous-girl.png": {
       "bytes": 32428,
@@ -428,6 +428,10 @@
     "apps/desktop/src/components/pet/pet-egg-sheet.png": {
       "bytes": 1797,
       "sha256": "9630e59d8836ac8c"
+    },
+    "apps/desktop/src/fonts/Collapse-Bold.woff2": {
+      "bytes": 59144,
+      "sha256": "cb1bc6803168cffb"
     },
     "apps/desktop/src/fonts/JetBrainsMono-Bold.woff2": {
       "bytes": 94628,

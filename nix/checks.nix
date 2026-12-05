@@ -456,7 +456,7 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
                 # default would look correct while it shipped a second
                 # runtime to anyone who customises theirs. The group must be
                 # one the default package does not already ship.
-                extraDependencyGroups = [ "google-meet" ];
+                extraDependencyGroups = [ "mistral" ];
                 backend = {
                   mode = "serve";
                   port = 9231;
@@ -1235,34 +1235,6 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
           echo "ok" > $out/result
         '';
 
-        # Verify bundled optional-mcps catalog is present and resolvable.
-        # optional-mcps/ is a bare data dir shipped via symlink +
-        # ANAKOT_OPTIONAL_MCPS (not via wheel data-files).
-        bundled-mcps = pkgs.runCommand "anakot-bundled-mcps" { } ''
-          set -e
-          echo "=== Checking bundled optional-mcps ==="
-          test -d ${anakot-agent}/share/anakot-agent/optional-mcps || (echo "FAIL: optional-mcps directory missing"; exit 1)
-          echo "PASS: optional-mcps directory exists"
-
-          MANIFEST_COUNT=$(find -L ${anakot-agent}/share/anakot-agent/optional-mcps -name "manifest.yaml" | wc -l)
-          test "$MANIFEST_COUNT" -gt 0 || (echo "FAIL: no manifest.yaml files found"; exit 1)
-          echo "PASS: $MANIFEST_COUNT catalog manifests found"
-
-          grep -q "ANAKOT_OPTIONAL_MCPS" ${anakot-agent}/bin/anakot || \
-            (echo "FAIL: ANAKOT_OPTIONAL_MCPS not in wrapper"; exit 1)
-          echo "PASS: ANAKOT_OPTIONAL_MCPS set in wrapper"
-
-          export HOME=$(mktemp -d)
-          CATALOG=$(cd "$HOME" && ${anakot-agent}/bin/anakot mcp catalog 2>/dev/null || true)
-          echo "catalog output: $CATALOG"
-          test -n "$CATALOG" || (echo "FAIL: anakot mcp catalog returned empty"; exit 1)
-          echo "PASS: mcp catalog resolves entries"
-
-          echo "=== All bundled optional-mcps checks passed ==="
-          mkdir -p $out
-          echo "ok" > $out/result
-        '';
-
         # Verify bundled TUI is present and compiled
         bundled-tui = pkgs.runCommand "anakot-bundled-tui" { } ''
           set -e
@@ -1327,7 +1299,9 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
             # Case-insensitive: the message names the managing system as the
             # identifier it is keyed by, and the display form is not the
             # property under test here.
-            echo "$OUTPUT" | grep -qi "managed by nixos" || (echo "FAIL: $label not guarded"; echo "$OUTPUT"; exit 1)
+            # A here-string, not `echo | grep -q`: grep exits at the first match, and an echo still
+            # writing its second line then fails the pipeline under pipefail.
+            grep -qi "managed by nixos" <<<"$OUTPUT" || (echo "FAIL: $label not guarded"; echo "$OUTPUT"; exit 1)
             echo "PASS: $label blocked in managed mode"
           }
 
@@ -1340,7 +1314,9 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
           echo "ok" > $out/result
         '';
 
-        # Verify extraPythonPackages PYTHONPATH injection
+        # extraPythonPackages join the venv itself: importable with PYTHONPATH cleared (the TUI and
+        # the test runner start Python that way), named in the stamp PM admits against, and never
+        # carried by a wrapper PYTHONPATH.
         extra-python-packages = let
           # Built with the lock-derived interpreter, so this check fails
           # loudly if the package set and the lock drift apart.
@@ -1350,19 +1326,26 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
           };
         in pkgs.runCommand "anakot-extra-python-packages" { } ''
           set -e
-          echo "=== Checking extraPythonPackages PYTHONPATH injection ==="
+          echo "=== Checking extraPythonPackages join the venv ==="
 
-          grep -q "PYTHONPATH" ${anakotWithExtra}/bin/anakot || \
-            (echo "FAIL: PYTHONPATH not in wrapper"; exit 1)
-          echo "PASS: PYTHONPATH present in wrapper"
+          env -u PYTHONPATH ${anakotWithExtra.anakotVenv}/bin/python3 -c 'import pyfiglet' || \
+            (echo "FAIL: pyfiglet not importable from the venv without PYTHONPATH"; exit 1)
+          echo "PASS: pyfiglet imports from the venv"
 
-          grep -q "${testPkg}" ${anakotWithExtra}/bin/anakot || \
-            (echo "FAIL: test package path not in PYTHONPATH"; exit 1)
-          echo "PASS: test package path found in wrapper"
+          if grep -q "PYTHONPATH" ${anakotWithExtra}/bin/anakot; then
+            echo "FAIL: the wrapper should not carry PYTHONPATH"; exit 1
+          fi
+          echo "PASS: wrapper carries no PYTHONPATH"
 
-          echo "=== Checking base package has no PYTHONPATH ==="
-          if grep -q "PYTHONPATH" ${anakot-agent}/bin/anakot; then
-            echo "FAIL: base package should not have PYTHONPATH"; exit 1
+          ${anakotVenv}/bin/python3 -c '
+          import json, sys
+          stamp = json.load(open("${anakotWithExtra}/share/anakot-agent/install-stamp.json"))
+          assert stamp["pythonPath"] == ["${anakotWithExtra.anakotVenv}/${pythonLock.interpreter.sitePackages}"], stamp["pythonPath"]
+          '
+          echo "PASS: the stamp names the venv PM admits against"
+
+          if env -u PYTHONPATH ${anakotVenv}/bin/python3 -c 'import pyfiglet' 2>/dev/null; then
+            echo "FAIL: the base venv should not carry the extra"; exit 1
           fi
           echo "PASS: base package clean"
 
@@ -1381,7 +1364,7 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
         extras-extend-package = let
           testPkg = pythonLock.interpreter.pkgs.pyfiglet;
           # Not in the default package's groups, so adding it must show.
-          newGroup = "google-meet";
+          newGroup = "mistral";
           path = drv: builtins.unsafeDiscardStringContext drv.drvPath;
           modulePackage = settings:
             (evalHomeModule ({ enable = true; } // settings)).config.programs.anakot-agent.package;
@@ -1416,12 +1399,12 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
 
           cases = [
             {
-              what = "module extraPythonPackages reaches the package (wrapper PYTHONPATH)";
+              what = "module extraPythonPackages reaches the package";
               ok = path viaModulePlugin != path anakot-agent;
             }
             {
-              what = "module extraPythonPackages keeps the default sealed venv";
-              ok = path viaModulePlugin.anakotVenv == path anakotVenv;
+              what = "module extraPythonPackages join the venv";
+              ok = path viaModulePlugin.anakotVenv != path anakotVenv;
             }
             {
               what = "a new group changes the venv (not ignored)";

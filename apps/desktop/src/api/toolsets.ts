@@ -7,7 +7,7 @@ import type {
   ToolsetModelsResponse
 } from '@/types/anakot'
 
-import { capabilityScoped, anakotApi, type ProfileScope, profileScoped } from './client'
+import { capabilityScoped, type ProfileScope } from './client'
 
 // The optional trailing `profile` on every capability fetcher below is the
 // Capabilities view's profile-scope override: it lets the Skills/Tools/MCP
@@ -128,16 +128,16 @@ export function selectTerminalBackend(
   })
 }
 
-export function getComputerUseStatus(): Promise<ComputerUseStatus> {
-  return anakotApi<ComputerUseStatus>({
-    ...profileScoped(),
+export function getComputerUseStatus(profile?: ProfileScope): Promise<ComputerUseStatus> {
+  return window.anakotDesktop.api<ComputerUseStatus>({
+    ...capabilityScoped(profile),
     path: '/api/tools/computer-use/status'
   })
 }
 
-export function grantComputerUsePermissions(): Promise<ActionResponse> {
-  return anakotApi<ActionResponse>({
-    ...profileScoped(),
+export function grantComputerUsePermissions(profile?: ProfileScope): Promise<ActionResponse> {
+  return window.anakotDesktop.api<ActionResponse>({
+    ...capabilityScoped(profile),
     path: '/api/tools/computer-use/permissions/grant',
     method: 'POST'
   })

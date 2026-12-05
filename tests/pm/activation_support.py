@@ -183,7 +183,7 @@ def bash_env(store: Path) -> dict:
     home = store.parent / "home"
     home.mkdir(exist_ok=True)
     env.update(HOME=posix(home), USERPROFILE=str(home), ANAKOT_HOME=posix(home / "anakot"))
-    for key in ("PYTHONHOME", "PYTHONPATH", "VIRTUAL_ENV", "BASH_ENV", "__ANAKOT_ACTIVATED"):
+    for key in ("PYTHONHOME", "PYTHONPATH", "VIRTUAL_ENV", "BASH_ENV", "__HERMES_ACTIVATED"):
         env.pop(key, None)
     env["ANAKOT_RUNTIME_DIR"] = posix(store)
     # Keep the real env out of the composed pm output so the canary export

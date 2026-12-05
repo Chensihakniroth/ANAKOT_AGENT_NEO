@@ -133,9 +133,9 @@ async def across_sign_out(runner, origin, ask):
         async with httpx.AsyncClient(base_url=origin, timeout=20, cookies=stolen) as replay:
             report["replayed_cookies_after"] = _refusal(await replay.get("/api/sessions"))
         # The provider tokens those cookies held, presented on their own as a native app would.
-        # The Webapp's listener names its cookies for the gateway (``anakot_session_at_<gateway>``).
+        # The Webapp's listener names its cookies for the gateway (``hermes_session_at_<gateway>``).
         access, refresh = (next(value for key, value in stolen.items() if key.startswith(f"{name}_")).strip('"')
-                           for name in ("anakot_session_at", "anakot_session_rt"))
+                           for name in ("hermes_session_at", "anakot_session_rt"))
         async with httpx.AsyncClient(base_url=origin, timeout=20) as thief:
             report["stolen_access_token_after"] = _refusal(
                 await thief.get("/api/sessions", headers={"Authorization": "Bearer " + access}))
@@ -150,7 +150,7 @@ async def probe(port):
     from gateway.control_socket import GatewayControlServer
     from gateway.run import GatewayRunner
     from gateway.run_api import stop_gateway_api
-    from gateway.run_runtime import start_gateway_runtime_api
+    from gateway.run_runtime_listener import start_gateway_runtime_api
     from gateway.session_authority import initialize_session_authority
     from anakot_cli.dashboard_auth import list_providers
     from anakot_cli.plugins import discover_plugins

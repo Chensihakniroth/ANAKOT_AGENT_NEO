@@ -13,6 +13,14 @@ export const ruBoot = {
       startingDesktopConnection: 'Запуск подключения приложения',
       startingAnakotDesktop: 'Запуск Anakot Desktop…'
     },
+    // Тексты запуска Webapp: вкладка браузера не называет десктопное приложение (lib/boot-copy).
+    webapp: {
+      ready: 'Anakot готов',
+      steps: {
+        startingConnection: 'Запуск подключения',
+        startingAnakot: 'Запускаем Anakot…'
+      }
+    },
     errors: {
       backgroundExited: 'Фоновый процесс Anakot завершён.',
       backgroundExitedDuringStartup: 'Фоновый процесс Anakot завершился при запуске.',

@@ -96,8 +96,10 @@ Hardening invariants — each guards a real failure; don't weaken without answer
   (`cron/__init__.py` → `cron/worker_bootstrap.py`, ahead of the `cron.jobs` import — `-m
   cron.scheduler` runs the package first) then runs PM's `activate_dependencies`, which
   leases the committed generation for the worker's lifetime, runs its `.pth` files and
-  activates it before the first third-party import. A failed activation is fatal: the worker
-  exits before its ownership ack (a reported dispatch failure) rather than run on an unleased
+  activates it before the first third-party import. A generation built for another Python is
+  instead dropped from the path: a venv worker keeps its own packages, PM's store Python
+  refuses. A failed activation is fatal: the worker exits before its ownership ack (a reported
+  dispatch failure) rather than run on an unleased
   generation the collector may delete. The gateway never re-runs the boot — `anakot_bootstrap`
   already did at its own launch (#122222). The worker's `__main__` imports `anakot_bootstrap`
   (`finish_worker_boot`) and runs `run_agent`'s interrupted-pull recovery before it reads the
@@ -135,7 +137,7 @@ zero outside a kanban task (footprint ladder rung 3).
   key alone.
 - **Dispatcher:** long-lived loop (default 60s) that reclaims stale claims, promotes ready tasks,
   atomically claims, and spawns assigned profiles. Runs **inside the gateway** by default
-  (`kanban.dispatch_in_gateway: true`). Standalone: `plugins/kanban/systemd/anakot-kanban-dispatcher.service`.
+  (`kanban.dispatch_in_gateway: true`). Standalone: `plugins/kanban/systemd/hermes-kanban-dispatcher.service`.
 - **Plugin assets:** `plugins/kanban/dashboard/` (web UI) + systemd unit. `kanban_db.connect` is its
   own connection helper — do not alias it to `projects_db.connect` (a path-proximity generator did).
 

@@ -14,12 +14,12 @@ from unittest.mock import patch
 
 import pytest
 
-from tools.environments.local import LocalEnvironment
+from terminal_backends.local import LocalEnvironment
 from tools.file_operations import ExecuteResult, ShellFileOperations
 
 pytestmark = pytest.mark.platforms("posix")  # POSIX shell probes
 
-READ_PROBE_MARK = "__ANAKOT_RF_"
+READ_PROBE_MARK = "__HERMES_RF_"
 
 @pytest.fixture(scope="module")
 def _local_env(tmp_path_factory):
@@ -135,7 +135,7 @@ class TestReadFileOneRoundTrip:
 
     def test_sentinel_lookalike_in_content_reads_intact(self, shell, tmp_path):
         ops, _calls = shell
-        lookalike = "__ANAKOT_RF_" + "ab" * 16 + "__"
+        lookalike = "__HERMES_RF_" + "ab" * 16 + "__"
         p = _write(tmp_path, "s.txt", f"x\n{lookalike}\ny\n".encode())
         r = ops.read_file(p)
         assert r.error is None and r.total_lines == 3
@@ -242,7 +242,7 @@ class TestWriteFileRoundTrips:
         p.write_bytes(b"x = 1\r\ny = 2\r\n")
         r = ops.write_file(str(p), "x = 1\ny = 3\n")
         assert r.error is None
-        probes = [c for c in calls if "__ANAKOT_WF_" in c]
+        probes = [c for c in calls if "__HERMES_WF_" in c]
         assert len(probes) == 1 and "cat " in probes[0]
         assert not any(c.startswith("cat ") for c in calls)
         assert p.read_bytes() == b"x = 1\r\ny = 3\r\n"
@@ -262,7 +262,7 @@ class TestWriteFileRoundTrips:
         real_exec = ops._exec
 
         def garbled(command, *args, **kwargs):
-            if "__ANAKOT_WF_" in command:
+            if "__HERMES_WF_" in command:
                 return ExecuteResult(stdout="[Command timed out after 1s]\n", exit_code=124)
             return real_exec(command, *args, **kwargs)
 
@@ -341,7 +341,7 @@ class TestNativeRead:
         # file recovery's directory listing; the tilde probe is a fixed
         # ``echo $HOME`` that never embeds the path. Nothing else runs.
         for c in calls:
-            assert c == "echo $HOME" or c.startswith("ls -1 '~; echo PWNED"), c
+            assert c == "echo $HOME" or c.startswith("ls -1 -- '~; echo PWNED"), c
 
     def test_fifo_refused_without_a_shell_and_without_blocking(self, native, tmp_path):
         if not hasattr(os, "mkfifo"):
@@ -408,7 +408,7 @@ PARITY_CASES = [
     ("past_eof", b"".join(b"l%d\n" % i for i in range(1, 6)), {"offset": 50}),
     ("nul_binary", b"\x00\x01\x02" * 20, {}),
     ("latin1_tail", b"caf\xe9\n", {}),
-    ("sentinel_lookalike", b"x\n__ANAKOT_RF_" + b"ab" * 16 + b"__\ny\n", {}),
+    ("sentinel_lookalike", b"x\n__HERMES_RF_" + b"ab" * 16 + b"__\ny\n", {}),
 ]
 
 class TestNativeReadParity:

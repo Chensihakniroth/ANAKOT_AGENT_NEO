@@ -233,8 +233,10 @@ curl -s -L \
   -H "Authorization: token $GITHUB_TOKEN" \
   https://api.github.com/repos/$OWNER/$REPO/actions/runs/$RUN_ID/logs \
   -o ~/.anakot/cache/scratch/ci-logs.zip
-cd ~/.anakot/cache/scratch && unzip -o ci-logs.zip -d ci-logs && cat ci-logs/*.txt
+cd ~/.anakot/cache/scratch && unzip -o ci-logs.zip -d ci-logs
 ```
+
+Then `read_file` the job logs under `ci-logs/` (`search_files` for `error|FAILED` there finds the failing step).
 
 ### Step 2: Fix and Push
 

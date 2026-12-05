@@ -46,7 +46,7 @@ _ZIP_PRESERVED_NESTED = {
     "apps": ("desktop/release", "desktop/dist", "desktop/dist-webapp", "desktop/build"),
     "anakot_cli": ("web_dist",),
     "scripts": ("whatsapp-bridge/node_modules",),
-    "ui-tui": ("dist", "packages/anakot-ink/dist"),
+    "ui-tui": ("dist", "packages/hermes-ink/dist"),
 }
 
 _STASH_HINT = "  Stash or commit your changes, then rerun `anakot update`."
@@ -161,7 +161,7 @@ def _hardlink_backup(path: str, backup: str) -> bool:
     killed swap never leaves a short backup the restore would put back."""
     try:
         os.link(path, backup)
-    except OSError:
+    except (OSError, AttributeError):
         return False
     return True
 
@@ -416,7 +416,7 @@ def _link_or_copy_artifact(source: str, destination: str) -> None:
     where copy2 raises); byte copy otherwise."""
     try:
         os.link(source, destination)
-    except OSError:
+    except (OSError, AttributeError):
         shutil.copy2(source, destination)
 
 

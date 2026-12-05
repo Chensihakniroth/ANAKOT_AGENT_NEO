@@ -31,7 +31,6 @@ def test_bootstrap_environment_isolates_owned_paths_without_mutating_caller(tmp_
         "ANAKOT_NODE": str(original_home / "node"),
         "ANAKOT_PROFILE": "live", "ANAKOT_REAL_HOME": str(original_home),
         "ANAKOT_BUNDLED_SKILLS": str(original_home / "skills"),
-        "ANAKOT_OPTIONAL_MCPS": str(original_home / "mcps"),
         "VIRTUAL_ENV": str(original_home / "venv"),
         "PYTHONHOME": str(original_home / "python-home"),
         "PYTHONPATH": str(original_home / "site"),
@@ -67,7 +66,7 @@ def test_bootstrap_environment_isolates_owned_paths_without_mutating_caller(tmp_
     assert environment["ANAKOT_PYTHON_SRC_ROOT"] == str(source)
     for key in ("ANAKOT_INSTALL_ROOT", "ANAKOT_PAYLOAD_ROOT", "ANAKOT_PAYLOAD_TAG",
                 "ANAKOT_BUILD_COMMIT", "ANAKOT_SITE", "ANAKOT_PROFILE", "ANAKOT_REAL_HOME",
-                "ANAKOT_PYTHON", "ANAKOT_NODE", "ANAKOT_BUNDLED_SKILLS", "ANAKOT_OPTIONAL_MCPS",
+                "ANAKOT_PYTHON", "ANAKOT_NODE", "ANAKOT_BUNDLED_SKILLS",
                 "VIRTUAL_ENV", "PYTHONHOME", "PYTHONPATH"):
         assert key not in environment
     assert environment["SIGNING_TOKEN"] == inherited["SIGNING_TOKEN"]

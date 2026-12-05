@@ -1,4 +1,4 @@
-"""Stand-in for a Hermes-era ``plugin_api.py`` (the connector half of a plugin).
+"""Stand-in for a Anakot-era ``plugin_api.py`` (the connector half of a plugin).
 
 Uses only the legacy import names a real installed plugin uses, so loading this
 module through the compat shim proves the real path works.

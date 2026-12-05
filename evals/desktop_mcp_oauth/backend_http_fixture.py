@@ -27,6 +27,8 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlsplit
+sys.path.append(str(Path(__file__).resolve().parents[2]))  # this checkout's tests.fixtures
+from tests.fixtures.child_env import anakot_child_env
 
 
 class Provider(ThreadingHTTPServer):
@@ -184,7 +186,7 @@ def run_probe(repo, receipt):
     import httpx
     from anakot_constants import set_anakot_home_override, reset_anakot_home_override
     from tui_gateway import mcp_oauth_sessions as sessions
-    from tools.mcp_oauth import AnakotTokenStorage
+    from tools.mcp.auth import AnakotTokenStorage
 
     owner = Path(os.environ["ANAKOT_HOME"])
     other = owner.parent / "other-profile"
@@ -306,7 +308,7 @@ def main():
         sys.path.insert(0, str(repo))
         logging.disable(logging.CRITICAL)
         from anakot_cli.mcp_config import _get_mcp_servers, _probe_single_server
-        from tools.mcp_oauth import suppress_interactive_oauth
+        from tools.mcp.auth import suppress_interactive_oauth
         with suppress_interactive_oauth():
             tools = _probe_single_server("positive", _get_mcp_servers()["positive"])
         return 0 if any(name == "fixture_ping" for name, _ in tools) else 1
@@ -315,9 +317,8 @@ def main():
         with tempfile.TemporaryDirectory(prefix="anakot-oauth-http-") as temp:
             home = Path(temp)
             (home / ".anakot").mkdir()
-            env = {"PATH": os.environ.get("PATH", ""), "HOME": temp,
-                   "ANAKOT_HOME": str(home / ".anakot"), "LANG": "C.UTF-8", "TZ": "UTC",
-                   "PYTHONNOUSERSITE": "1"}
+            env = anakot_child_env(("PATH",), HOME=temp, ANAKOT_HOME=str(home / ".anakot"),
+                                   LANG="C.UTF-8", TZ="UTC", PYTHONNOUSERSITE="1")
             completed = subprocess.run([sys.executable, str(Path(__file__).resolve()),
                 "--repo", str(repo), "--output", str(output), "--isolated-worker"],
                 env=env, cwd=temp, stdin=subprocess.DEVNULL, timeout=180, check=False)

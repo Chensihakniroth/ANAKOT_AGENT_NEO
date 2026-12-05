@@ -112,7 +112,7 @@ const stateExpression = `(() => {
   ]
   const text = document.body.innerText || ''
   return {
-    authRequired: window.__ANAKOT_AUTH_REQUIRED__ === true,
+    authRequired: window.__HERMES_AUTH_REQUIRED__ === true,
     bodyScrollWidth: document.body.scrollWidth,
     bridge: Boolean(window.anakotDesktop),
     clientWidth: document.documentElement.clientWidth,
@@ -122,7 +122,7 @@ const stateExpression = `(() => {
     rootError: text.includes('Something broke in the interface'),
     scrollWidth: document.documentElement.scrollWidth,
     startupTitles: ${shownStartupTitlesExpression},
-    privateSession: window.__ANAKOT_UI_SURFACE__ === 'webapp',
+    privateSession: window.__HERMES_UI_SURFACE__ === 'webapp',
     title: document.title
   }
 })()`

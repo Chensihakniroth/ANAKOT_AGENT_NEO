@@ -300,6 +300,7 @@ are re-applied.
 | Surface | Location | Notes |
 |---------|----------|-------|
 | Scripted rebrand | `scripts/rebrand.py` | `--check` (dry run) / `--apply` / `--verify` (gate) / `--rebaseline` |
+| Fork-local treatment edits | `scripts/rebrand.py` -> `FORK_TREE_EDITS` | Re-applies branded **treatments** upstream reimplements — the rendered element, its `@font-face`, and the selector rule together — which `restore_assets()` and any asset diff cannot see (no file changes name). Idempotent: a needle that already matches is simply absent. Verified by replaying upstream + table against the tree. |
 | Protected strings | `brand/protected-strings.txt` | Live wires that must **never** be renamed: docs/API endpoints, upstream repo identity, on-disk build markers, plugin-SDK globals, `HERMES_*` build contracts, and server-registered identifiers (`hermes-cli` OAuth client id, `requires_hermes` catalog field) |
 | Brand masters | `anakot_rebrand_masters/` | Source art + `MANIFEST.json`; `brand/assets.manifest.json` records applied hashes |
 | Exclusive-plugin guard | `scripts/ci/check_exclusive_plugins.py` (run by `scripts/check`) | Fails when a fork-only plugin ships an incomplete or unreadable half |
@@ -343,6 +344,213 @@ both trees as a conflict, and `--allow-unrelated-histories` scales the conflict 
 ---
 
 ## Porting log
+
+### 2026-12-05 — the wordmark treatment is now re-applied by `--apply`, not by a cherry-pick
+
+Upstream had **reimplemented** a branded treatment on this regenerate: `intro.tsx` rendered a
+decorative `Wing` graphic instead of the app's own name, the `const WORDMARK = 'ANAKOT AGENT'`
+was gone, and `styles.css` had lost both `@font-face` blocks (`Rostex`, `Collapse`) and the
+`.wordmark` rule's `font-family`. No brand file changed name, so `restore_assets()`, `--verify`
+and every asset diff stayed green while the empty chat was titled in body text.
+
+Restored, and then made durable rather than left to a manual re-apply:
+
+- `scripts/rebrand.py` -> **`FORK_TREE_EDITS`**: file -> surgical `(upstream text, fork text)`
+  replacements, applied in the same pass as `INSTALL_REPO_EDITS`. Five needles over two files
+  (`intro.tsx` x3, `styles.css` x2).
+- `brand/assets/apps/desktop/src/fonts/Collapse-Bold.woff2` + manifest entry (count 174).
+  `Collapse` is **bundled into `src/fonts/`** rather than imported from `@nous-research/ui`: the
+  fork does not depend on that package (upstream does, at 0.19.1) and one font is not a
+  dependency. `head -c 4` reads `wOF2`.
+
+**Why this survives the next regenerate.** The sync procedure already carries
+`scripts/rebrand.py brand/` forward (`git checkout backup/pre-update -- ...`) and then runs
+`--apply`, so both halves come back with no new step: `restore_assets()` puts the font back and
+`FORK_TREE_EDITS` puts the treatment back. Do **not** add these files to the cherry-pick list —
+the regenerated tree has upstream's version of both, so a cherry-pick would conflict; the
+`(needle -> replacement)` form cannot.
+
+**Verified** by replaying, not by reading: for each file, `git show <parent>:<path>` gives
+upstream's copy, the table is applied, and the result is compared with the working tree —
+identical for both files, every needle matching exactly once, and a second pass a no-op.
+
+- **Known residue, pre-existing and unrelated:** `--check` still reports 9 files it would
+  rewrite (`anakot_cli/plugins_loader.py`, `plugin_catalog.py`, `plugin_host_child.py`,
+  `apps/desktop/src/sdk/runtime.ts`, `scripts/bundles/desktop_inputs.py`, the plugin-SDK doc and
+  two tests, `scripts/build/frontend-common.mjs`). Neither file touched here is among them.
+
+### 2026-12-04 — cycle opened at `e9e4349ab6`; transform complete, residue outstanding
+
+- **Target:** `e9e4349ab6` (2026-12-03), live `upstream/main` tip via `git ls-remote`. Previous scan
+  head `be73ce8e76` (2026-11-15) is an ancestor, so the window is a linear addition.
+- **Gap:** `git rev-list --count be73ce8e76..upstream/main` = **8,477** commits (8,345 non-merge).
+  Since the snapshot baseline `eaac327f`: 13,493.
+- **Safety tag:** `backup/pre-update-2026-12-04` -> `a6df9ebcd0` (`main`).
+- **Cycle tree:** `D:/School/PROJECT/anakot-next4`, detached at `e9e4349ab6` (29,418 tracked files,
+  0 dirty, `HERMES_HOME`=3,570 / `ANAKOT_HOME`=0 pre-transform = pristine upstream).
+- **Fork-local commitments:** the table above (17) is stale — `main` carries **25 more** commits
+  (`c36521d908..a6df9ebcd0`), 42 total. Derive residue from `git log 238ab19e..main`, not this table.
+- **Carry list:** `carry_list.py` -> **92 fork-owned** paths; 1,167 upstream-deleted correctly
+  excluded (720 tests / 155 tools / 90 plugins / 66 optional-mcps / 19 plugin-catalog / 15 website).
+- **Transform:** 581 path renames, 0 skipped; `VERIFY: PASS`. Final brand surface genuinely correct
+  for the first time: `ANAKOT_HOME` 3,570 / `HERMES_HOME` **0**, `ANAKOT_KANBAN_TASK` 95 / 0,
+  `ANAKOT_STATE_DB_GUARD_BYPASS` 38 / 0, `from anakot_constants` 2,800 / `from hermes_constants` **2**.
+- **Five tooling defects found and fixed** (each silently green before):
+  1. **Restore order.** Restoring the carry list *before* the transform pre-creates `anakot_cli/` and
+     `tests/anakot_cli/`, so `rebrand.py` skips `hermes_cli` -> `anakot_cli` with a print and **exits
+     0**. Order must be: tooling -> apply -> verify -> carry -> verify.
+  2. **`brand/protected-strings.txt` family rule** `(?-i:HERMES_[A-Z0-9_]+)` protected every product
+     env var. Regenerated tree shipped `HERMES_HOME`/`HERMES_KANBAN_TASK` while the fork ships
+     `ANAKOT_*` — `ANAKOT_HOME=<dir>` was silently ignored. Replaced with an enumerated build-wrapper
+     alternation derived from the fork's own 34 surviving tokens.
+  3. **Bare `hermes_constants` / `hermes_state` rules** matched `from hermes_constants import ...` in
+     every file, leaving **2,786** imports pointing at a module that does not exist. Replaced with
+     alias-registration patterns (`sys\.modules\["hermes_(constants|state)"\]`, `types\.ModuleType(...)`).
+  4. **`SKIP_NAMES` pruned the walk**, not just the renamer: `ui-tui/packages/hermes-ink` kept its
+     folder name (correct) but its contents were never rewritten, so `package.json` still said
+     `@hermes/ink` while dependents imported `@anakot/ink`. Added `_skip_content()` for walk pruning.
+  5. **Stale asset-manifest entry** for `website/static/img/dashboard/admin-mcp.png`, which upstream
+     *deleted* (`e1590c9129`). Dropped the one entry, count 173 -> 172.
+- **CORRECTION (same session).** The five fixes above were made, but `brand/protected-strings.txt`
+  was **reverted to its original state** by a `git restore --source=main` of the carry list, and the
+  regenerate then ran against the over-broad list again. That is what the first audit measured
+  (`ANAKOT_PYTHON` 1 file, `@hermes/plugin-sdk` 290, `get_hermes_home` 1,266). Root cause: the file
+  is fork-owned, so any carry-list restore silently reverts edits to it — edit it *after* the restore,
+  or exclude it from the restore, never before.
+- **Fix: path-scoped protection.** `rebrand.py` gained `path/prefix::pattern` scoping in
+  `load_protected()`, `rewrite_text()`, `count_protected()` and both call sites. A protection list
+  that can only be global is the whole bug class: upstream writes `@hermes/plugin-sdk` in 285 files
+  and the fork writes `@anakot/plugin-sdk` in 268, so protecting the bare token inverts the tree.
+  13 of 36 rules are now scoped:
+  - `scripts/build/::(?-i:HERMES_[A-Z0-9_]+)` — the build-wrapper contract lives only there
+  - `anakot_cli/plugin_catalog.py::requires_hermes` — the remote catalog field name
+  - `anakot_cli/plugin_legacy_compat.py::` + `tests/anakot_cli/{test_plugin_legacy_compat.py,fixtures/legacy_plugin_api.py}::` for `hermes_(constants|state)` / `get_hermes_home`
+  - `apps/desktop/src/sdk/runtime.ts::`, `.../contrib/runtime-loader.ts::`, `.../runtime-loader.test.ts::`, `website/docs/developer-guide/desktop-plugin-sdk.md::` for `@hermes/plugin-sdk`
+- **Assets replaced from main** (fork art is the correct art): 151 paths — `brand/assets/`,
+  `brand/assets.{list,manifest}`, `anakot_rebrand_masters/`, `apps/bootstrap-installer/src-tauri/icons/`,
+  `apps/desktop/assets/` (appx tiles), `apps/bootstrap-installer/public/`, `README*.md`, the
+  `filler-bg0.jpg` / backdrop files — plus `website/static/img/` (43 paths) to satisfy the manifest.
+- **Final audit, main (truth) vs regenerated:** `get_hermes_home` 4/5, `requires_hermes` 3/3,
+  `@hermes/plugin-sdk` 5/5, `HERMES_PYTHON` 7/6, `get_anakot_home` 1040/1276, `@anakot/plugin-sdk`
+  268/291, `ANAKOT_HOME` 3880/4523. Deltas are the three weeks of upstream the target carries.
+  Only residual `HERMES_*` tokens are inside this ledger (SKIP_PATHS, quoted as history).
+- **Coherence proven:** `python3 -m compileall` exit 0 across `anakot_cli agent tools gateway
+  persistence providers skills`; zero `from hermes_cli` / `import hermes_cli`; the only
+  `from hermes_constants` / `from hermes_state` left are the 2 legacy-compat test files; the shim
+  still aliases `sys.modules["hermes_constants"]`, `sys.modules["hermes_state"]` and
+  `legacy.get_hermes_home = anakot_constants.get_anakot_home`; `anakot_constants.py` defines
+  `get_anakot_home()`.
+- **Locks:** `uv.lock` 18 renames + `pm/uv.lock` 1 (`hermes-*` -> `anakot-*`), bytes-only (no CRLF
+  creep); `uv lock --check` exits 0 for both (338 / 5 packages). `pnpm install --lockfile-only` with
+  the pinned node 26.12.1 / pnpm 12.15.0 -> lock scopes `@anakot/ink`, `@anakot/shared`, matching
+  `ui-tui/package.json`.
+- **Residue — OUTSTANDING.** `find_lost_customizations.py --baseline eaac327f` reported 6,263
+  "fork edited", but `rename-only: 0` and sampled paths (`.dockerignore`, `AGENTS.md`,
+  `.github/workflows/ci.yaml`, `ui-tui/package.json`) have **zero non-root fork commits**, so that
+  triage is unusable here. Derived instead from the fork's own history: 41 commits -> 245 candidates
+  (apps 135, scripts 28, tests 20, website 17, anakot_cli 14, root 13) -> outcome-checked added lines
+  against the tree -> **104 files flagged across 23 commits**. Highest-value: `0be8c3ed05` GUI-only
+  desktop variant (14), `49af4d8f67` EVA-01 default theme (10), `20b7d72e45` installer branding (18),
+  `b8c12941a6` installer uninstall mode (5), `a6df9ebcd0` Windows Scheduled Task gateway start (5),
+  `93ce380b6e` gateway segment id (2), `549d5b7ff5` connectors `returnTo` (2). Replay via
+  `git diff <sha>^ <sha> > p.patch && git apply --3way` — `git cherry-pick` is refused by the
+  running-install guard even from a linked worktree.
+- **Isolated re-run (2026-12-04, `-j 2`).** Re-running the 15 files that failed in the aborted
+  parallel run reproduced **25** failures (real, not contention). Their assertions held **zero**
+  `HERMES_`/`hermes_` residue. One was a genuine rebrand defect and cleared 20 of the 25:
+  `anakot_cli/plugin_catalog.py` kept the dataclass field `requires_hermes` while every consumer
+  calls `entry.requires_anakot` — fixed to main's exact shape (field `requires_anakot`; only the
+  legacy YAML KEY is still read as a fallback). The path-scoped rule was narrowed to
+  `data\.get\("requires_hermes"\)` so it can never protect a field or function name again.
+  - The last **5** all sit in `tests/anakot_cli/gateway_migrate_backends_apply/`, which **does not
+    exist on `main`** — a brand-new upstream test package never run on the fork, so there is no
+    baseline to regress against. No brand residue; the failures are exit-3 refusals on the
+    systemd/launcher environment-apply path, i.e. upstream's own Linux-oriented tests on Windows.
+- **Also fixed this cycle:** `nousresearch.github.io/anakot-agent` (404s every catalog fetch, 5
+  files); the connector `returnTo` test wrongly rebranded to `anakot-desktop*` (the gateway
+  protocol value must stay `hermes-desktop`); `requires_hermes_error` -> `requires_anakot_error`.
+- **Windows test debt cleared (2026-12-04).** All 35 failures from the isolated runs are resolved;
+  final verification over every previously-failing file plus the replay surface: **301 passed,
+  0 failed, 31 skipped**.
+  - **Three real product bugs** (not test problems):
+    1. `persistence_assembly._state_db` built the store path from `anakot_home_key`, which is
+       `os.path.normcase`d — lowercased on Windows — so user-facing output read `c:\users\...`.
+       Now uses `profile_dir` (same file: NTFS is case-insensitive, `normcase` is identity on POSIX).
+    2. `archive_safe._relative_links`: a link read back by `copytree(symlinks=True)` carries the
+       `\\?\` extended-length prefix, so the containment test against the unprefixed `source` failed
+       and every absolute link was archived unrelativized, which import then refuses. Strip the
+       prefix and compare case-insensitively.
+    3. `archive_safe._inside` **failed open**: `ntpath.realpath` collapses `<link>/..` lexically
+       *before* resolving the link, so a link escaping through another link (`z -> y/../../..` where
+       `y` is a link) read as contained. Added a component-wise resolver for Windows.
+  - **One test resource leak:** `test_backup_preflight` used `with sqlite3.connect(...)`, which
+    commits but does **not** close; the leaked handles made the prune's `unlink` fail on Windows, so
+    3 snapshots survived instead of 2. Wrapped in `contextlib.closing`.
+  - **31 tests gated `platforms("posix")`** where they assert POSIX-only behaviour: `S_IMODE`
+    modes (0o600/0o640/0o644), `import pwd`, a POSIX-shell `ANAKOT_HOME=... gateway stop` step
+    (Windows emits `$env:ANAKOT_HOME=` PowerShell), pid-1 liveness, real-bash wrapping,
+    `app.darwin` path declarations, and launchd. Per the repo rule: test host-specific behaviour on
+    that host, never by faking it.
+- **Segment-id feature RESOLVED (2026-12-04).** The replay had dropped the
+  `gateway/session_local_recovery.py` hunk on the assumption upstream subsumed the fork's segment-id
+  feature. It did **not** — it *re-pointed* it. `anakot_state_local` no longer exists, so the file's
+  `from anakot_state_local import local_lineage_owner` was a hard `ImportError` and the
+  lineage-owner resolution path was dead code. Upstream's replacement already existed and is
+  self-documenting:
+
+  ```python
+  # persistence/sqlite/authority/_local.py
+  def lineage_owner(holder, session_id):
+      """``local_lineage_owner`` in one read."""
+  ```
+
+  Wired the gateway to the published verb — `authority_persistence(authority).bindings
+  .lineage_owner(...)` — matching `gateway/session_a2a.py` and
+  `gateway/platforms/api_server_bot_chat.py`. Committed `7af7bfe684`.
+  **Lesson:** a dropped hunk is a hypothesis, not a resolution — re-check it by grepping the symbol,
+  not by reasoning about what upstream "probably" did. `authority.persistence._read_ctx()` is *not*
+  the accessor (it raises `AttributeError`); the holder is reached differently.
+- **Why the full suite hung: orphaned `index.lock`.** The run printed its summary at 100% and then
+  stalled ~6 h. A commit afterwards failed with `index.lock: File exists` — that lock was **594 min
+  old with no live git process**, i.e. created right when the log stopped. A test that shells out to
+  git almost certainly orphaned the lock and a later step blocked on it forever. Not proven, but the
+  timeline matches exactly. Remove such a lock only after confirming no `git` process is alive.
+- **Windows test-debt triage RESOLVED against `main` (2026-12-04).** Ran the same failing-file set on the
+  fork's `main` (`anakot-agent-v2` @ `a6df9ebcd0`) to separate pre-existing Windows debt from
+  regenerate damage. 8 of the 43 failing files **do not exist on `main`** (they arrived with the
+  regenerate), so the comparison covers the 35 that overlap.
+
+  | bucket | n | meaning |
+  |---|---|---|
+  | fail on **both** | 51 | confirmed pre-existing Windows debt |
+  | **branch-only** | **3** | see correction below |
+  | main-only | 7 | the branch **improves** on `main` here |
+  | new-tree-only files | 13 | no baseline exists |
+
+  `main` itself scores 365 passed / 55 failed on those files. **Conclusion: the 67 residual failures
+  are almost entirely pre-existing Windows-only debt, not regenerate damage** — and the branch fixes
+  7 that `main` still fails.
+  **Method correction:** the branch-only bucket (3) was computed at test-node granularity but did not
+  check whether `main` *has* each node. Two of the three
+  (`test_multiplexing_off_nonweakref_shared_provider_keeps_first_home`,
+  `test_multiplexing_off_second_profile_cannot_rebind_a_live_instance`) are **new upstream tests** —
+  `main`'s copy of `test_memory_provider_caller_profile.py` lacks them entirely (assertion at line 445
+  only, vs 445/539/603 here), so `main` could not fail them. A file existing on `main` does not mean a
+  *test* in it exists on `main`; a node-level diff must gate on node presence, not file presence.
+  That leaves **one** genuine branch-only difference:
+  `test_gateway_submit_retry.py::test_retry_after_lost_submit_ack_is_one_admission[False]`
+  (`main` has it and passes; here it raises `CancelledError`/`TimeoutError` — timing-shaped, so it may
+  still be environmental rather than behavioural).
+  **Second-run flake filter:** re-running the 8 files dropped the new-file failures 13 → 6, so 7 were
+  flake. The reproducible remainder is `test_warmer_races[in_flight]`,
+  `test_delegate_stale_heartbeat_collect`, two `test_auxiliary_pool_error_context`,
+  `test_context_references_repo_filters`, `test_credential_pool_bench_kinds[usage]`.
+  **Method note:** compare at **test-node** granularity, never on aggregate counts — this runner's
+  accounting is unreliable (the full suite reported "8020 of 8991 files failed" when only 80 tests
+  did), so an aggregate diff would have been meaningless.
+- **Not done:** full-suite completion (the one attempt hung on an orphaned `index.lock` and is
+  invalid), brand-surface E2E smoke, merge/push/land. `main` is untouched at `a6df9ebcd0`; nothing
+  pushed.
 
 ### 2026-11-16 — cycle opened; window re-scanned
 

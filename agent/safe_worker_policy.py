@@ -27,7 +27,7 @@ class _SafeWorkerPolicy:
 _policy: _SafeWorkerPolicy | None = None
 _bind_lock = Lock()
 _RUNTIME_IMPORTS = frozenset({
-    "run_agent", "model_tools", "anakot_cli.config", "anakot_cli.env_loader",
+    "run_agent", "tools.schemas", "anakot_cli.config", "anakot_cli.env_loader",
     "anakot_cli.plugins", "providers", "agent.agent_init",
 })
 

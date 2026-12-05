@@ -7,7 +7,7 @@ import { createClientSessionState } from '@/lib/chat-runtime'
 import { $sidebarShowArchived } from '@/store/layout'
 import { $changeEventsAvailable, $cronChangeTick, $sessionsChangeTick } from '@/store/live-sync'
 import { $onBattery } from '@/store/power'
-import { $activeSessionId, $connection, $selectedStoredSessionId } from '@/store/session'
+import { $activeSessionId, $connection, $selectedStoredSessionId, setCurrentModelSource } from '@/store/session'
 import {
   $sessionStates,
   $workingSessionIds,
@@ -32,7 +32,8 @@ function render(
   activeGatewayProfile: string,
   activeConnectionId: string,
   refreshSessions: () => Promise<void>,
-  gatewayRequest = requestGateway
+  gatewayRequest = requestGateway,
+  refreshCurrentModel = noop
 ) {
   return renderHook(
     ({ connectionId, profile }: { connectionId: string; profile: string }) => {
@@ -46,7 +47,7 @@ function render(
         gatewayState: 'open',
         refreshActiveTranscript: noop,
         refreshCronJobs: noop,
-        refreshCurrentModel: noop,
+        refreshCurrentModel,
         refreshAnakotConfig: noop,
         refreshMessagingSessions: noop,
         refreshSessions,
@@ -56,6 +57,19 @@ function render(
     { initialProps: { connectionId: activeConnectionId, profile: activeGatewayProfile } }
   )
 }
+
+describe('useBackgroundSync on an open draft', () => {
+  it('repaints the model once a refused pick hands new chats back to the default', () => {
+    setCurrentModelSource('manual')
+    const refreshCurrentModel = vi.fn()
+    render('default', 'local', async () => undefined, requestGateway, refreshCurrentModel)
+    const before = refreshCurrentModel.mock.calls.length
+    act(() => setCurrentModelSource('default'))
+    expect(refreshCurrentModel).toHaveBeenCalledTimes(before + 1)
+    cleanup()
+    setCurrentModelSource('')
+  })
+})
 
 describe('useBackgroundSync profile-scoped session refresh', () => {
   beforeEach(() => {
@@ -187,10 +201,11 @@ describe('useBackgroundSync live-status poll with no session open', () => {
   // A reconnect re-resolves the socket's own route and publishes the primary's descriptor
   // (sharedPrimary false) while the picked profile stays selected; the poll must still name it.
   it('keeps naming the picked profile after a reconnect republishes the primary descriptor', async () => {
-    const win = window as unknown as Window & { __ANAKOT_DASHBOARD_PROFILE__?: string }
-    win.__ANAKOT_DASHBOARD_PROFILE__ = 'default'
+    const win = window as unknown as Window & { __HERMES_DASHBOARD_PROFILE__?: string }
+    win.__HERMES_DASHBOARD_PROFILE__ = 'default'
     seedWebappSession('served-token')
     window.history.replaceState(null, '', '/?profile=research#/')
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 200 }))
 
     try {
       expect(installBrowserDesktopBridge()).toBe(true)
@@ -212,7 +227,8 @@ describe('useBackgroundSync live-status poll with no session open', () => {
         request.mock.calls.filter(([method]) => method === 'session.active_list').map(([, params]) => params)
       ).toEqual([{ profile: 'research' }, { profile: 'research' }])
     } finally {
-      delete win.__ANAKOT_DASHBOARD_PROFILE__
+      fetchSpy.mockRestore()
+      delete win.__HERMES_DASHBOARD_PROFILE__
       clearWebappSession()
       Reflect.deleteProperty(window, 'anakotDesktop')
       window.history.replaceState(null, '', '/#/')
@@ -231,7 +247,7 @@ describe('useBackgroundSync live-status poll with no session open', () => {
 
     beforeEach(() => {
       getConnection.mockClear()
-      Object.defineProperty(window, 'anakotDesktop', { configurable: true, value: { getConnection } })
+      Object.defineProperty(window, 'anakotDesktop', { configurable: true, value: { getConnection }, writable: true })
     })
 
     afterEach(() => {

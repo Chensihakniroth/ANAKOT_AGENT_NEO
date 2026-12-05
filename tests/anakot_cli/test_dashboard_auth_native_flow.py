@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import base64
 import html
+import json
 import re
 import time
 from urllib.parse import parse_qs, urlparse
@@ -33,7 +34,8 @@ from anakot_cli.dashboard_auth import (
     register_provider,
 )
 from anakot_cli.dashboard_auth import native_flow
-from anakot_cli.dashboard_auth.base import Session
+from anakot_cli.dashboard_auth.base import ProviderError, Session
+from anakot_constants import get_anakot_home
 from tests.anakot_cli.conftest_dashboard_auth import StubAuthProvider
 
 
@@ -185,10 +187,35 @@ def _walk_native_login(client, *, redirect_uri, challenge, state="cli-state"):
     loop_qs = parse_qs(loop.query)
     # No session cookie must be set on the native callback response.
     set_cookie = r2.headers.get("set-cookie", "")
-    assert "anakot_session_at" not in set_cookie, (
+    assert "hermes_session_at" not in set_cookie, (
         f"native callback must NOT set a session cookie; got {set_cookie!r}"
     )
     return loop_qs["code"][0], loop_qs["state"][0]
+
+
+def test_repeated_native_callback_points_back_to_the_app_without_redeeming_again(gated_client):
+    """A second tab opening the same ``/auth/callback`` (Android custom tab, #147738) must not
+    re-redeem the provider's single-use code and show its invalid_grant error: it gets a
+    "return to the app" page, no second loopback code, and the app's code still redeems. The
+    client's cookie jar honours the first response's PKCE-cookie deletion, as a browser does."""
+    verifier, challenge = _make_pkce()
+    r = gated_client.get("/auth/native/authorize", params={
+        "provider": "stub", "code_challenge": challenge, "code_challenge_method": "S256",
+        "redirect_uri": "http://127.0.0.1:53999/cb", "state": "app-state"})
+    assert r.status_code == 302, r.text
+    cb_qs = parse_qs(urlparse(r.headers["location"]).query)
+    params = {"code": cb_qs["code"][0], "state": cb_qs["state"][0]}
+    first = gated_client.get("/auth/callback", params=params)
+    assert first.status_code == 302, first.text
+
+    repeat = gated_client.get("/auth/callback", params=params)
+    assert repeat.status_code == 200, repeat.text
+    assert "return to the app" in repeat.text.lower() and "signed in" not in repeat.text.lower()
+    assert "location" not in repeat.headers and "hermes_session_at" not in repeat.headers.get("set-cookie", "")
+
+    gw_code = parse_qs(urlparse(first.headers["location"]).query)["code"][0]
+    tok = gated_client.post("/auth/native/token", json={"code": gw_code, "code_verifier": verifier})
+    assert tok.status_code == 200, tok.text
 
 
 
@@ -603,7 +630,7 @@ def test_native_password_login_full_roundtrip(pw_gated_client):
     code = qs["code"][0]
     # No browser session on the native branch; the PKCE cookie is cleared.
     set_cookie = r.headers.get("set-cookie", "")
-    assert "anakot_session_at" not in set_cookie, (
+    assert "hermes_session_at" not in set_cookie, (
         f"native password login must NOT set a session cookie; got {set_cookie!r}"
     )
     assert "pkce" in set_cookie  # the clearing Set-Cookie
@@ -699,7 +726,7 @@ def test_native_password_login_rejects_cross_provider_completion(
     assert r.status_code == 400, r.text
     assert "different provider" in r.json()["detail"]
     set_cookie = r.headers.get("set-cookie", "")
-    assert "anakot_session_at" not in set_cookie
+    assert "hermes_session_at" not in set_cookie
 
     # The pending entry survived — provider A completes normally.
     r2 = pw_gated_client.post(
@@ -728,7 +755,7 @@ def test_password_login_without_broker_still_mints_cookies(pw_gated_client):
     assert r.status_code == 200, r.text
     assert r.json()["next"] == "/"
     set_cookie = r.headers.get("set-cookie", "")
-    assert "anakot_session_at" in set_cookie
+    assert "hermes_session_at" in set_cookie
 
 
 # ---------------------------------------------------------------------------
@@ -743,3 +770,30 @@ def test_native_refresh_dead_token_returns_401(gated_client):
     )
     assert r.status_code == 401
     assert r.json()["error"] == "session_expired"
+
+
+class _UnreachableRefreshProvider(StubAuthProvider):
+    """An IdP that is down (or rate-limits, 429) whenever a refresh token is rotated."""
+
+    def refresh_session(self, *, refresh_token: str) -> Session:
+        raise ProviderError("Portal token endpoint returned 429: slow_down")
+
+
+def test_native_refresh_idp_outage_reaches_the_audit_log(gated_client):
+    """An IdP outage on ``/auth/native/refresh`` answers 503 AND writes one ``refresh_failure``
+    audit record per attempt, as the cookie gate's refresh does (#98338); the token never lands
+    in the record."""
+    clear_providers()
+    register_provider(_UnreachableRefreshProvider())
+    canary = "canary-native-rt-must-not-be-logged-0123456789"
+    for _ in range(2):
+        r = gated_client.post("/auth/native/refresh", json={"refresh_token": canary, "provider": "stub"})
+        assert r.status_code == 503, r.text
+
+    log_path = get_anakot_home() / "logs" / "dashboard-auth.log"
+    raw = log_path.read_text(encoding="utf-8-sig") if log_path.exists() else ""
+    assert canary not in raw
+    records = [json.loads(line) for line in raw.splitlines()]
+    failures = [rec for rec in records
+                if rec["event"] == "refresh_failure" and rec.get("reason") == "provider_unreachable"]
+    assert [rec.get("provider") for rec in failures] == ["stub", "stub"], records

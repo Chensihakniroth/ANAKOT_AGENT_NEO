@@ -114,7 +114,7 @@ Profiles use `~/.anakot/profiles/<name>/` with the same layout. When a profile i
 | AGENTS.md / .anakot.md / CLAUDE.md project rules | `references/project-context-files.md` |
 | Secret redaction, PII, approval modes, "reset permissions" | `references/security-privacy.md` |
 | Delegation, cron, curator, kanban | `references/background-systems.md` |
-| MCP servers (add, catalog, `anakot mcp`) | `references/native-mcp.md` |
+| MCP servers (add, configure, `anakot mcp`) | `references/native-mcp.md` |
 | Webhook routes and event-driven runs | `references/webhooks.md` |
 | A custom theme/skin ("synthwave theme", "change the gold ●") | `references/themes.md` + `templates/skin.yaml` |
 | A desktop app UI element (pane, widget, ⌘K command, page) | `references/desktop-plugins.md` + `templates/plugin.js` |
@@ -217,7 +217,7 @@ terminal(command="tmux new-session -d -s resumed 'anakot --resume 20260225_14305
 ## Surfaces (quick orientation)
 
 - **Desktop app** (`anakot desktop` / `anakot gui`) — native Electron app for macOS/Linux/Windows: streaming chat, session list, Cmd+K palette, drag-and-drop files, native notifications, per-profile remote-gateway login. Extend it with UI plugins — `references/desktop-plugins.md`.
-- **Web dashboard** (`anakot dashboard`) — full admin panel: messaging channels, MCP catalog, webhooks, memory, profile builder, plus an embedded `anakot --tui` chat. Secured behind an OAuth/token gate.
+- **Web dashboard** (`anakot dashboard`) — full admin panel: messaging channels, MCP servers, webhooks, memory, profile builder, plus an embedded `anakot --tui` chat. Secured behind an OAuth/token gate.
 - **Ink TUI** (`anakot --tui` or `display.interface: tui`) — terminal UI with docked widget apps — `references/tui-widgets.md`.
 - **OpenAI-compatible proxy** (`anakot proxy`) — a local OpenAI API backed by whichever OAuth provider you're signed into. Point Codex CLI, Aider, Cline, or any script at it — no API key.
 

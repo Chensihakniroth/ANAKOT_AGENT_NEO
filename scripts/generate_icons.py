@@ -116,9 +116,10 @@ except ImportError:
 # on the runtime dependencies without the application package installed
 # (Docker, bundles). tests/scripts/test_icon_flavors.py pins it to the canonical one.
 _CANARY_TAG_RE = re.compile(
-    r"^v(?:0|[1-9]\d{0,2})\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)"
-    r"\+canary\.20\d{6}T\d{6}Z$"
+    r"^canary\.(?P<stamp>20\d{6}T\d{6}Z)-v(?P<core>(?:0|[1-9]\d{0,2})\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$"
 )
+# Commit claims use the same stamped grammar, but retain the SHA badge identity.
+_COMMIT_TAG_RE = re.compile(_CANARY_TAG_RE.pattern.replace("canary", "commit"))
 
 # The nous dark background (#0d1117) — fixed dark tile/background everywhere.
 DARK_HEX = "#0d1117"
@@ -868,7 +869,7 @@ def target_bytes(art: IconArt, kind: str, arg: object) -> bytes:
         frames = [img.resize((s, s), Image.LANCZOS) for s in (16, 32, 64, 128, 256, 512, 1024)]
         img.save(buf, format="ICNS", append_images=frames[1:])
     elif kind == "icns_from_png":
-        # Hand-made artwork (the DMG volume: Anakot mark on a drive) shipped as ICNS.
+        # Hand-made artwork (the DMG volume: girl on a drive) shipped as ICNS.
         img = Image.open(art.source / arg).convert("RGBA")
         assert img.size == (1024, 1024), f"{arg} must be 1024x1024"
         frames = [img.resize((s, s), Image.LANCZOS) for s in (16, 32, 64, 128, 256, 512, 1024)]
@@ -893,7 +894,7 @@ def build_art(source: Path) -> tuple[IconArt, IconArt]:
     tag = os.environ.get("ANAKOT_PAYLOAD_TAG", "")
     commit = os.environ.get("ANAKOT_BUILD_COMMIT", "")
     if commit:
-        if tag:
+        if tag and not _COMMIT_TAG_RE.fullmatch(tag):
             raise ValueError("Commit builds cannot also select ANAKOT_PAYLOAD_TAG")
         if not re.fullmatch(r"[a-f0-9]{40}", commit):
             raise ValueError("ANAKOT_BUILD_COMMIT requires an exact full 40-character SHA")

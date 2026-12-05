@@ -8,7 +8,7 @@
 #   anakot_activation_current REPO  is the inherited environment still REPO's?
 #   anakot_ensure_env REPO          sync, compose and apply unless it is current
 #
-# pm records, beside the installed-state file named by __ANAKOT_ACTIVATED, one
+# pm records, beside the installed-state file named by __HERMES_ACTIVATED, one
 # stamp per dependency input carrying the exact mtime that input had when the
 # install was last verified against it (pm.environments.record_activation_inputs).
 # Any input whose mtime DIFFERS from its stamp (newer or older, since a branch
@@ -87,9 +87,9 @@ anakot_apply_env() {
 # matches REPO's current inputs.
 anakot_activation_current() {
     local repo="$1" sentinel stamps stamp input stamped=0
-    [ -n "${__ANAKOT_ACTIVATED:-}" ] && [ -e "${__ANAKOT_ACTIVATED}" ] || return 1
+    [ -n "${__HERMES_ACTIVATED:-}" ] && [ -e "${__HERMES_ACTIVATED}" ] || return 1
     # activate.ps1 records a Windows path; Git Bash accepts it with slashes.
-    sentinel="${__ANAKOT_ACTIVATED//\\//}"
+    sentinel="${__HERMES_ACTIVATED//\\//}"
     stamps="${sentinel%/*}/inputs"
     [ -f "$stamps/.project-root" ] && [ -f "$stamps/.test-environment" ] || return 1
     local owner="$repo" recorded

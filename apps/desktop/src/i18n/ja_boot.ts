@@ -13,6 +13,14 @@ export const jaBoot = {
       startingDesktopConnection: 'デスクトップ接続を開始中',
       startingAnakotDesktop: 'Anakot Desktop を起動中…'
     },
+    // Webapp の起動時テキスト：ブラウザータブはデスクトップアプリを名乗らない（lib/boot-copy）。
+    webapp: {
+      ready: 'Anakot の準備ができました',
+      steps: {
+        startingConnection: '接続を開始中',
+        startingAnakot: 'Anakot を起動中…'
+      }
+    },
     errors: {
       backgroundExited: 'Anakot バックグラウンドプロセスが終了しました。',
       backgroundExitedDuringStartup: '起動中に Anakot バックグラウンドプロセスが終了しました。',

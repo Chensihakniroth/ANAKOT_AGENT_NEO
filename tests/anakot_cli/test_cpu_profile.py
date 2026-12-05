@@ -7,12 +7,13 @@ import sys
 from pathlib import Path
 
 import pytest
+from tests.fixtures.child_env import anakot_child_env
 
 REPO = Path(__file__).resolve().parents[2]
 
 
 def _run(args: list[str], anakot_home: Path, **extra_env: str) -> subprocess.CompletedProcess:
-    env = {k: v for k, v in os.environ.items() if not k.startswith(("ANAKOT_", "TERMUX_"))}
+    env = anakot_child_env(lambda k: not k.startswith(("ANAKOT_", "TERMUX_")))
     env.update({"ANAKOT_HOME": str(anakot_home), "PYTHONPATH": str(REPO), **extra_env})
     return subprocess.run(
         [sys.executable, *args], cwd=REPO, env=env, capture_output=True, text=True, timeout=120, check=False)

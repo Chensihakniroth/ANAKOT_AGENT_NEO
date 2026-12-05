@@ -30,8 +30,8 @@ def voice_config(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("ANAKOT_HOME", str(home))
-    for name in ("anakot_cli.config", "tools.transcription_tools", "tools.tts_tool",
-                 "tools.voice_client_config"):
+    for name in ("anakot_cli.config", "speech.transcription.transcriber", "tools.tts_tool",
+                 "speech.voice.client_config"):
         if name in sys.modules:
             importlib.reload(sys.modules[name])
 
@@ -44,7 +44,7 @@ def voice_config(tmp_path, monkeypatch):
 
     def get(surface):
         monkeypatch.setattr(web_server.app.state, "ui_surface", surface, raising=False)
-        response = client.get("/api/audio/voice-config", headers={"X-Anakot-Session-Token": _TOKEN})
+        response = client.get("/api/audio/voice-config", headers={"X-Hermes-Session-Token": _TOKEN})
         assert response.status_code == 200, response.text
         return response
 

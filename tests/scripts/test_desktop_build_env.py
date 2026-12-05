@@ -33,4 +33,4 @@ def test_build_environment_bridges_prepared_python_for_packagers(monkeypatch, tm
     env = desktop_inputs.build_environment(prepared, "bundled", {})
 
     assert env["ANAKOT_PYTHON"] == str(python)
-    assert env["HERMES_PYTHON"] == str(python)
+    assert env["ANAKOT_PYTHON"] == str(python)

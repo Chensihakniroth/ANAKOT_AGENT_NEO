@@ -40,8 +40,6 @@ def curator_env(tmp_path, monkeypatch):
     monkeypatch.setenv("ANAKOT_HOME", str(home))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
 
-    import anakot_constants
-    importlib.reload(anakot_constants)
     from agent import curator
     importlib.reload(curator)
     yield {"home": home, "curator": curator}

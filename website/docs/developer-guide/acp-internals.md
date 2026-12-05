@@ -196,13 +196,13 @@ ACP temporarily installs an approval callback on the terminal tool during prompt
 
 ## Current limitations
 
-- ACP sessions are persisted to the shared `~/.anakot/state.db` (SessionDB) and transparently restored across process restarts; they appear in `session_search`
+- ACP sessions are persisted to the shared `~/.anakot/state.db` (through `persistence_assembly.open_persistence`) and transparently restored across process restarts; they appear in `session_search`
 - non-text prompt blocks are currently ignored for request text extraction
 - editor-specific UX varies by ACP client implementation
 
 ## Related files
 
 - `tests/acp_adapter/` — ACP test suite
-- `toolsets.py` — `anakot-acp` toolset definition
+- `tools/toolsets.py` — `anakot-acp` toolset definition
 - `anakot_cli/main.py` — `anakot acp` CLI subcommand
 - `pyproject.toml` — `[acp]` optional dependency + `anakot-acp` script

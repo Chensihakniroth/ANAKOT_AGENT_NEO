@@ -1,7 +1,7 @@
 import { Button, host, LruCache, randomUuid } from '@anakot/plugin-sdk'
 import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from 'react'
 
-import { type CanonicalDriverStatus, CanonicalGroupCycle, CanonicalGroupNotices, CanonicalGroupTyping, canonicalMemberName, useCanonicalRoomLive } from './canonical-group-activity'
+import { type CanonicalDriverStatus, CanonicalGroupCycle, CanonicalGroupNotices, CanonicalGroupTyping, canonicalMemberName, useCanonicalRoomLive, useSameValue } from './canonical-group-activity'
 import { CanonicalGroupAttachments, type CanonicalGroupUploader } from './canonical-group-attachments'
 import { offersGroupMethod, offersGroupSafetyMethod, useGroupMethods } from './canonical-group-capabilities'
 import { CanonicalGroupDetails, CanonicalPendingCard, holdCanonicalRoomLive, publishCanonicalRoomLive, useStickToBottom } from './canonical-group-details'
@@ -96,6 +96,8 @@ function confirmSend(result: unknown, eventId: string, unconfirmed: string) {
   }
 }
 
+const NO_MEMBERS: CanonicalRoomMember[] = []
+
 export function CanonicalGroupWorkspace({ binding, visible = true, onBack, onReplaced }: {
   binding: CanonicalGroupBinding; visible?: boolean; onBack?: () => void; onReplaced?: (key: string) => void
 }) {
@@ -149,7 +151,7 @@ function CanonicalRoomView({ binding: initialBinding, visible, onBack, onReplace
   // The Send in progress, which a Stop pressed now must cover; `settled` says whether it may have posted.
   const sending = useRef<SendRun | null>(null)
 
-  // eslint-disable-next-line no-restricted-syntax -- mounted lifetime, not a reactive store mirror
+  // eslint-disable-next-line anakot-desktop/no-atom-mirrored-ref -- mounted lifetime, not a reactive store mirror
   useEffect(() => {
     alive.current = true
 
@@ -158,7 +160,7 @@ function CanonicalRoomView({ binding: initialBinding, visible, onBack, onReplace
 
   // Send stays locked until the journal is read: a pending intent must never be sent twice. A
   // failed read only reads again; it never writes, so a journal that recovers keeps its intent.
-  // eslint-disable-next-line no-restricted-syntax -- journal hydration, not a reactive store mirror
+  // eslint-disable-next-line anakot-desktop/no-atom-mirrored-ref -- journal hydration, not a reactive store mirror
   useEffect(() => {
     let cancelled = false
     setJournalError('')
@@ -295,7 +297,7 @@ function CanonicalRoomView({ binding: initialBinding, visible, onBack, onReplace
     }
   }
 
-  // eslint-disable-next-line no-restricted-syntax -- the shown view's poll timer, socket lease and push listeners
+  // eslint-disable-next-line anakot-desktop/no-atom-mirrored-ref -- the shown view's poll timer, socket lease and push listeners
   useEffect(() => {
     if (!visible) {return}
     let cancelled = false
@@ -631,7 +633,7 @@ function CanonicalRoomView({ binding: initialBinding, visible, onBack, onReplace
 
   const composerLocked = !restored || busy || !!pending
   const driver = state?.driver_status
-  const members = state?.room.members ?? []
+  const members = useSameValue(state?.room.members ?? NO_MEMBERS)
   const { cycle, statuses, working } = useCanonicalRoomLive(events, driver, members, reply?.thread)
   const mentionMembers = members.map(member => ({ name: member.handle, handle: member.handle, display_name: member.display_name }))
   const memberById = new Map(members.map(member => [member.member_id, member]))
@@ -672,7 +674,7 @@ function CanonicalRoomView({ binding: initialBinding, visible, onBack, onReplace
 
   const canSend = canSendNow({ restored, busy, stopping, uploading, pending: !!pending, draft, attachments: attachments.length, driver: !!driver })
 
-  return <section className="flex h-full min-h-0">
+  return <section className="flex h-full min-h-0" data-room-surface="">
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <CanonicalGroupHeader binding={binding} busy={busy} canDisband={offersGroupMethod(methods, 'groups.disband')} canRename={offersGroupMethod(methods, 'groups.rename')}
         canStop={!!driver && offersGroupSafetyMethod(methods, 'groups.stop')} detailsOpen={detailsOpen} driver={driver} methods={methods} onBack={onBack}
@@ -682,9 +684,9 @@ function CanonicalRoomView({ binding: initialBinding, visible, onBack, onReplace
       <CanonicalGroupNotices error={error} journalError={journalError} labels={labels}
         notice={notice ? labels[notice] : ''} onJournalReload={() => setJournalAttempt(value => value + 1)} onRefresh={() => void refresh().catch(e => setReadError(readFailure(e)))}
         readError={readError} unavailable={Boolean(state && !driver)} />
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4" ref={scroller} role="log">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4" data-room-transcript="" ref={scroller} role="log">
         {/* Anchored to the composer like a chat thread: a short room sits at the bottom, not the top. */}
-        <div className="mx-auto flex min-h-full w-full max-w-3xl flex-col justify-end gap-0.5 py-4">
+        <div className="mx-auto flex min-h-full w-full max-w-[var(--portal-conversation-column,48rem)] flex-col justify-end gap-1.5 py-5" data-room-transcript-column="">
           <CanonicalGroupHistory avatarFor={avatarFor} binding={binding} disabled={!visible} downloads={offersGroupMethod(methods, 'groups.attachment.download')} events={events} members={members} onReply={replyTo}
             pause={{ busy, maxContinues: driver?.max_continues, onContinue: continueDiscussion, onStop: stop, stopping }} />
           <CanonicalGroupTyping labels={labels} members={members} statuses={statuses} />
@@ -706,15 +708,15 @@ function CanonicalRoomView({ binding: initialBinding, visible, onBack, onReplace
           </div>}
         </div>
       </div>
-      {restoredPending && <p className="px-4 pb-1 text-[0.6875rem] text-(--ui-text-tertiary)" role="status">{labels.restoredPendingSend}</p>}
-      {sendHint && <p aria-live="polite" className="px-4 pb-1 text-xs text-(--ui-text-secondary)">{sendHint}</p>}
+      {restoredPending && <p className="mx-auto w-full max-w-[var(--portal-conversation-column,48rem)] px-4 pb-1 text-[0.6875rem] text-(--ui-text-tertiary)" role="status">{labels.restoredPendingSend}</p>}
+      {sendHint && <p aria-live="polite" className="mx-auto w-full max-w-[var(--portal-conversation-column,48rem)] px-4 pb-1 text-xs text-(--ui-text-secondary)">{sendHint}</p>}
       <div className="px-4">
       <RoomComposer
         above={reply && <RoomReplyChip cancelLabel={labels.cancelReply} label={fill(labels.replyingTo, { name: reply.name })}
           onCancel={() => { draftThread.current = undefined; setReply(null) }} quote={reply.quote} />}
         attach={<CanonicalGroupAttachments attachments={attachments} binding={binding} disabled={composerLocked} downloads={offersGroupMethod(methods, 'groups.attachment.download')} onChange={setAttachments} onUploadingChange={setUploading} ref={uploader} uploads={offersGroupMethod(methods, 'groups.attachment.upload')} />}
         canSend={canSend}
-        className="mx-auto w-full max-w-3xl"
+        className="mx-auto w-full max-w-[var(--portal-conversation-column,48rem)]"
         onDragOver={event => { if (event.dataTransfer.types.includes('Files')) {event.preventDefault()} }}
         onDrop={event => attachTransfer(event, event.dataTransfer)}
         onPaste={event => attachTransfer(event, event.clipboardData)}

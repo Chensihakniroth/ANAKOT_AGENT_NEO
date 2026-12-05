@@ -441,7 +441,7 @@ let
         type = types.listOf types.package;
         default = [ ];
         description = ''
-          Python packages to add to PYTHONPATH for entry-point plugin discovery.
+          Python packages to add to the sealed venv for entry-point plugin discovery.
           These are pip-packaged plugins that register via the
           anakot_agent.plugins entry-point group. Each package must be built
           with the same Python interpreter as anakot. The interpreter
@@ -479,10 +479,10 @@ let
           (`minimal`, `messaging`) or override its defaultDependencyGroups.
 
           Use this for optional extras already declared in anakot-agent's
-          pyproject.toml (e.g. "google-meet").
+          pyproject.toml (e.g. "mistral").
           Use extraPythonPackages for external packages not in pyproject.toml.
         '';
-        example = [ "google-meet" ];
+        example = [ "mistral" ];
       };
 
       # ── Service behaviour ──────────────────────────────────────────────

@@ -7,22 +7,23 @@ description: "Install Anakot Agent on Android from its signed Termux APT reposit
 # Anakot on Android with Termux
 
 :::danger Termux is currently broken
-The Termux package does not work right now. A fix is in progress and will
-ship soon. Until then, the steps below may fail or install a package that
-does not run.
+The Termux package does not work reliably right now. A fix is in progress and
+will ship soon. Until then, the steps below may fail or install a package that
+does not run. No stable Termux release has been published yet, so the steps
+use the `canary` channel; the `stable` URLs return 404.
 :::
 
 The Termux package runs Anakot on **aarch64 (arm64-v8a)** Android devices.
-Two APT channels are published under
-`https://anakot-assets.nousresearch.com/releases/termux/<channel>`:
+APT packages are published under
+`https://anakot-assets.nousresearch.com/releases/termux/<channel>`.
+Only the `canary` channel is published right now:
 
 | Channel | APT suite | Contents |
 | --- | --- | --- |
-| `stable` | `anakot-stable` | Tagged `vMAJOR.MINOR.PATCH` releases that passed the stable release gate |
 | `canary` | `anakot-canary` | Prerelease builds from canary tags; versions carry `~canary.<timestamp>` |
 
-The steps below use `stable`. To follow prereleases, replace `stable` with
-`canary` and `anakot-stable` with `anakot-canary` in steps 2 and 4. Both
+The steps below use `canary`. The `stable` channel (`anakot-stable` suite
+with tagged `vMAJOR.MINOR.PATCH` releases) is not published yet. Both
 channels are signed with the same key.
 
 The package includes Python, Node.js, npm, uv, ripgrep, ffmpeg, and their runtime libraries.
@@ -52,7 +53,7 @@ Do not use the desktop/server `install.sh` or a glibc Linux archive on this targ
    ```bash
    mkdir -p "$PREFIX/etc/apt/keyrings"
    curl -fsSL \
-     https://anakot-assets.nousresearch.com/releases/termux/stable/key.asc \
+     https://anakot-assets.nousresearch.com/releases/termux/canary/key.asc \
      -o "$PREFIX/etc/apt/keyrings/anakot-agent.asc"
    ```
 
@@ -74,7 +75,7 @@ Do not use the desktop/server `install.sh` or a glibc Linux archive on this targ
 
    ```bash
    printf '%s\n' \
-     "deb [signed-by=$PREFIX/etc/apt/keyrings/anakot-agent.asc] https://anakot-assets.nousresearch.com/releases/termux/stable anakot-stable main" \
+     "deb [signed-by=$PREFIX/etc/apt/keyrings/anakot-agent.asc] https://anakot-assets.nousresearch.com/releases/termux/canary anakot-canary main" \
      > "$PREFIX/etc/apt/sources.list.d/anakot-agent.list"
    ```
 
@@ -114,7 +115,7 @@ pkg upgrade anakot-agent
 It prints the package-manager command instead.
 Canary versions contain `~canary.<timestamp>` and sort before the corresponding
 stable version. Each suite only lists its own channel's packages; to move
-between channels, edit the channel path and suite in `anakot-agent.list`, then
+between channels (once stable is published), edit the channel path and suite in `anakot-agent.list`, then
 `pkg update && pkg upgrade anakot-agent`.
 
 ## Gateway

@@ -1,13 +1,13 @@
 declare global {
   interface Window {
-    __ANAKOT_DASHBOARD_PROFILE__?: string;
-    __ANAKOT_INITIAL_PROFILE__?: string;
+    __HERMES_DASHBOARD_PROFILE__?: string;
+    __HERMES_INITIAL_PROFILE__?: string;
   }
 }
 
 export function dashboardInitialProfile(): string {
   if (typeof window === "undefined") return "";
-  return window.__ANAKOT_INITIAL_PROFILE__ ?? "";
+  return window.__HERMES_INITIAL_PROFILE__ ?? "";
 }
 
 /**
@@ -22,7 +22,7 @@ export function dashboardInitialProfile(): string {
  */
 export function dashboardServingProfile(): string {
   if (typeof window === "undefined") return "";
-  return window.__ANAKOT_DASHBOARD_PROFILE__ ?? "";
+  return window.__HERMES_DASHBOARD_PROFILE__ ?? "";
 }
 
 export function initialProfileScope(

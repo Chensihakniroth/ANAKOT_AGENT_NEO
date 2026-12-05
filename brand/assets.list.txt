@@ -8,6 +8,7 @@ assets/backgrounds/squircle-dark.svg
 assets/backgrounds/squircle-light.svg
 assets/backgrounds/squircle-mac-dark.svg
 assets/backgrounds/squircle-mac-light.svg
+apps/desktop/src/fonts/Collapse-Bold.woff2
 apps/desktop/src/fonts/JetBrainsMono-Bold.woff2
 apps/desktop/src/fonts/JetBrainsMono-Italic.woff2
 apps/desktop/src/fonts/JetBrainsMono-Regular.woff2

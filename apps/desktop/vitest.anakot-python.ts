@@ -18,7 +18,7 @@ export default function setup(): void {
   try {
     const python = execFileSync(
       'bash',
-      [path.join(repo, 'scripts', 'run-in-anakot-env'), 'sh', '-c', 'printf %s "$__ANAKOT_TEST_PYTHON"'],
+      [path.join(repo, 'scripts', 'run-in-anakot-env'), 'sh', '-c', 'printf %s "$__HERMES_TEST_PYTHON"'],
       { cwd: repo, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }
     )
 

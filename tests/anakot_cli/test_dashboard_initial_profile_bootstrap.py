@@ -21,7 +21,7 @@ def test_spa_bootstrap_includes_dashboard_initial_profile(tmp_path, monkeypatch)
     response = TestClient(app).get("/chat?resume=session-1")
 
     assert response.status_code == 200
-    assert 'window.__ANAKOT_INITIAL_PROFILE__="worker_x";' in response.text
+    assert 'window.__HERMES_INITIAL_PROFILE__="worker_x";' in response.text
 
 
 def test_spa_bootstrap_escapes_initial_profile_for_script_context(

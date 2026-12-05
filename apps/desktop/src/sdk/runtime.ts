@@ -1,6 +1,6 @@
 /**
  * Runtime SDK injection — the other half of the vscode-module model. Bundled
- * plugins resolve `@anakot/plugin-sdk` through the vite alias; RUNTIME-loaded
+ * plugins resolve `@hermes/plugin-sdk` through the vite alias; RUNTIME-loaded
  * plugins (disk / fetched) import the same specifier and get the same object:
  * the loader rewrites bare specifiers to shim modules that re-export the
  * live namespaces installed here. React ships as the app's singletons —

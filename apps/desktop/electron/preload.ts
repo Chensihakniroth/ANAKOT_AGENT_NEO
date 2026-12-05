@@ -15,7 +15,7 @@ const translucencySupport = ipcRenderer.sendSync('anakot:translucency:support')
 const hudWindowing = ipcRenderer.sendSync('anakot:hud:windowing')
 const hudNativeDrag = hudWindowing?.nativeDrag === true
 
-const launchFlags: { localModels?: boolean; assumeFreshInstall?: boolean } | undefined =
+const launchFlags: { localModels?: boolean; assumeFreshInstall?: boolean; launchId?: string } | undefined =
   ipcRenderer.sendSync('anakot:feature-flags')
 
 // Local, sanitized skin payload for the first renderer theme paint. This does
@@ -38,6 +38,8 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
   // Dev-only launch fact: an unpackaged app started with --fresh-install, so
   // onboarding treats this launch as a fresh install. Always false when packaged.
   assumeFreshInstall: launchFlags?.assumeFreshInstall === true,
+  // This app launch's id: the same in every window until the app quits.
+  launchId: typeof launchFlags?.launchId === 'string' ? launchFlags.launchId : undefined,
   localSkin: localSkin && typeof localSkin === 'object' ? localSkin : null,
   uiPreferences: {
     snapshot: uiPreferencesSnapshot && typeof uiPreferencesSnapshot === 'object' ? uiPreferencesSnapshot : null,
@@ -289,6 +291,12 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
   saveConnectionConfig: payload => ipcRenderer.invoke('anakot:connection-config:save', payload),
   applyConnectionConfig: payload => ipcRenderer.invoke('anakot:connection-config:apply', payload),
   testConnectionConfig: payload => ipcRenderer.invoke('anakot:connection-config:test', payload),
+  // Plugin SDK host.setProfileBackend / clearProfileBackend: main confirms
+  // natively before a plugin's backend serves, or stops serving, a profile.
+  setProfileBackend: payload => ipcRenderer.invoke('anakot:profile-backend:set', payload),
+  confirmSetProfileBackend: payload => ipcRenderer.invoke('anakot:profile-backend:confirm-set', payload),
+  clearProfileBackend: payload => ipcRenderer.invoke('anakot:profile-backend:clear', payload),
+  confirmClearProfileBackend: payload => ipcRenderer.invoke('anakot:profile-backend:confirm-clear', payload),
   // Opt-in OS-keychain encryption for stored gateway secrets (default off —
   // see secret-storage-policy.ts). get never touches the OS keychain.
   getSecretStorageEncryption: () => ipcRenderer.invoke('anakot:secret-storage:get'),
@@ -357,6 +365,7 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
   // rejection the renderer expects — see electron/api-expected-404.ts.
   api: request => ipcRenderer.invoke('anakot:api', request).then(unwrapExpectedNotFound),
   notify: payload => ipcRenderer.invoke('anakot:notify', payload),
+  notifySupported: () => ipcRenderer.invoke('anakot:notify:supported'),
   claimStartupLatency: () => ipcRenderer.invoke('anakot:startup-latency:claim'),
   requestMicrophoneAccess: () => ipcRenderer.invoke('anakot:requestMicrophoneAccess'),
   readWindowBelow: () => ipcRenderer.invoke('anakot:window:readBelow'),
@@ -652,9 +661,10 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
     return () => ipcRenderer.removeListener('anakot:backend-exit', listener)
   },
   // Soft gateway-mode apply finished tearing down the primary backend. Renderer
-  // should wipe session lists + re-dial without a window reload.
+  // should wipe session lists + re-dial without a window reload. `detail.profile`
+  // names the one profile whose route moved (a plugin's setProfileBackend).
   onConnectionApplied: callback => {
-    const listener = () => callback()
+    const listener = (_event, detail) => callback(detail && typeof detail === 'object' ? detail : {})
     ipcRenderer.on('anakot:connection:applied', listener)
 
     return () => ipcRenderer.removeListener('anakot:connection:applied', listener)
@@ -672,6 +682,16 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
     ipcRenderer.on('anakot:power-battery', listener)
 
     return () => ipcRenderer.removeListener('anakot:power-battery', listener)
+  },
+  // Whether the user is at this computer, by the OS idle clock where one is trustworthy.
+  presence: {
+    get: () => ipcRenderer.invoke('anakot:presence:get'),
+    onChange: callback => {
+      const listener = (_event, snapshot) => callback(snapshot)
+      ipcRenderer.on('anakot:presence', listener)
+
+      return () => ipcRenderer.removeListener('anakot:presence', listener)
+    }
   },
   onBootProgress: callback => {
     const listener = (_event, payload) => callback(payload)
@@ -716,6 +736,14 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
     check: opts => ipcRenderer.invoke('anakot:updates:check', opts),
     apply: opts => ipcRenderer.invoke('anakot:updates:apply', opts),
     setChannel: name => ipcRenderer.invoke('anakot:updates:channel:set', name),
+    getPrestage: () => ipcRenderer.invoke('anakot:updates:prestage:get'),
+    setPrestage: enabled => ipcRenderer.invoke('anakot:updates:prestage:set', enabled),
+    onStatus: callback => {
+      const listener = (_event, payload) => callback(payload)
+      ipcRenderer.on('anakot:updates:status', listener)
+
+      return () => ipcRenderer.removeListener('anakot:updates:status', listener)
+    },
     onProgress: callback => {
       const listener = (_event, payload) => callback(payload)
       ipcRenderer.on('anakot:updates:progress', listener)

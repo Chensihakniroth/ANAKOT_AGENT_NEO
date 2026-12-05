@@ -28,7 +28,7 @@ async def test_local_segment_id_resolves_to_its_receipt_owner(tmp_path, monkeypa
     from gateway.session_contract import SessionActor, SessionRef
     from gateway.session_local import create_local_session
     from gateway.session_local_recovery import local_owner_ref
-    from anakot_state_local import local_receipt
+    from persistence.sqlite.authority._local import local_receipt
     from anakot_state_runtime import RuntimeStoreError
 
     monkeypatch.setattr(run, '_load_gateway_config', dict)

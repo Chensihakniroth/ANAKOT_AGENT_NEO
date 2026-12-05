@@ -37,7 +37,7 @@ class TestToolsSlashDisableWithReset:
         with patch("anakot_cli.tools_config.load_config",
                    return_value={"platform_toolsets": {"cli": ["web", "memory"]}}), \
              patch("anakot_cli.tools_config.save_config"), \
-             patch("anakot_cli.tools_config._get_platform_tools", return_value={"memory"}), \
+             patch("tools.toolsets._get_platform_tools", return_value={"memory"}), \
              patch("anakot_cli.config.load_config", return_value={}), \
              patch.object(cli_obj, "new_session") as mock_reset:
             cli_obj._handle_tools_command("/tools disable web")
@@ -54,7 +54,7 @@ class TestToolsSlashEnableWithReset:
         with patch("anakot_cli.tools_config.load_config",
                    return_value={"platform_toolsets": {"cli": ["memory"]}}), \
              patch("anakot_cli.tools_config.save_config"), \
-             patch("anakot_cli.tools_config._get_platform_tools", return_value={"memory", "web"}), \
+             patch("tools.toolsets._get_platform_tools", return_value={"memory", "web"}), \
              patch("anakot_cli.config.load_config", return_value={}), \
              patch.object(cli_obj, "new_session") as mock_reset:
             cli_obj._handle_tools_command("/tools enable web")

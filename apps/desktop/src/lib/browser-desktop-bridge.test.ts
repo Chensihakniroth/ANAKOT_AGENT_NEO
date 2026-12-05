@@ -12,9 +12,9 @@ import { resolveDesktopGatewayWsUrl } from './gateway-ws-url'
 import { downloadGatewayMediaFile, resolveMediaPlaybackSrc } from './media'
 
 type MutableWindow = Window & {
-  __ANAKOT_AUTH_REQUIRED__?: boolean
-  __ANAKOT_BASE_PATH__?: string
-  __ANAKOT_DASHBOARD_PROFILE__?: string
+  __HERMES_AUTH_REQUIRED__?: boolean
+  __HERMES_BASE_PATH__?: string
+  __HERMES_DASHBOARD_PROFILE__?: string
   anakotDesktop?: Window['anakotDesktop']
 }
 
@@ -22,9 +22,9 @@ const mutableWindow = () => window as unknown as MutableWindow
 
 afterEach(() => {
   const win = mutableWindow()
-  delete win.__ANAKOT_AUTH_REQUIRED__
-  delete win.__ANAKOT_BASE_PATH__
-  delete win.__ANAKOT_DASHBOARD_PROFILE__
+  delete win.__HERMES_AUTH_REQUIRED__
+  delete win.__HERMES_BASE_PATH__
+  delete win.__HERMES_DASHBOARD_PROFILE__
   clearWebappSession()
   Reflect.deleteProperty(win, 'anakotDesktop')
   document.documentElement.removeAttribute('data-anakot-desktop-host')
@@ -87,8 +87,8 @@ describe('browser-hosted Desktop bridge', () => {
 
   it('installs behind the authenticated non-loopback server gate without exposing a token', async () => {
     const win = mutableWindow()
-    win.__ANAKOT_AUTH_REQUIRED__ = true
-    win.__ANAKOT_BASE_PATH__ = '/anakot'
+    win.__HERMES_AUTH_REQUIRED__ = true
+    win.__HERMES_BASE_PATH__ = '/anakot'
 
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ ok: true }), {
@@ -105,7 +105,7 @@ describe('browser-hosted Desktop bridge', () => {
     const [requestUrl, init] = fetchMock.mock.calls[0] as [URL, RequestInit]
     expect(requestUrl.pathname).toBe('/anakot/api/status')
     expect(init.credentials).toBe('same-origin')
-    expect(new Headers(init.headers).has('X-Anakot-Session-Token')).toBe(false)
+    expect(new Headers(init.headers).has('X-Hermes-Session-Token')).toBe(false)
 
     const connection = await win.anakotDesktop!.getConnection()
     // The gateway store routes this connection's requests onto the window's socket by its id.
@@ -124,8 +124,8 @@ describe('browser-hosted Desktop bridge', () => {
   // serving host's release, never a host-kind label.
   it('reports the serving host version, unknown when the host cannot say', async () => {
     const win = mutableWindow()
-    win.__ANAKOT_AUTH_REQUIRED__ = true
-    win.__ANAKOT_BASE_PATH__ = '/anakot'
+    win.__HERMES_AUTH_REQUIRED__ = true
+    win.__HERMES_BASE_PATH__ = '/anakot'
 
     const fetchMock = vi
       .fn()
@@ -143,8 +143,8 @@ describe('browser-hosted Desktop bridge', () => {
 
   it('mints a fresh gateway ticket for each WebSocket dial', async () => {
     const win = mutableWindow()
-    win.__ANAKOT_AUTH_REQUIRED__ = true
-    win.__ANAKOT_BASE_PATH__ = '/anakot'
+    win.__HERMES_AUTH_REQUIRED__ = true
+    win.__HERMES_BASE_PATH__ = '/anakot'
 
     const fetchMock = vi
       .fn()
@@ -182,8 +182,8 @@ describe('browser-hosted Desktop bridge', () => {
 
   it('returns an actionable reauth result when the gated cookie expires', async () => {
     const win = mutableWindow()
-    win.__ANAKOT_AUTH_REQUIRED__ = true
-    win.__ANAKOT_BASE_PATH__ = '/anakot'
+    win.__HERMES_AUTH_REQUIRED__ = true
+    win.__HERMES_BASE_PATH__ = '/anakot'
     let loginUrl = ''
     window.addEventListener(
       'anakot:browser-reauth-required',
@@ -218,8 +218,8 @@ describe('browser-hosted Desktop bridge', () => {
 
   it('signs out through the server before navigating to the gated login page', async () => {
     const win = mutableWindow()
-    win.__ANAKOT_AUTH_REQUIRED__ = true
-    win.__ANAKOT_BASE_PATH__ = '/anakot'
+    win.__HERMES_AUTH_REQUIRED__ = true
+    win.__HERMES_BASE_PATH__ = '/anakot'
     let loginUrl = ''
     window.addEventListener(
       'anakot:browser-reauth-required',
@@ -327,7 +327,7 @@ describe('browser-hosted Desktop bridge', () => {
   it('opens session windows on the owning profile HashRouter route with spectator flags before the hash', async () => {
     const win = mutableWindow()
     // A gated host opens the window directly; a launch-link tab hands it a session first.
-    win.__ANAKOT_AUTH_REQUIRED__ = true
+    win.__HERMES_AUTH_REQUIRED__ = true
     window.history.replaceState(null, '', '/?profile=work#/existing')
     const { open } = browserOpensWebappWindows()
 
@@ -393,7 +393,7 @@ describe('browser-hosted Desktop bridge', () => {
   ])('resolves a $name session-window profile against the ambient launch URL', async ({ expectedProfile, opts }) => {
     const win = mutableWindow()
     // A gated host opens the window directly; a launch-link tab hands it a session first.
-    win.__ANAKOT_AUTH_REQUIRED__ = true
+    win.__HERMES_AUTH_REQUIRED__ = true
     window.history.replaceState(null, '', '/?profile=work#/existing')
     const { open } = browserOpensWebappWindows()
 
@@ -406,7 +406,7 @@ describe('browser-hosted Desktop bridge', () => {
 
   it('exposes one same-origin registry source for Bot profile routing', async () => {
     const win = mutableWindow()
-    win.__ANAKOT_BASE_PATH__ = '/anakot'
+    win.__HERMES_BASE_PATH__ = '/anakot'
     seedWebappSession('served-token')
     vi.stubGlobal(
       'fetch',
@@ -456,7 +456,7 @@ describe('browser-hosted Desktop bridge', () => {
 
   it('maps REST requests to the loopback API with token and profile scoping', async () => {
     const win = mutableWindow()
-    win.__ANAKOT_BASE_PATH__ = '/anakot'
+    win.__HERMES_BASE_PATH__ = '/anakot'
     seedWebappSession('served-token')
 
     const fetchMock = vi.fn().mockResolvedValue(
@@ -479,12 +479,12 @@ describe('browser-hosted Desktop bridge', () => {
     expect(requestUrl.pathname).toBe('/anakot/api/config')
     expect(requestUrl.searchParams.get('view')).toBe('desktop')
     expect(requestUrl.searchParams.get('profile')).toBe('worker-a')
-    expect(new Headers(init.headers).get('X-Anakot-Session-Token')).toBe('served-token')
+    expect(new Headers(init.headers).get('X-Hermes-Session-Token')).toBe('served-token')
   })
 
   it('routes Git through the browser transport and resolves the profile at call time', async () => {
     const win = mutableWindow()
-    win.__ANAKOT_BASE_PATH__ = '/anakot'
+    win.__HERMES_BASE_PATH__ = '/anakot'
     seedWebappSession('served-token')
     $connection.set({ profile: 'launch-profile' } as never)
 
@@ -505,7 +505,7 @@ describe('browser-hosted Desktop bridge', () => {
     expect(listUrl.pathname).toBe('/anakot/api/git/worktrees')
     expect(listUrl.searchParams.get('path')).toBe('/srv/my repo')
     expect(listUrl.searchParams.get('profile')).toBe('launch-profile')
-    expect(new Headers(listInit.headers).get('X-Anakot-Session-Token')).toBe('served-token')
+    expect(new Headers(listInit.headers).get('X-Hermes-Session-Token')).toBe('served-token')
 
     $connection.set({ profile: 'active-profile' } as never)
     await expect(git.review.diff('/srv/my repo', 'a b.txt', 'uncommitted', null, false)).resolves.toBe(
@@ -550,7 +550,7 @@ describe('browser-hosted Desktop bridge', () => {
     expect(requestUrl.pathname).toBe('/api/fs/read-text')
     expect(requestUrl.searchParams.get('path')).toBe('/tmp/example.txt')
     expect(requestUrl.searchParams.get('profile')).toBe('active-files')
-    expect(new Headers(init.headers).get('X-Anakot-Session-Token')).toBe('served-token')
+    expect(new Headers(init.headers).get('X-Hermes-Session-Token')).toBe('served-token')
   })
 
   // Downloads and media elements cannot send the session header, and the
@@ -584,10 +584,10 @@ describe('browser-hosted Desktop bridge', () => {
   it.each(['token', 'cookie'])('downloads browser files with %s auth on the original profile', async auth => {
     const win = mutableWindow()
     const token = auth === 'token' ? 'served / token' : ''
-    win.__ANAKOT_BASE_PATH__ = '/anakot'
+    win.__HERMES_BASE_PATH__ = '/anakot'
 
     if (auth === 'cookie') {
-      win.__ANAKOT_AUTH_REQUIRED__ = true
+      win.__HERMES_AUTH_REQUIRED__ = true
     } else {
       seedWebappSession(token)
     }
@@ -618,7 +618,7 @@ describe('browser-hosted Desktop bridge', () => {
     expect(requestUrl.searchParams.get('session_id')).toBe('origin-session')
     expect(init.method).toBe('HEAD')
     expect(init.credentials).toBe('same-origin')
-    expect(new Headers(init.headers).get('X-Anakot-Session-Token')).toBe(token || null)
+    expect(new Headers(init.headers).get('X-Hermes-Session-Token')).toBe(token || null)
     expect(downloads).toHaveLength(1)
     const url = new URL(downloads[0].href)
     expect(url.origin).toBe(window.location.origin)
@@ -642,10 +642,10 @@ describe('browser-hosted Desktop bridge', () => {
   it.each(['token', 'cookie'])('streams browser audio/video over HTTP with %s auth', async auth => {
     const win = mutableWindow()
     const token = auth === 'token' ? 'served / token' : ''
-    win.__ANAKOT_BASE_PATH__ = '/anakot'
+    win.__HERMES_BASE_PATH__ = '/anakot'
 
     if (auth === 'cookie') {
-      win.__ANAKOT_AUTH_REQUIRED__ = true
+      win.__HERMES_AUTH_REQUIRED__ = true
     } else {
       seedWebappSession(token)
     }
@@ -678,7 +678,7 @@ describe('browser-hosted Desktop bridge', () => {
 
     for (const [input, init] of fetchMock.mock.calls as [URL, RequestInit][]) {
       expect(input.pathname).toBe('/anakot/api/files/ticket')
-      expect(new Headers(init.headers).get('X-Anakot-Session-Token')).toBe(token)
+      expect(new Headers(init.headers).get('X-Hermes-Session-Token')).toBe(token)
     }
 
     expect(fetchMock).toHaveBeenCalledTimes(token ? 5 : 0)
@@ -748,7 +748,7 @@ describe('browser-hosted Desktop bridge', () => {
     expect(requestUrl.searchParams.get('profile')).toBe('explicit-file-profile')
     expect(init.method).toBe('POST')
     expect(init.credentials).toBe('same-origin')
-    expect(new Headers(init.headers).get('X-Anakot-Session-Token')).toBe('served-token')
+    expect(new Headers(init.headers).get('X-Hermes-Session-Token')).toBe('served-token')
     expect((init.body as FormData).get('file')).toBeInstanceOf(File)
     expect(document.querySelector('input[type="file"]')).toBeNull()
   })
@@ -947,7 +947,7 @@ describe('browser-hosted Desktop bridge', () => {
 
   it('rejects API paths that escape the configured base path', async () => {
     const win = mutableWindow()
-    win.__ANAKOT_BASE_PATH__ = '/anakot'
+    win.__HERMES_BASE_PATH__ = '/anakot'
     seedWebappSession('served-token')
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
@@ -962,7 +962,7 @@ describe('browser-hosted Desktop bridge', () => {
 
   it('maps the browser-hosted terminal rail onto an authenticated host-shell PTY socket', async () => {
     const win = mutableWindow()
-    win.__ANAKOT_BASE_PATH__ = '/anakot'
+    win.__HERMES_BASE_PATH__ = '/anakot'
     seedWebappSession('served-token')
     $connection.set({ profile: 'active-terminal' } as never)
 
@@ -1061,7 +1061,7 @@ describe('browser-hosted Desktop bridge', () => {
 
   it('opens the host shell of a signed-in browser with a terminal ticket from its cookie session', async () => {
     const win = mutableWindow()
-    win.__ANAKOT_AUTH_REQUIRED__ = true
+    win.__HERMES_AUTH_REQUIRED__ = true
     const fetchMock = vi.fn().mockImplementation(async () => new Response(JSON.stringify({ ticket: 'shell-ticket' })))
     vi.stubGlobal('fetch', fetchMock)
     const dialed: string[] = []
@@ -1096,7 +1096,7 @@ describe('browser-hosted Desktop bridge', () => {
     expect(mint.searchParams.get('socket')).toBe('host-terminal')
     expect(init.method).toBe('POST')
     expect(init.credentials).toBe('same-origin')
-    expect(new Headers(init.headers).has('X-Anakot-Session-Token')).toBe(false)
+    expect(new Headers(init.headers).has('X-Hermes-Session-Token')).toBe(false)
     expect(new URL(dialed[0]).searchParams.get('ticket')).toBe('shell-ticket')
   })
 
@@ -1169,7 +1169,7 @@ describe('browser-hosted Desktop bridge', () => {
     { launch: 'work', other: 'default' }
   ])("keeps the $launch launch profile as the tab's own connection on ?profile=$other", async ({ launch, other }) => {
     const win = mutableWindow()
-    win.__ANAKOT_DASHBOARD_PROFILE__ = launch
+    win.__HERMES_DASHBOARD_PROFILE__ = launch
     seedWebappSession('served-token')
     window.history.replaceState(null, '', `/?profile=${other}#/`)
     const fetchMock = vi.fn(async (_url: URL) => new Response(JSON.stringify({ ticket: 'one-use' }), { status: 200 }))
@@ -1242,8 +1242,8 @@ describe('browser-hosted Desktop bridge', () => {
       expect(installBrowserDesktopBridge()).toBe(true)
 
       const minted = win.anakotDesktop!.getGatewayWsUrl('worker-a')
-      const settled = expect(minted).rejects.toThrow('aborted')
-      await vi.advanceTimersByTimeAsync(30_000)
+      const settled = expect(minted).rejects.toThrow('Request timed out after 20000ms')
+      await vi.advanceTimersByTimeAsync(20_000)
       await settled
     } finally {
       vi.useRealTimers()

@@ -13,6 +13,14 @@ export const deBoot = {
       startingDesktopConnection: 'Desktop-Verbindung wird gestartet',
       startingAnakotDesktop: 'Anakot Desktop wird gestartet…'
     },
+    // Die Boot-Texte der Webapp: ein Browser-Tab nennt nicht die Desktop-App (lib/boot-copy).
+    webapp: {
+      ready: 'Anakot ist bereit',
+      steps: {
+        startingConnection: 'Verbindung wird gestartet',
+        startingAnakot: 'Anakot wird gestartet…'
+      }
+    },
     errors: {
       backgroundExited: 'Der Anakot-Hintergrundprozess wurde beendet.',
       backgroundExitedDuringStartup: 'Der Anakot-Hintergrundprozess wurde während des Starts beendet.',

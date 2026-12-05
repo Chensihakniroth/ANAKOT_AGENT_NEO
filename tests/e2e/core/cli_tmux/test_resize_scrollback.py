@@ -27,6 +27,7 @@ import pytest
 
 from tests.e2e.core.cli_tmux._classic import require_tmux
 from tests.fakes.fake_llm_provider import FakeLLMServer, Text, write_anakot_home
+from tests.fixtures.child_env import anakot_child_env
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 WORDS = {1: 60, 2: 260, 3: 130}
@@ -98,7 +99,7 @@ def test_resizes_keep_each_transcript_line_once_in_tmux_scrollback(tmp_path: Pat
 
     with llm:
         write_anakot_home(home / ".anakot", llm.base_url)
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("ANAKOT_", "TMUX"))}
+        env = anakot_child_env(lambda k: not k.startswith(("ANAKOT_", "TMUX")))
         env.update(HOME=str(home), ANAKOT_HOME=str(home / ".anakot"), PYTHONPATH=str(REPO_ROOT),
                    TERM="xterm-256color", ANAKOT_STATE_DB_GUARD_BYPASS="1", PYTHONFAULTHANDLER="1")
         argv = [sys.executable, "-m", "anakot_cli.main", "chat", "--cli", "--yolo"]

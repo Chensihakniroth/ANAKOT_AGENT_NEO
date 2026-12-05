@@ -60,7 +60,7 @@ unset _anakot_test_env
 
 # Guard against double-sourcing: venv activate precedent (re-activating is a
 # no-op re-save; we keep it idempotent by deactivating first). Key on the
-# function, not the sentinel: child shells inherit __ANAKOT_ACTIVATED from an
+# function, not the sentinel: child shells inherit __HERMES_ACTIVATED from an
 # activated parent but never the function, and there is nothing to undo there.
 if [ "$(type -t deactivate 2>/dev/null)" = "function" ]; then
     deactivate
@@ -74,39 +74,39 @@ _anakot_script="$(anakot_compose_env "$_ANAKOT_REPO" sh)" || {
 _anakot_keys="$(printf '%s\n' "$_anakot_script" | sed -n 's/^export \([A-Za-z_][A-Za-z0-9_]*\)=.*/\1/p' | tr '\n' ' ')"
 
 # --- snapshot what we are about to change (deactivate restores this) ---
-# __ANAKOT_ACTIVATED is part of the composed env below (it carries the
+# __HERMES_ACTIVATED is part of the composed env below (it carries the
 # installed-state path this environment was built from), so it is snapshotted
 # and exported with every other key — no separate assignment here.
-__ANAKOT_SAVED_PATH="$PATH"
+__HERMES_SAVED_PATH="$PATH"
 for _anakot_k in $_anakot_keys; do
-    eval "__ANAKOT_SAVED_$_anakot_k=\"\${$_anakot_k+set}\""
-    eval "__ANAKOT_PRIOR_$_anakot_k=\${$_anakot_k-__ANAKOT_UNSET__}"
+    eval "__HERMES_SAVED_$_anakot_k=\"\${$_anakot_k+set}\""
+    eval "__HERMES_PRIOR_$_anakot_k=\${$_anakot_k-__HERMES_UNSET__}"
 done
 anakot_apply_env "$_anakot_script"
 
 # This checkout, not whichever `anakot` PATH finds. A function beats PATH, an
 # alias, and a hashed command, including the MSIX execution alias.
-__ANAKOT_WORKTREE="$_ANAKOT_REPO"
+__HERMES_WORKTREE="$_ANAKOT_REPO"
 # The branch names the worktree. A checkout cannot share a branch with another.
-__ANAKOT_WORKTREE_NAME="$(git -C "$_ANAKOT_REPO" rev-parse --abbrev-ref HEAD 2>/dev/null || :)"
-if [ -z "$__ANAKOT_WORKTREE_NAME" ] || [ "$__ANAKOT_WORKTREE_NAME" = HEAD ]; then
-    __ANAKOT_WORKTREE_NAME="$(basename "$_ANAKOT_REPO")"
+__HERMES_WORKTREE_NAME="$(git -C "$_ANAKOT_REPO" rev-parse --abbrev-ref HEAD 2>/dev/null || :)"
+if [ -z "$__HERMES_WORKTREE_NAME" ] || [ "$__HERMES_WORKTREE_NAME" = HEAD ]; then
+    __HERMES_WORKTREE_NAME="$(basename "$_ANAKOT_REPO")"
 fi
-__ANAKOT_SAVED_PS1="${PS1-__ANAKOT_UNSET__}"
-__ANAKOT_SAVED_PROMPT_COMMAND="${PROMPT_COMMAND-__ANAKOT_UNSET__}"
+__HERMES_SAVED_PS1="${PS1-__HERMES_UNSET__}"
+__HERMES_SAVED_PROMPT_COMMAND="${PROMPT_COMMAND-__HERMES_UNSET__}"
 
 _anakot_worktree_here() {
     _anakot_top="$(git rev-parse --show-toplevel 2>/dev/null)" || return 1
-    [ "$(cd "$_anakot_top" && pwd -P)" = "$(cd "$__ANAKOT_WORKTREE" && pwd -P)" ]
+    [ "$(cd "$_anakot_top" && pwd -P)" = "$(cd "$__HERMES_WORKTREE" && pwd -P)" ]
 }
 
 anakot() {
     _anakot_worktree_here || {
-        printf '%s\n' "anakot: $(pwd) is outside $__ANAKOT_WORKTREE; refusing (the installed command is hidden while this checkout is active)" >&2
+        printf '%s\n' "anakot: $(pwd) is outside $__HERMES_WORKTREE; refusing (the installed command is hidden while this checkout is active)" >&2
         return 1
     }
     (
-        cd "$__ANAKOT_WORKTREE" || exit 1
+        cd "$__HERMES_WORKTREE" || exit 1
         if [ -n "${PYTHON-}" ]; then
             exec "$PYTHON" anakot "$@"
         elif [ -x .venv/Scripts/python.exe ]; then
@@ -124,13 +124,13 @@ anakot() {
 }
 
 _anakot_prompt() {
-    if [ "$__ANAKOT_SAVED_PS1" = "__ANAKOT_UNSET__" ]; then
+    if [ "$__HERMES_SAVED_PS1" = "__HERMES_UNSET__" ]; then
         _anakot_base_ps1=""
     else
-        _anakot_base_ps1="$__ANAKOT_SAVED_PS1"
+        _anakot_base_ps1="$__HERMES_SAVED_PS1"
     fi
     if _anakot_worktree_here; then
-        PS1="($__ANAKOT_WORKTREE_NAME) $_anakot_base_ps1"
+        PS1="($__HERMES_WORKTREE_NAME) $_anakot_base_ps1"
     else
         PS1="$_anakot_base_ps1"
     fi
@@ -144,36 +144,36 @@ fi
 _anakot_prompt
 
 deactivate() {
-    export PATH="$__ANAKOT_SAVED_PATH"
-    for _anakot_k in $__ANAKOT_KEY_LIST; do
-        eval "_anakot_was=\"\$__ANAKOT_SAVED_$_anakot_k\""
-        eval "_anakot_old=\"\$__ANAKOT_PRIOR_$_anakot_k\""
+    export PATH="$__HERMES_SAVED_PATH"
+    for _anakot_k in $__HERMES_KEY_LIST; do
+        eval "_anakot_was=\"\$__HERMES_SAVED_$_anakot_k\""
+        eval "_anakot_old=\"\$__HERMES_PRIOR_$_anakot_k\""
         if [ "$_anakot_was" != "set" ]; then
             unset "$_anakot_k"
         else
             export "$_anakot_k=$_anakot_old"
         fi
-        unset "__ANAKOT_SAVED_$_anakot_k" "__ANAKOT_PRIOR_$_anakot_k"
+        unset "__HERMES_SAVED_$_anakot_k" "__HERMES_PRIOR_$_anakot_k"
     done
-    if [ "$__ANAKOT_SAVED_PS1" = "__ANAKOT_UNSET__" ]; then
+    if [ "$__HERMES_SAVED_PS1" = "__HERMES_UNSET__" ]; then
         unset PS1
     else
-        PS1="$__ANAKOT_SAVED_PS1"
+        PS1="$__HERMES_SAVED_PS1"
     fi
-    if [ "$__ANAKOT_SAVED_PROMPT_COMMAND" = "__ANAKOT_UNSET__" ]; then
+    if [ "$__HERMES_SAVED_PROMPT_COMMAND" = "__HERMES_UNSET__" ]; then
         unset PROMPT_COMMAND
     else
-        PROMPT_COMMAND="$__ANAKOT_SAVED_PROMPT_COMMAND"
+        PROMPT_COMMAND="$__HERMES_SAVED_PROMPT_COMMAND"
     fi
-    unset __ANAKOT_SAVED_PATH __ANAKOT_KEY_LIST __ANAKOT_ACTIVATED \
-          __ANAKOT_WORKTREE __ANAKOT_WORKTREE_NAME \
-          __ANAKOT_SAVED_PS1 __ANAKOT_SAVED_PROMPT_COMMAND
+    unset __HERMES_SAVED_PATH __HERMES_KEY_LIST __HERMES_ACTIVATED \
+          __HERMES_WORKTREE __HERMES_WORKTREE_NAME \
+          __HERMES_SAVED_PS1 __HERMES_SAVED_PROMPT_COMMAND
     unset -f deactivate anakot _anakot_worktree_here _anakot_prompt
     unset _anakot_k _anakot_was _anakot_old _anakot_top
 }
 
 # remember the key list for deactivate (kept out of the loop vars above)
-__ANAKOT_KEY_LIST="$_anakot_keys"
+__HERMES_KEY_LIST="$_anakot_keys"
 
 # The composition library is not part of the user's shell.
 unset -f anakot_sync anakot_bootstrap_python anakot_compose_env anakot_apply_env \

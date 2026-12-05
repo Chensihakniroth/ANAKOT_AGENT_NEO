@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 from tests.tools.file_ops_fakes import READ_SENTINEL_RE, compound_read_output
-from tools.environments.local import _find_bash, LocalEnvironment
+from terminal_backends.local import _find_bash, LocalEnvironment
 from agent.file_safety import is_write_denied as _is_write_denied
 from tools.file_operations_common import SearchMatch
 from tools.file_operations import (
@@ -271,10 +271,10 @@ class TestShellFileOpsHelpers:
 
     def test_read_file_strips_leaked_terminal_fence_markers(self, mock_env):
         leaked = (
-            "'\x07__ANAKOT_FENCE_a9f7b3__\x1b]0;cat "
+            "'\x07__HERMES_FENCE_a9f7b3__\x1b]0;cat "
             "'/tmp/test/a.py' 2> /dev/null\x07\n"
             "print('ok')\n"
-            "__ANAKOT_FENCE_a9f7b3__\x07'\n"
+            "__HERMES_FENCE_a9f7b3__\x07'\n"
         )
 
         def side_effect(command, **kwargs):
@@ -557,7 +557,7 @@ def _fenced_base64_reply(command: str, payload: bytes, rc: int = 0) -> str:
     relies on."""
     import base64 as _b64
     import re as _re
-    sentinel = _re.search(r"__ANAKOT_RB_[0-9a-f]+__", command).group(0)
+    sentinel = _re.search(r"__HERMES_RB_[0-9a-f]+__", command).group(0)
     body = _b64.b64encode(payload).decode() if rc == 0 else ""
     size = f"{len(payload)}\n{sentinel}\n" if "wc -c <" in command else ""
     return f"{sentinel}\n{body}\n{sentinel}\n{size}{rc}\n"
@@ -577,7 +577,7 @@ class TestPatchReplacePostWriteVerification:
 
         def side_effect(command, **kwargs):
             # the byte-exact read (base64 over the transport) — both the initial read and the verify read
-            if "base64 < " in command:
+            if "base64" in command and "wc -c <" in command:
                 for path, contents in file_contents.items():
                     if path in command:
                         return {"output": _fenced_base64_reply(command, contents.encode()),
@@ -616,7 +616,7 @@ class TestPatchReplacePostWriteVerification:
             if stdin_data is not None:  # write (atomic temp-file + mv script)
                 state["content"] = stdin_data
                 return {"output": "", "returncode": 0}
-            if "base64 < " in command:  # byte-exact read
+            if "base64" in command and "wc -c <" in command:  # byte-exact read
                 call_count["read"] += 1
                 # First read (initial fetch) succeeds; second read (verify) fails
                 if call_count["read"] == 1:

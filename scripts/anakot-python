@@ -8,7 +8,7 @@
 # `source ./activate` gives a shell.
 set -euo pipefail
 
-if [ "${GITHUB_ACTIONS:-}" = true ] && [ -z "${__ANAKOT_ACTIVATED:-}" ] && [ -n "${ANAKOT_PYTHON:-}" ] \
+if [ "${GITHUB_ACTIONS:-}" = true ] && [ -z "${__HERMES_ACTIVATED:-}" ] && [ -n "${ANAKOT_PYTHON:-}" ] \
     && [ -x "$ANAKOT_PYTHON" ]; then
     exec "$ANAKOT_PYTHON" "$@"
 fi

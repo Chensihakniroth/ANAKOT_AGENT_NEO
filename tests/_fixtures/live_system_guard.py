@@ -336,7 +336,7 @@ def _live_system_guard(request, monkeypatch):
             real_home = Path.home().resolve()
         # The child must not resolve the REAL Anakot root. Comparing ANAKOT_HOME against the whole
         # account home refused every Windows sandbox: %TEMP% lives under %USERPROFILE%.
-        from anakot_state_guard import _real_platform_state_root
+        from persistence.sqlite._state.guard import _real_platform_state_root
         real_root = _real_platform_state_root() or real_home / ".anakot"
         try:
             return (Path(home).resolve() != real_home

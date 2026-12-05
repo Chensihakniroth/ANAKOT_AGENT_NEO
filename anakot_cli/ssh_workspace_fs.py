@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Any, Iterator
 
 from anakot_cli._subprocess_compat import windows_hide_flags
-from tools.environments.ssh import SSHEnvironment
+from terminal_backends.ssh import SSHEnvironment
 
 
 class SshWorkspaceFsError(RuntimeError):
@@ -64,9 +64,9 @@ class SshWorkspaceFs:
 
     @property
     def cwd(self) -> str:
-        return self._normalize(self._env.cwd)
+        return self.normalize(self._env.cwd)
 
-    def _normalize(self, path: str) -> str:
+    def normalize(self, path: str) -> str:
         raw = str(path or "").strip()
         if not raw:
             raise SshWorkspaceFsError("EINVAL", "Path is required")
@@ -78,7 +78,12 @@ class SshWorkspaceFs:
             raw = posixpath.join(self._env._remote_home, raw[2:])
         elif not raw.startswith("/"):
             raw = posixpath.join(self._env.cwd, raw)
-        return posixpath.normpath(raw)
+        # Folding ``..`` can expose a component's trailing whitespace ('/a/.env /x/..'); strip to a
+        # fixed point so normalize is idempotent and a path judged once is the path written.
+        path = posixpath.normpath(raw)
+        while (stripped := path.strip()) != path:
+            path = posixpath.normpath(stripped)
+        return path
 
     def _execute(self, command: str, *, stdin_data: str | None = None, timeout: int | None = None) -> dict:
         with self._lock:
@@ -91,20 +96,20 @@ class SshWorkspaceFs:
 
     @staticmethod
     def _error_code(output: str, fallback: str = "EIO") -> str:
-        marker = "__ANAKOT_FS_ERROR__:"
+        marker = "__HERMES_FS_ERROR__:"
         for line in (output or "").splitlines():
             if line.startswith(marker):
                 return line[len(marker) :].strip() or fallback
         return fallback
 
     def list_dir(self, path: str, hidden_names: set[str] | frozenset[str]) -> dict[str, Any]:
-        target = self._normalize(path)
+        target = self.normalize(path)
         quoted = shlex.quote(target)
         command = f"""
 p={quoted}
-if [ ! -e "$p" ] && [ ! -L "$p" ]; then printf '__ANAKOT_FS_ERROR__:ENOENT\\n'; exit 44; fi
-if [ ! -d "$p" ]; then printf '__ANAKOT_FS_ERROR__:ENOTDIR\\n'; exit 45; fi
-if [ ! -r "$p" ]; then printf '__ANAKOT_FS_ERROR__:EACCES\\n'; exit 46; fi
+if [ ! -e "$p" ] && [ ! -L "$p" ]; then printf '__HERMES_FS_ERROR__:ENOENT\\n'; exit 44; fi
+if [ ! -d "$p" ]; then printf '__HERMES_FS_ERROR__:ENOTDIR\\n'; exit 45; fi
+if [ ! -r "$p" ]; then printf '__HERMES_FS_ERROR__:EACCES\\n'; exit 46; fi
 for child in "$p"/* "$p"/.[!.]* "$p"/..?*; do
   [ -e "$child" ] || [ -L "$child" ] || continue
   name=${{child##*/}}
@@ -142,7 +147,7 @@ done
         max_bytes: int,
         read_limit: int | None = None,
     ) -> tuple[bytes, int, str]:
-        target = self._normalize(path)
+        target = self.normalize(path)
         quoted = shlex.quote(target)
         read_command = (
             f"set -o pipefail; head -c {int(read_limit)} < \"$p\" | base64"
@@ -151,19 +156,19 @@ done
         )
         command = f"""
 p={quoted}
-if [ ! -e "$p" ] && [ ! -L "$p" ]; then printf '__ANAKOT_FS_ERROR__:ENOENT\\n'; exit 44; fi
-if [ ! -f "$p" ]; then printf '__ANAKOT_FS_ERROR__:ENOTREG\\n'; exit 45; fi
-size=$(stat -c %s "$p" 2>/dev/null || stat -f %z "$p" 2>/dev/null) || {{ printf '__ANAKOT_FS_ERROR__:EACCES\\n'; exit 46; }}
-if [ "$size" -gt {int(max_bytes)} ]; then printf '__ANAKOT_FS_ERROR__:EFBIG\\n'; exit 47; fi
-printf '__ANAKOT_FS_SIZE__:%s\\n' "$size"
-{{ {read_command}; }} || {{ printf '__ANAKOT_FS_ERROR__:EACCES\\n'; exit 46; }}
+if [ ! -e "$p" ] && [ ! -L "$p" ]; then printf '__HERMES_FS_ERROR__:ENOENT\\n'; exit 44; fi
+if [ ! -f "$p" ]; then printf '__HERMES_FS_ERROR__:ENOTREG\\n'; exit 45; fi
+size=$(stat -c %s "$p" 2>/dev/null || stat -f %z "$p" 2>/dev/null) || {{ printf '__HERMES_FS_ERROR__:EACCES\\n'; exit 46; }}
+if [ "$size" -gt {int(max_bytes)} ]; then printf '__HERMES_FS_ERROR__:EFBIG\\n'; exit 47; fi
+printf '__HERMES_FS_SIZE__:%s\\n' "$size"
+{{ {read_command}; }} || {{ printf '__HERMES_FS_ERROR__:EACCES\\n'; exit 46; }}
 """
         result = self._execute(command)
         output = result.get("output", "")
         if result.get("returncode") != 0:
             raise SshWorkspaceFsError(self._error_code(output))
         lines = output.splitlines()
-        if not lines or not lines[0].startswith("__ANAKOT_FS_SIZE__:"):
+        if not lines or not lines[0].startswith("__HERMES_FS_SIZE__:"):
             raise SshWorkspaceFsError("EIO", "SSH filesystem did not return a file size")
         try:
             size = int(lines[0].split(":", 1)[1])
@@ -178,21 +183,21 @@ printf '__ANAKOT_FS_SIZE__:%s\\n' "$size"
 
     def inspect_file(self, path: str) -> tuple[str, int]:
         """Return a regular file's resolved remote path and size without reading it."""
-        target = self._normalize(path)
+        target = self.normalize(path)
         command = f"""
 p={shlex.quote(target)}
-target=$(realpath "$p" 2>/dev/null || readlink -f "$p" 2>/dev/null) || {{ printf '__ANAKOT_FS_ERROR__:ENOENT\\n'; exit 44; }}
-if [ ! -f "$target" ]; then printf '__ANAKOT_FS_ERROR__:ENOTREG\\n'; exit 45; fi
-size=$(stat -c %s "$target" 2>/dev/null || stat -f %z "$target" 2>/dev/null) || {{ printf '__ANAKOT_FS_ERROR__:EACCES\\n'; exit 46; }}
-printf '__ANAKOT_FS_TARGET__:%s\\n' "$(printf '%s' "$target" | base64 | tr -d '\\r\\n')"
-printf '__ANAKOT_FS_SIZE__:%s\\n' "$size"
+target=$(realpath "$p" 2>/dev/null || readlink -f "$p" 2>/dev/null) || {{ printf '__HERMES_FS_ERROR__:ENOENT\\n'; exit 44; }}
+if [ ! -f "$target" ]; then printf '__HERMES_FS_ERROR__:ENOTREG\\n'; exit 45; fi
+size=$(stat -c %s "$target" 2>/dev/null || stat -f %z "$target" 2>/dev/null) || {{ printf '__HERMES_FS_ERROR__:EACCES\\n'; exit 46; }}
+printf '__HERMES_FS_TARGET__:%s\\n' "$(printf '%s' "$target" | base64 | tr -d '\\r\\n')"
+printf '__HERMES_FS_SIZE__:%s\\n' "$size"
 """
         result = self._execute(command)
         output = result.get("output", "")
         if result.get("returncode") != 0:
             raise SshWorkspaceFsError(self._error_code(output))
-        target_line = next((line for line in output.splitlines() if line.startswith("__ANAKOT_FS_TARGET__:")), "")
-        size_line = next((line for line in output.splitlines() if line.startswith("__ANAKOT_FS_SIZE__:")), "")
+        target_line = next((line for line in output.splitlines() if line.startswith("__HERMES_FS_TARGET__:")), "")
+        size_line = next((line for line in output.splitlines() if line.startswith("__HERMES_FS_SIZE__:")), "")
         if not target_line or not size_line:
             raise SshWorkspaceFsError("EIO", "SSH filesystem did not return file metadata")
         try:
@@ -200,6 +205,10 @@ printf '__ANAKOT_FS_SIZE__:%s\\n' "$size"
             size = int(size_line.split(":", 1)[1])
         except (ValueError, UnicodeError, binascii.Error) as exc:
             raise SshWorkspaceFsError("EIO", "SSH filesystem returned invalid file metadata") from exc
+        # Callers vet this path, then read or stream it through normalize; a name it rewrites
+        # (``.env `` loses its trailing space) would be vetted as one file and served as another.
+        if self.normalize(resolved) != resolved:
+            raise SshWorkspaceFsError("EINVAL", "Invalid path")
         return resolved, size
 
     def stream_file(
@@ -207,7 +216,7 @@ printf '__ANAKOT_FS_SIZE__:%s\\n' "$size"
     ) -> Iterator[bytes]:
         """Stream an already-authorized remote file without buffering it in memory. ``offset`` and
         ``length`` read one byte range of it instead (a media element's ``Range`` request)."""
-        target = self._normalize(path)
+        target = self.normalize(path)
         source = f"< {shlex.quote(target)}"
         if offset or length is not None:
             script = f"tail -c +{int(offset) + 1} {source}"
@@ -234,7 +243,7 @@ printf '__ANAKOT_FS_SIZE__:%s\\n' "$size"
             process.wait()
 
     def write_text(self, path: str, content: str, *, max_bytes: int) -> tuple[str, int]:
-        target = self._normalize(path)
+        target = self.normalize(path)
         encoded_size = len(content.encode("utf-8"))
         if encoded_size > max_bytes:
             raise SshWorkspaceFsError("EFBIG")
@@ -247,8 +256,8 @@ printf '__ANAKOT_FS_SIZE__:%s\\n' "$size"
 target={q_target}
 parent={q_parent}
 tmp={q_temp}
-if [ ! -d "$parent" ]; then printf '__ANAKOT_FS_ERROR__:ENOENT\\n'; exit 44; fi
-if [ -e "$target" ] && [ ! -f "$target" ]; then printf '__ANAKOT_FS_ERROR__:ENOTREG\\n'; exit 45; fi
+if [ ! -d "$parent" ]; then printf '__HERMES_FS_ERROR__:ENOENT\\n'; exit 44; fi
+if [ -e "$target" ] && [ ! -f "$target" ]; then printf '__HERMES_FS_ERROR__:ENOTREG\\n'; exit 45; fi
 trap 'rm -f "$tmp"' EXIT HUP INT TERM
 cat > "$tmp" && mv -f "$tmp" "$target"
 """
@@ -258,7 +267,7 @@ cat > "$tmp" && mv -f "$tmp" "$target"
         return target, encoded_size
 
     def git_root(self, path: str) -> str | None:
-        target = self._normalize(path)
+        target = self.normalize(path)
         quoted = shlex.quote(target)
         command = f"""
 p={quoted}
@@ -276,7 +285,7 @@ exit 1
         return (result.get("output") or "").strip() or None
 
     def git_branch(self, path: str) -> str:
-        target = self._normalize(path)
+        target = self.normalize(path)
         result = self._execute(f"git -C {shlex.quote(target)} branch --show-current 2>/dev/null")
         return (result.get("output") or "").strip() if result.get("returncode") == 0 else ""
 

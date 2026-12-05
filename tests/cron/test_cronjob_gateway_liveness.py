@@ -32,8 +32,6 @@ def anakot_env(tmp_path, monkeypatch):
 
     import importlib
 
-    import anakot_constants
-    importlib.reload(anakot_constants)
     import cron.jobs
     importlib.reload(cron.jobs)
     import cron.scheduler

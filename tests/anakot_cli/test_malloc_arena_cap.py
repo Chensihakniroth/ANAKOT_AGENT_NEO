@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from anakot_cli.resource_limits import glibc_malloc
+from tests.fixtures.child_env import anakot_child_env
 
 _REPO = Path(__file__).resolve().parents[2]
 
@@ -70,8 +71,7 @@ _HELPER_CHILD = _WORKERS + textwrap.dedent("""
 
 
 def _run(code: str, arg: str, home: Path, **env_overrides: str) -> dict:
-    env = {k: v for k, v in os.environ.items()
-           if k not in {"MALLOC_ARENA_MAX", "GLIBC_TUNABLES"} and not k.startswith("ANAKOT_")}
+    env = anakot_child_env(lambda k: k not in {"MALLOC_ARENA_MAX", "GLIBC_TUNABLES"} and not k.startswith("ANAKOT_"))
     env.update(HOME=str(home), ANAKOT_HOME=str(home / ".anakot"), PYTHONPATH=str(_REPO), **env_overrides)
     out = subprocess.run([sys.executable, "-c", code, arg], check=False, env=env, cwd=str(home),
                          capture_output=True, text=True, encoding="utf-8", timeout=120,

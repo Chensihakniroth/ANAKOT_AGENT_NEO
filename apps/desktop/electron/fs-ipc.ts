@@ -27,15 +27,18 @@ import { registerPluginFilesIpc } from './plugin-files-ipc'
 
 export interface FsIpcDeps {
   anakotHome: string
+  /** A profile a plugin's launcher runs: its home never feeds the plugin root. */
+  isLaunchedProfile: (profile: string) => boolean
   readActiveDesktopProfile: () => null | string
   expandUserPath: (value: string) => string
   resolveRequestedPathForIpc: (value: string, options: { purpose: string }) => string
   directoryExists: (value: string) => boolean
-  resolveGitBinary: () => string
+  resolveGitBinary: () => string | null
 }
 
 export function registerFsIpc({
   anakotHome,
+  isLaunchedProfile,
   readActiveDesktopProfile,
   expandUserPath,
   resolveRequestedPathForIpc,
@@ -147,8 +150,8 @@ export function registerFsIpc({
   // moved up once so it does not silently vanish on a profile switch.
   async function desktopPluginsRoot(): Promise<string> {
     const root = await ensureDir(path.join(anakotHome, DESKTOP_PLUGINS_DIR))
-    await migrateProfileScopedDesktopPlugins(anakotHome, root)
-    await reconcileUnifiedDesktopHalves(anakotHome, root)
+    await migrateProfileScopedDesktopPlugins(anakotHome, root, isLaunchedProfile)
+    await reconcileUnifiedDesktopHalves(anakotHome, root, isLaunchedProfile)
 
     return root
   }
@@ -162,7 +165,7 @@ export function registerFsIpc({
   ipcMain.handle('anakot:fs:reconcileDesktopPlugins', async () => {
     const root = await ensureDir(path.join(anakotHome, DESKTOP_PLUGINS_DIR))
 
-    return reconcileDesktopHalvesReport(anakotHome, root)
+    return reconcileDesktopHalvesReport(anakotHome, root, isLaunchedProfile)
   })
 
   // The LOCAL logs root (`<ANAKOT_HOME>/logs`, profile-aware) — the error
@@ -181,7 +184,9 @@ export function registerFsIpc({
       return { ok: false, error: 'identifier is required', agent: false, desktop: false, warnings: [] }
     }
 
-    return probePluginRepo(resolveGitBinary(), identifier)
+    return probePluginRepo(resolveGitBinary(), identifier, {
+      ref: typeof payload?.ref === 'string' ? payload.ref : undefined
+    })
   })
 
   ipcMain.handle('anakot:plugin:installDesktop', async (_event, payload) => {

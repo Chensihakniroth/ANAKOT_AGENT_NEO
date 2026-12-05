@@ -21,9 +21,7 @@ def _task(**overrides) -> Task:
     base.update(overrides)
     return Task(**base)
 
-def test_goal_mode_worker_takes_the_same_stdout_rich_path_as_a_one_shot_worker(monkeypatch):
-    monkeypatch.setattr(dispatch, "_resolve_anakot_argv", lambda: ["anakot"])
-    monkeypatch.setattr(dispatch, "_resolve_worker_cli_toolsets", lambda home: None)
+def test_goal_mode_worker_takes_the_same_stdout_rich_path_as_a_one_shot_worker():
     plain = dispatch._worker_argv(_task(goal_mode=False), "worker", None)
     goal = dispatch._worker_argv(_task(goal_mode=True), "worker", None)
     # The mode travels in ANAKOT_KANBAN_GOAL_MODE; the argv must not opt the worker out of

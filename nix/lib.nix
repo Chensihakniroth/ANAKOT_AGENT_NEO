@@ -169,12 +169,10 @@ let
             # This keeps SKILL.md edits from rebuilding the Python venv.
             "skills"
             "optional-skills"
-            # locales/ and optional-mcps/ are bare data dirs (no
-            # __init__.py) shipped via symlinks + ANAKOT_BUNDLED_LOCALES
-            # / ANAKOT_OPTIONAL_MCPS, not via the wheel. Excluding them
-            # keeps catalog edits from rebuilding the Python venv.
+            # locales/ is a bare data dir (no __init__.py) shipped via
+            # symlink + ANAKOT_BUNDLED_LOCALES, not via the wheel; excluding it
+            # keeps locale edits from rebuilding the Python venv.
             "locales"
-            "optional-mcps"
           ];
         excludedFiles = [
           # JS root manifests

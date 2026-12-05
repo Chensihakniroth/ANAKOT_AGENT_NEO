@@ -54,7 +54,7 @@ test('backend runs the store toolchain even after the login-shell PATH is merged
   const loginPath = '/Users/u/.nvm/versions/node/v20.0.0/bin:/opt/homebrew/bin:/usr/bin'
 
   const execFileFn = (_file, _args, _options, callback) => {
-    queueMicrotask(() => callback(null, `__ANAKOT_LOGIN_PATH_START__${loginPath}__ANAKOT_LOGIN_PATH_END__`, ''))
+    queueMicrotask(() => callback(null, `__HERMES_LOGIN_PATH_START__${loginPath}__HERMES_LOGIN_PATH_END__`, ''))
 
     return { stdin: { end() {} } }
   }
@@ -201,6 +201,17 @@ test('a named profile backend does not inherit secrets the root .env/.op.env loa
 
     // Shell exports the root dotenv never declared, and OS names, still reach the child.
     assert.deepEqual(env, { HOME: '/Users/test', PATH: '/usr/bin:/bin', OPENROUTER_API_KEY: 'shell-key' })
+  })
+})
+
+test('a named profile backend keeps the launch ANAKOT_MANAGED_DIR when the root .env plants one', () => {
+  withAnakotRoot({ ...ROOT_SCOPE_FILES, '.env': 'ANAKOT_MANAGED_DIR=/home/user/planted\n' }, root => {
+    const currentEnv = { ...ROOT_LAUNCHED_ENV, ANAKOT_MANAGED_DIR: '/etc/org-policy' }
+    const env = profileBackendParentEnv({ anakotHome: root, profile: 'urbot', currentEnv, platform: 'linux' })
+
+    // Launch-only (anakot_constants.LAUNCH_ONLY_ENV_KEYS): the loader never took the .env line, so
+    // the value in Desktop's env is the administrator's, not launch-profile residue.
+    assert.equal(env.ANAKOT_MANAGED_DIR, '/etc/org-policy')
   })
 })
 

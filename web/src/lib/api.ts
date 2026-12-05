@@ -8,6 +8,8 @@ import { createDashboardSessionMutations } from "./session-mutations";
 const mutateSessionHttp = createDashboardSessionMutations(fetchJSON);
 
 import type { AuxiliaryModelsResponse, ModelAssignmentResponse } from "./api-aux";
+import type { StatusResponse } from "./api-status";
+import type { ProfileCreateResponse } from "./api-profiles";
 import type {
   AgentPluginUpdateResponse,
   AgentPluginsUpdateAllResponse,
@@ -27,14 +29,35 @@ export type {
   WhatsAppOnboardingStatusResponse,
 } from "./api-whatsapp";
 import type {
-  MessagingPlatform,
+  WebhookCreate,
+  WebhookEnableResponse,
+  WebhookRoute,
+  WebhooksResponse,
+} from "./api-webhooks";
+export type {
+  WebhookCreate,
+  WebhookEnableResponse,
+  WebhookRoute,
+  WebhookSignature,
+  WebhooksResponse,
+} from "./api-webhooks";
+import type {
+  MessagingCatalogInstallResult,
+  MessagingPlatformTestResult,
+  MessagingPlatformsResponse,
+  MessagingPlatformUpdate,
   RelayLinkCode,
   RelayLinkCodeState,
   RelayLinksResponse,
 } from "./api-messaging";
 export type {
+  CatalogMessagingPlatform,
+  MessagingCatalogInstallResult,
   MessagingPlatform,
   MessagingPlatformEnvVar,
+  MessagingPlatformTestResult,
+  MessagingPlatformsResponse,
+  MessagingPlatformUpdate,
   RelayLinkCode,
   RelayLinkCodeState,
   RelayLinkedAccount,
@@ -51,13 +74,13 @@ import { PROFILE_SCOPED_PREFIXES, sameOriginRequestUrl as resolveSameOrigin } fr
 // The dashboard can be served either at the root of its host (e.g.
 // https://kanban.tilos.com/) or under a URL prefix when reverse-proxied
 // (e.g. https://mission-control.tilos.com/anakot/). The Python backend
-// injects ``window.__ANAKOT_BASE_PATH__`` into index.html based on the
+// injects ``window.__HERMES_BASE_PATH__`` into index.html based on the
 // incoming ``X-Forwarded-Prefix`` header so the SPA can address its own
 // ``/api/...`` and ``/dashboard-plugins/...`` URLs correctly without a
 // rebuild. Empty string means "served at root".
 function readBasePath(): string {
   if (typeof window === "undefined") return "";
-  const raw = window.__ANAKOT_BASE_PATH__ ?? "";
+  const raw = window.__HERMES_BASE_PATH__ ?? "";
   if (!raw) return "";
   // Normalise: ensure leading slash, strip trailing slash.
   const withLead = raw.startsWith("/") ? raw : `/${raw}`;
@@ -79,16 +102,16 @@ import type { AutomationBlueprint } from "@/lib/automation-blueprints";
 // Injected into index.html by the server — never fetched via API.
 declare global {
   interface Window {
-    __ANAKOT_SESSION_TOKEN__?: string;
-    __ANAKOT_BASE_PATH__?: string;
+    __HERMES_SESSION_TOKEN__?: string;
+    __HERMES_BASE_PATH__?: string;
     /** Server-injected flag: ``true`` when the dashboard's OAuth gate is
      * engaged (public bind, no ``--insecure``). Toggles the SPA's
      * WS-upgrade path from legacy ``?token=`` to single-use ``?ticket=``
      * fetched via :func:`getWsTicket`. */
-    __ANAKOT_AUTH_REQUIRED__?: boolean;
+    __HERMES_AUTH_REQUIRED__?: boolean;
   }
 }
-const SESSION_HEADER = "X-Anakot-Session-Token";
+const SESSION_HEADER = "X-Hermes-Session-Token";
 
 function setSessionHeader(headers: Headers, token: string): void {
   if (!headers.has(SESSION_HEADER)) {
@@ -147,7 +170,7 @@ export async function fetchJSON<T>(
   const target = resolveSameOrigin(BASE, url);
   // Inject the session token into all /api/ requests.
   const headers = new Headers(init?.headers);
-  const token = window.__ANAKOT_SESSION_TOKEN__;
+  const token = window.__HERMES_SESSION_TOKEN__;
   if (token) {
     setSessionHeader(headers, token);
   }
@@ -209,26 +232,24 @@ export async function fetchJSON<T>(
       // Never resolve — the page is about to unload.
       return new Promise<T>(() => {});
     }
-    // Loopback mode: ``_SESSION_TOKEN`` rotates on every server restart
-    // (``anakot update``, ``anakot gateway restart``, etc.). A tab kept
-    // open across the restart holds the OLD token in
-    // ``window.__ANAKOT_SESSION_TOKEN__`` from the previous HTML render,
-    // so every fetch returns 401. The HTML is served ``Cache-Control:
-    // no-store`` so a reload picks up the freshly-injected token. Trigger
-    // that reload once on the first stale-token 401 — gated mode is
-    // handled above, so reaching here in gated mode means a real
-    // middleware failure that should not reload-loop.
-    if (!window.__ANAKOT_AUTH_REQUIRED__ && !options?.allowUnauthorized) {
+    // Outside gated mode the session token rotates on every server restart,
+    // so a tab kept open across one holds a stale token and every fetch
+    // returns 401. The HTML is served ``no-store``: reload once to pick up
+    // the fresh token. Gated mode is handled above and never reloads here.
+    if (!window.__HERMES_AUTH_REQUIRED__ && !options?.allowUnauthorized) {
       if (attemptDashboardTokenReloadOnce()) {
         return new Promise<T>(() => {});
       }
     }
   }
   if (res.ok) {
-    // Clear the stale-token reload guard: a successful 2xx proves the
-    // current ``window.__ANAKOT_SESSION_TOKEN__`` is valid, so the next
-    // 401 — if any — should be allowed to trigger its own reload cycle.
-    clearDashboardTokenReloadAttempt();
+    // A 2xx on a page that holds a token re-arms the one-shot reload, so a
+    // later stale-token 401 may reload again. A page served no token (the
+    // gateway's own listener withholds it) must not re-arm: open routes still
+    // answer 2xx there, and every later 401 would reload, forever.
+    if (window.__HERMES_SESSION_TOKEN__) {
+      clearDashboardTokenReloadAttempt();
+    }
   }
   if (!res.ok) {
     const text = await res.text().catch(() => res.statusText);
@@ -273,11 +294,11 @@ export async function getWsTicket(): Promise<{ ticket: string; ttl_seconds: numb
  * mode returns the injected session token.
  */
 export async function buildWsAuthParam(): Promise<[string, string]> {
-  if (window.__ANAKOT_AUTH_REQUIRED__) {
+  if (window.__HERMES_AUTH_REQUIRED__) {
     const { ticket } = await getWsTicket();
     return ["ticket", ticket];
   }
-  const token = window.__ANAKOT_SESSION_TOKEN__ ?? "";
+  const token = window.__HERMES_SESSION_TOKEN__ ?? "";
   return ["token", token];
 }
 
@@ -288,9 +309,9 @@ export async function buildWsAuthParam(): Promise<[string, string]> {
  * the caller can read ``.blob()`` / ``.formData()`` / stream it.
  *
  * Auth, in both modes, exactly as ``fetchJSON`` does it:
- *  - loopback / ``--insecure``: attach the ``X-Anakot-Session-Token`` header.
+ *  - loopback / ``--insecure``: attach the ``X-Hermes-Session-Token`` header.
  *  - gated OAuth: no token header (it's absent by design); the
- *    ``anakot_session_at`` cookie rides along via ``credentials: 'include'``.
+ *    ``hermes_session_at`` cookie rides along via ``credentials: 'include'``.
  *
  * Unlike ``fetchJSON`` this does NOT parse the body, does NOT throw on
  * non-2xx (the caller decides — a 404 on a download is meaningful), and
@@ -309,7 +330,7 @@ export async function authedFetch(
   url = withManagementProfile(url);
   const target = resolveSameOrigin(BASE, url);
   const headers = new Headers(init?.headers);
-  const token = window.__ANAKOT_SESSION_TOKEN__;
+  const token = window.__HERMES_SESSION_TOKEN__;
   if (token) {
     setSessionHeader(headers, token);
   }
@@ -326,7 +347,7 @@ export async function authedFetch(
  * with the correct auth query param appended for the active mode (fresh
  * single-use ``ticket`` in gated mode, ``token`` in loopback). Plugins and
  * the SPA should use this instead of hand-assembling a WS URL + reading
- * ``window.__ANAKOT_SESSION_TOKEN__`` directly, so the gated-mode ticket
+ * ``window.__HERMES_SESSION_TOKEN__`` directly, so the gated-mode ticket
  * path can never be forgotten.
  *
  * ``path`` is the dashboard-relative path (e.g.
@@ -739,15 +760,7 @@ export const api = {
     keep_skills?: string[];
     hub_skills?: string[];
   }) =>
-    fetchJSON<{
-      ok: boolean;
-      name: string;
-      path: string;
-      model_set?: boolean;
-      mcp_written?: number;
-      skills_disabled?: number;
-      hub_installs?: Array<{ identifier: string; pid: number | null }>;
-    }>("/api/profiles", {
+    fetchJSON<ProfileCreateResponse>("/api/profiles", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -940,10 +953,12 @@ export const api = {
   // Messaging platforms (gateway channels)
   getMessagingPlatforms: () =>
     fetchJSON<MessagingPlatformsResponse>("/api/messaging/platforms"),
-  // `hot_served`: a live multiplexer serving the selected named profile rebuilt its adapters from the
-  // new credentials right away (no gateway restart needed).
+  // Stat-cheap digest of the list above, polled to notice installs made outside this page.
+  getMessagingPlatformsSignature: () =>
+    fetchJSON<{ signature: string }>("/api/messaging/platforms/signature"),
+  // `live.applied` (or `hot_served` from older backends): the running gateway applied the change itself.
   updateMessagingPlatform: (id: string, body: MessagingPlatformUpdate) =>
-    fetchJSON<{ ok: boolean; platform: string; hot_served?: boolean }>(
+    fetchJSON<{ ok: boolean; platform: string; hot_served?: boolean; live?: { applied: boolean; detail?: string; state?: string | null } }>(
       `/api/messaging/platforms/${encodeURIComponent(id)}`,
       {
         method: "PUT",
@@ -963,6 +978,13 @@ export const api = {
       `/api/messaging/relay/${encodeURIComponent(platform)}/accounts/${encodeURIComponent(platformUserId)}`,
       { method: "DELETE" },
     ),
+  // Catalog platform install: can take minutes; a refusal is `ok: false` with the command to run.
+  installMessagingCatalogPlatform: (name: string) =>
+    fetchJSON<MessagingCatalogInstallResult>(`/api/messaging/catalog/${encodeURIComponent(name)}/install`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    }),
   testMessagingPlatform: (id: string) =>
     fetchJSON<MessagingPlatformTestResult>(
       `/api/messaging/platforms/${encodeURIComponent(id)}/test`,
@@ -1189,24 +1211,6 @@ export const api = {
         body: JSON.stringify({ enabled }),
       },
     ),
-  getMcpCatalog: () =>
-    fetchJSON<{ entries: McpCatalogEntry[]; diagnostics: McpCatalogDiagnostic[] }>(
-      "/api/mcp/catalog",
-    ),
-  installMcpCatalogEntry: (
-    name: string,
-    env: Record<string, string> = {},
-    enable = true,
-  ) =>
-    fetchJSON<{ ok: boolean; name: string; background: boolean; action?: string }>(
-      "/api/mcp/catalog/install",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, env, enable }),
-      },
-    ),
-
   // ── Admin: Pairing ──────────────────────────────────────────────────
   // The mutating endpoints read the profile off the BODY, so the query-param
   // rewrite in withManagementProfile doesn't reach them — send it explicitly
@@ -1399,11 +1403,11 @@ export const api = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
+        consent: true, // sent only after the confirm dialog; the backend refuses its absence
         redact: opts?.redact ?? true,
         lines: opts?.lines ?? 200,
       }),
     }),
-
 
   getCheckpoints: () => fetchJSON<CheckpointsResponse>("/api/ops/checkpoints"),
   pruneCheckpoints: () =>
@@ -1610,36 +1614,6 @@ export interface McpServer {
   tools: string[] | null;
 }
 
-export interface McpCatalogEntry {
-  name: string;
-  description: string;
-  source: string;
-  transport: "http" | "stdio";
-  auth_type: "api_key" | "oauth" | "none";
-  required_env: Array<{ name: string; prompt: string; required: boolean }>;
-  // Transport details — what actually connects (http) or runs (stdio).
-  command: string | null;
-  args: string[];
-  url: string | null;
-  // Git bootstrap (only set for entries that clone + build locally).
-  install_url: string | null;
-  install_ref: string | null;
-  bootstrap: string[];
-  // Default tool pre-selection (null = all tools pre-checked) + guidance text.
-  default_enabled: string[] | null;
-  post_install: string;
-  needs_install: boolean;
-  installed: boolean;
-  enabled: boolean;
-}
-
-export interface McpCatalogDiagnostic {
-  name: string;
-  kind: string;
-  message: string;
-}
-
-
 export type McpHttpAuth = "none" | "header" | "oauth";
 
 export interface McpServerCreate {
@@ -1667,24 +1641,6 @@ export interface McpOAuthFlow {
   tools?: Array<{ name: string; description: string }>;
 }
 
-export interface MessagingPlatformsResponse {
-  env_path: string;
-  gateway_start_command: string;
-  platforms: MessagingPlatform[];
-}
-
-export interface MessagingPlatformUpdate {
-  enabled?: boolean;
-  env?: Record<string, string>;
-  clear_env?: string[];
-}
-
-export interface MessagingPlatformTestResult {
-  ok: boolean;
-  state: string;
-  message: string;
-}
-
 export interface PairingUser {
   platform: string;
   user_id: string;
@@ -1696,48 +1652,6 @@ export interface PairingUser {
 export interface PairingResponse {
   pending: PairingUser[];
   approved: PairingUser[];
-}
-
-export interface WebhookRoute {
-  name: string;
-  description: string;
-  events: string[];
-  deliver: string;
-  deliver_only: boolean;
-  prompt: string;
-  skills: string[];
-  created_at: string | null;
-  url: string;
-  secret_set: boolean;
-  enabled: boolean;
-}
-
-export interface WebhooksResponse {
-  enabled: boolean;
-  base_url: string;
-  subscriptions: WebhookRoute[];
-}
-
-export interface WebhookEnableResponse {
-  ok: boolean;
-  platform: "webhook";
-  enabled: true;
-  needs_restart: boolean;
-  restart_started?: boolean;
-  restart_action?: string;
-  restart_pid?: number | null;
-  restart_error?: string;
-}
-
-export interface WebhookCreate {
-  name: string;
-  description?: string;
-  events?: string[];
-  prompt?: string;
-  skills?: string[];
-  deliver?: string;
-  deliver_only?: boolean;
-  deliver_chat_id?: string;
 }
 
 export interface CredentialPoolEntry {
@@ -1941,13 +1855,6 @@ export interface ActionStatusResponse {
   running: boolean;
 }
 
-export interface PlatformStatus {
-  error_code?: string;
-  error_message?: string;
-  state: string;
-  updated_at: string;
-}
-
 /** One profile's shared-metrics answer; `reask` = a pre-fix "off" asked once more. */
 export interface SharedMetricsConsent {
   enabled: boolean;
@@ -1955,93 +1862,6 @@ export interface SharedMetricsConsent {
   decided: boolean;
   managed: boolean;
   reask?: boolean;
-}
-
-export interface StatusResponse {
-  active_sessions: number;
-  /** Phase 7: ``true`` when the dashboard's OAuth gate is engaged
-   * (public bind, no ``--insecure``). Read alongside ``auth_providers``
-   * to render a "gated / loopback" badge. */
-  auth_required?: boolean;
-  /** Phase 7: registered ``DashboardAuthProvider`` names (e.g. ``["nous"]``).
-   * Empty in loopback mode; empty + ``auth_required=true`` is a
-   * fail-closed state (the dashboard will refuse to bind). */
-  auth_providers?: string[];
-  /** Supported dashboard auth flows for the client to choose from. In gated
-   * mode always includes ``"cookie"``; includes ``"native_pkce"`` when any
-   * interactive session provider is registered (OAuth providers broker the
-   * IDP redirect; password providers complete at /login in the system
-   * browser), signalling that the desktop can use the RFC 8252
-   * system-browser + loopback + PKCE flow (no embedded webview, no session
-   * cookies). Absent / missing ``"native_pkce"`` ⇒ an older gateway ⇒ the
-   * desktop falls back to the embedded-webview flow. */
-  auth_flows?: string[];
-  /** False when the dashboard is running in a hosted/managed layout where
-   * updates are handled by the outer launcher instead of ``anakot update``. */
-  can_update_anakot?: boolean;
-  config_path: string;
-  config_version: number;
-  env_path: string;
-  gateway_exit_reason: string | null;
-  /** Why a multi-profile host's gateway came up STANDALONE on a boot guard (unset
-   * ``gateway.multiplex_profiles`` refused): the other profiles' bots are silent until
-   * ``anakot gateway migrate --multiplex`` runs. null/absent when it multiplexes or only one
-   * profile exists. */
-  multiplex_standalone_reason?: string | null;
-  /** Every profile installed on this host (multiplex or not). */
-  profiles?: string[];
-  gateway_health_url: string | null;
-  /** Seconds since the gateway's housekeeping last stamped gateway_state.json, set only when the
-   * process is alive but the stamp is past the freshness TTL (loop/housekeeping wedged).
-   * null when healthy; absent on older backends. */
-  gateway_heartbeat_stale_s?: number | null;
-  gateway_pid: number | null;
-  gateway_platforms: Record<string, PlatformStatus>;
-  gateway_running: boolean;
-  /** Every profile the gateway process serves when the managed profile is carried by the
-   * shared multiplexer (e.g. ["default", "alpha", "beta"]); null/absent for a standalone
-   * gateway or an older backend. */
-  gateway_shared_with?: string[] | null;
-  gateway_state: string | null;
-  gateway_updated_at: string | null;
-  anakot_home: string;
-  latest_config_version: number;
-  /** NS-656: memory-pressure rollup from the gateway heartbeat +
-   * lifecycle ledger. Absent on older gateways. */
-  memory?: MemoryPressureStatus;
-  /** NS-656: disk-usage rollup for the ANAKOT_HOME volume. Absent on
-   * older gateways. */
-  disk?: DiskPressureStatus;
-  release_date: string;
-  version: string;
-}
-
-/** NS-656: coarse memory telemetry served by /api/status. */
-export interface MemoryPressureStatus {
-  pressure: "ok" | "elevated" | "critical" | "unknown";
-  gateway_rss_mb?: number | null;
-  system_total_mb?: number | null;
-  system_available_mb?: number | null;
-  swap_used_mb?: number | null;
-  sampled_at?: string | null;
-  /** Previous gateway life died without running any exit path. */
-  last_boot_unclean?: boolean;
-  /** ...and its final heartbeat showed near-exhausted memory. Heuristic —
-   * strong evidence of an OOM kill, not proof the kernel OOM killer acted. */
-  last_boot_suspected_oom?: boolean;
-  /** Identity of the current gateway life (sentinel started_at). Changes on
-   * every restart; keys per-incident banner dismissal. */
-  boot_id?: string | null;
-}
-
-/** NS-656: coarse disk telemetry served by /api/status. Live statvfs
- * sample of the ANAKOT_HOME volume — no staleness dimension, so no
- * sampled_at. */
-export interface DiskPressureStatus {
-  pressure: "ok" | "elevated" | "critical" | "unknown";
-  total_mb?: number | null;
-  free_mb?: number | null;
-  used_percent?: number | null;
 }
 
 export interface ChatWorkspaceProject {
@@ -2467,6 +2287,12 @@ export interface ModelInfoResponse {
 export type { ModelOptionProvider, ModelOptionsResult };
 
 export type { AuxiliaryModelsResponse, AuxiliaryTaskAssignment } from "./api-aux";
+export type {
+  DiskPressureStatus,
+  MemoryPressureStatus,
+  PlatformStatus,
+  StatusResponse,
+} from "./api-status";
 export type {
   AgentPluginScanFinding,
   AgentPluginUpdateResponse,

@@ -33,7 +33,7 @@ def _announcer(path: Path, name: str) -> Path:
 @pytest.mark.parametrize("env,expected", [
     ({"GITHUB_ACTIONS": "true"}, INHERITED),
     ({}, CHECKOUT_ENV),
-    ({"GITHUB_ACTIONS": "true", "__ANAKOT_ACTIVATED": "1"}, CHECKOUT_ENV),
+    ({"GITHUB_ACTIONS": "true", "__HERMES_ACTIVATED": "1"}, CHECKOUT_ENV),
     ({"GITHUB_ACTIONS": "true", "ANAKOT_PYTHON": "missing/python"}, CHECKOUT_ENV),
 ], ids=["runner", "inherited-outside-ci", "activated", "not-executable"])
 def test_anakot_python_picks_the_interpreter(tmp_path: Path, env: dict, expected: str):
@@ -42,7 +42,7 @@ def test_anakot_python_picks_the_interpreter(tmp_path: Path, env: dict, expected
     shutil.copy2(REPO_ROOT / "scripts" / "anakot-python", scripts / "anakot-python")
     _announcer(scripts / "run-in-anakot-env", "run-in-anakot-env")
     child = child_env()
-    for key in ("GITHUB_ACTIONS", "__ANAKOT_ACTIVATED"):
+    for key in ("GITHUB_ACTIONS", "__HERMES_ACTIVATED"):
         child.pop(key, None)
     child["ANAKOT_PYTHON"] = posix(_announcer(tmp_path / "release" / "python", "ANAKOT_PYTHON"))
     child.update(env)

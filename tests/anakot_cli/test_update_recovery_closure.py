@@ -27,6 +27,8 @@ from anakot_cli import _launchers
 SOURCE = Path(__file__).resolve().parents[2]
 # What a minted launcher imports before the application entry.
 BOOT = ("anakot_bootstrap.py", "anakot_constants.py", "anakot_cli/__init__.py", "anakot_cli/_launchers.py",
+        "anakot_agent/__init__.py", "anakot_agent/compat/__init__.py", "anakot_agent/compat/finder.py",
+        "anakot_agent/compat/moves.py",
         "anakot_cli/_early_recovery.py", "anakot_cli/_parser.py", "anakot_cli/runtime_state.py",
         "anakot_cli/venv_sync.py", "anakot_cli/steward.py", "anakot_cli/stderr_timestamp.py",
         "anakot_cli/update_lock.py", "anakot_cli/update_custody.py", "pm/environments.py",
@@ -56,6 +58,9 @@ def _killed_mid_write(tmp_path: Path, rel: str, committed: dict[str, str] | None
         return subprocess.check_output([git_exe, "-C", str(root), *args], env=env, text=True, encoding="utf-8").strip()
 
     git("init", "-q", "-b", "main")
+    # Git 2.55's auto-maintenance can pack this repo's loose objects after a commit (observed with
+    # this tree's hashes, not with main's): the corrupt cells below edit pre's loose blob in place.
+    git("config", "maintenance.auto", "false")
     git("config", "user.name", "t")
     git("config", "user.email", "t@example.invalid")
     git("add", "-A")

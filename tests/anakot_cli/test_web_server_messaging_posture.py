@@ -39,14 +39,12 @@ def _gateway_state(home: Path) -> None:
 def client(monkeypatch, _isolate_anakot_home):
     from starlette.testclient import TestClient
 
-    import anakot_state
     import anakot_constants
     import gateway.status as _gw_status
     from anakot_constants import get_anakot_home
     from anakot_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
     home = get_anakot_home()
-    monkeypatch.setattr(anakot_state, "DEFAULT_DB_PATH", home / "state.db")
     monkeypatch.setattr(anakot_constants, "_default_anakot_root_memo", None)
     # Liveness is a verified identity: this pytest process passes as the gateway
     # only while its probed command line matches the home being asked about

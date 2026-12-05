@@ -108,7 +108,7 @@ def _build_subprocess_env() -> dict[str, str]:
     # Lazy: the env policy imports anakot_cli.config, and provider plugins import this module
     # while anakot_cli.config is still initializing (discovery runs from it).
     from anakot_constants import apply_subprocess_home_env
-    from tools.environments.local import anakot_subprocess_env
+    from terminal_backends.local import anakot_subprocess_env
 
     # An ACP agent drives a model and needs LLM provider credentials; the central helper still
     # strips Tier-1 secrets (bot tokens, GitHub auth, infra).

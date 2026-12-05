@@ -467,3 +467,51 @@ def test_recovery_module_end_to_end_in_a_real_fresh_process(tmp_path):
     assert [argv[argv.index("-p") + 1] for argv in restarts] == ["coder", "default"]
     for argv in restarts:
         assert argv[-4:] == ["gateway", "restart", "--interrupt", "--detach"]
+
+
+def test_serve_unit_names_take_their_profile_suffix_from_the_profile_id_owner(monkeypatch):
+    """Discovery and the skip payload share one unit predicate: a structural family plus a
+    profile-id suffix judged by anakot_constants.PROFILE_ID_RE (state-24, #155595)."""
+    import re
+
+    import anakot_constants
+
+    recovery = importlib.import_module("anakot_cli.update_restart_recovery")
+    assert recovery._PROFILE_ID_RE is anakot_constants.PROFILE_ID_RE
+    longest = "a" * 64
+
+    def listed(names):
+        result = SimpleNamespace(stdout="".join(f"{name} loaded active running Anakot\n" for name in names))
+        return recovery._listed_serve_units(["systemctl", "--user"], run=lambda *_a, **_k: result)
+
+    def skipped(entries):
+        payload = {"profiles": [], "serve_units": {"recover": True, "skip": entries}}
+        return recovery._parse_payload(io.StringIO(json.dumps(payload)))[3]
+
+    accepted = [
+        "anakot-serve.service", "anakot-dashboard.service", "anakot-serve-coder.service",
+        "anakot-serve-a_b-c9.service", f"anakot-dashboard-{longest}.service",
+    ]
+    rejected = [
+        "anakot-server.service", "anakot-serve-.service", "anakot-serve--x.service",
+        "anakot-serve-Coder.service", f"anakot-serve-{longest}a.service", "anakot-serve-zz.custom.service",
+        "anakot-serve-coder.service.service", "anakot-gateway-coder.service",
+        "anakot-serve-coder.service.old",
+    ]
+    assert listed(accepted + rejected) == accepted
+    assert skipped([*accepted, *rejected, "anakot-serve-co\nder", "anakot-serve-coder\n"]) == [
+        unit.removesuffix(".service") for unit in accepted
+    ]
+    assert skipped([
+        {"scope": "user", "unit": "anakot-serve-coder.service"},
+        {"scope": "machine", "unit": "anakot-serve-coder.service"},
+        "system/anakot-dashboard",
+    ]) == ["user/anakot-serve-coder", "system/anakot-dashboard"]
+
+    # A different owner grammar moves both callers; the bare family stays structural.
+    monkeypatch.setattr(recovery, "_PROFILE_ID_RE", re.compile(r"^zz\.[a-z]+$"))
+    swapped = ["anakot-serve.service", "anakot-serve-zz.custom.service"]
+    assert listed(["anakot-serve-coder.service", *swapped]) == swapped
+    assert skipped(["anakot-serve-coder", "anakot-serve-zz.custom", "user/anakot-dashboard"]) == [
+        "anakot-serve-zz.custom", "user/anakot-dashboard",
+    ]

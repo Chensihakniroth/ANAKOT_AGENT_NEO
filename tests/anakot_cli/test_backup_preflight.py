@@ -1,10 +1,16 @@
 """Preflight must work while the app is broken and its database is still live."""
+import contextlib
 import json
+import os
 import sqlite3
 import subprocess
 import sys
 import threading
 from pathlib import Path
+
+import pytest
+
+from anakot_cli.backup_sqlite import preflight_state_db
 
 
 def test_preflight_finishes_while_another_connection_keeps_writing(tmp_path):
@@ -66,7 +72,7 @@ runpy.run_path(sys.argv[0], run_name='__main__')
         # The control proves a main-file copy loses committed rows.
         control = tmp_path / "raw.db"
         control.write_bytes(db.read_bytes())
-        with sqlite3.connect(control) as raw:
+        with contextlib.closing(sqlite3.connect(control)) as raw:
             assert raw.execute("SELECT * FROM messages").fetchall() == []
         for _ in range(3):
             result = subprocess.run(
@@ -76,7 +82,7 @@ runpy.run_path(sys.argv[0], run_name='__main__')
             )
             assert result.returncode == 0, result.stderr
             backup = Path(json.loads(result.stdout)["path"])
-            with sqlite3.connect(backup) as snapshot:
+            with contextlib.closing(sqlite3.connect(backup)) as snapshot:
                 assert snapshot.execute("SELECT * FROM messages").fetchall() == [("committed only in WAL",)]
                 assert snapshot.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         assert len(list(home.glob("state.db.pre-update-emergency-*.bak"))) == 2
@@ -137,3 +143,28 @@ def test_rollback_journal_copy_lets_a_live_writer_commit_between_steps(tmp_path,
             assert copy.execute("PRAGMA integrity_check").fetchone() == ("ok",)
     else:
         assert not snapshot.exists()
+
+
+@pytest.mark.platforms("posix")  # directory fsync is a no-op on Windows
+def test_preflight_syncs_the_snapshot_entry_after_publishing(tmp_path, monkeypatch):
+    home = tmp_path / "home"
+    home.mkdir()
+    with sqlite3.connect(home / "state.db") as setup:
+        setup.execute("CREATE TABLE messages (body TEXT)")
+    events: list[tuple[str, int]] = []
+    real_fsync, real_replace = os.fsync, os.replace
+
+    def spy_fsync(fd):
+        events.append(("fsync", os.fstat(fd).st_ino))
+        return real_fsync(fd)
+
+    def spy_replace(src, dst):
+        events.append(("replace", os.stat(src).st_ino))
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(os, "fsync", spy_fsync)
+    monkeypatch.setattr(os, "replace", spy_replace)
+    published = Path(preflight_state_db(home)["path"])
+
+    replace_at = events.index(("replace", published.stat().st_ino))
+    assert ("fsync", home.stat().st_ino) in events[replace_at:]

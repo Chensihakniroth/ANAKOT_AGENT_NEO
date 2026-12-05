@@ -16,6 +16,7 @@ Choose the update method for the installation that is running:
 | Windows sideload MSIX | The desktop Update control and Windows App Installer. |
 | Microsoft Store package | Microsoft Store updates. |
 | macOS bundled app | The desktop Update control, through `electron-updater`. |
+| Linux bundled AppImage | The desktop Update control, through `electron-updater` (`AppImageUpdater`). |
 | Docker image | Pull the chosen image and recreate the container with the same data mount. |
 | Nix | Update the flake/profile and rebuild. |
 | Termux APT | `pkg update`, then `pkg upgrade anakot-agent`. |
@@ -43,7 +44,8 @@ anakot update --set-channel stable   # back to releases only
 anakot update --channel main         # one run against main; nothing is saved
 ```
 
-The choice is stored per install under `update.installs` in `config.yaml`. An
+The choice is stored per install under `update.installs` in the root
+`config.yaml` (shared across all profiles using that checkout). An
 install that never chose a channel only moves forward: a checkout already newer
 than the latest release (for example one that tracked `main` before this default)
 stays where it is until a newer release ships. Running `--set-channel stable`
@@ -68,21 +70,83 @@ is baked into the package (see below).
 
 ### Bundled desktop updates
 
-On Windows, the sideload app checks the registered App Installer source. Apply
-downloads the `.appinstaller` descriptor before stopping app-owned backends,
-opens that local file, and quits for Windows to replace the package.
-A detached waiter attempts automatic relaunch after the package version changes.
-A waiter-registration failure produces a manual-reopen warning.
+Packaged desktop bundles require **macOS 13 Ventura or later on Apple Silicon
+(`arm64`)** (`Anakot Agent.app`), **Windows 11 22H2 or later (`10.0.22621.0`)**,
+x64 or ARM64 (both Microsoft Store and `.appinstaller` MSIX), or **Linux**
+AppImage on **Ubuntu 22.04 / Debian 12 (`glibc 2.35+`)** for `x86_64` (CUDA/ROCm
+local inference engines need `glibc 2.38+`) or **Ubuntu 24.04 / Debian 13
+(`glibc 2.39+`)** for `arm64`. Intel Macs, macOS 12 or earlier, and older/musl
+Linux systems use the CLI / source installer (`install.sh`); Windows 10 and
+Windows 11 earlier than 22H2 use `install.ps1` or
+[WSL2](../user-guide/windows-wsl-quickstart.md).
 
-On macOS, apply downloads the ZIP update and waits for Squirrel.Mac to accept
-the signed app before stopping backends. Only that apply flow requests install
-and relaunch. An ordinary quit does not install a pending download.
-Download or verification failures leave backends running.
+On Windows, the sideload app checks the registered App Installer source. Apply
+downloads the `.appinstaller` descriptor and stages the MSIX package before
+stopping app-owned backends, then hands off to Windows to register and relaunch
+the updated version. A detached waiter attempts automatic relaunch after the
+package version changes. A waiter-registration failure produces a manual-reopen
+warning.
+
+#### Background update pre-staging
+
+On Linux AppImage, macOS Squirrel/Zip, and Windows `.appinstaller` MSIX
+installs, Anakot pre-downloads and pre-stages available updates in the
+background by default while the app stays interactive, never restarting on its
+own. Once staging finishes, the update button switches from **Update now** to
+**Restart to update**. Microsoft Store installs and source checkouts do not use
+background pre-staging.
+
+To opt out (deferring download and staging until you click **Update now**),
+turn off **Settings → About → Prepare updates in the background**, or set
+`"backgroundPrestage": false` in `updates.json` inside the Desktop app's
+Electron `userData` folder (the setting defaults to `true` when omitted).
+
+On macOS, apply downloads the signed ZIP update and waits for Squirrel.Mac to
+accept the signed app before stopping backends. Only that apply
+flow requests install and relaunch. An ordinary quit does not install a pending
+download. Download or verification failures leave backends running.
+
+On Linux, AppImage builds check their channel feed (`releases/linux/<channel>/<channel>-linux{,-arm64}.yml`)
+through `electron-updater` (`AppImageUpdater`). Apply first checks that the
+AppImage's folder is writable; if it is not, Apply stops and asks you to download
+the new AppImage and replace the file yourself. Otherwise it downloads the update
+(a differential download against the AppImage's embedded blockmap when the feed
+entry lists its `blockMapSize`, else, or if that fails, the full image), stops app-owned
+backends, moves the new AppImage into the same folder, and relaunches into the
+new version (which, when it runs from its FUSE mount, unpacks its `agent-payload`
+into a new `$XDG_DATA_HOME/anakot/bundles/<version>-<commit>-<build time>/`
+directory and updates CLI links). A versioned file name such as
+`AnakotBundled-<version>-linux-x86_64.AppImage` gives way to the new version's
+file name, and the old file is removed once the new one is in place; a file name
+without a version number is kept.
+An ordinary quit does not install a pending download, and local builds without a
+baked feed URL are replaced externally.
 
 Store packages use the Store instead of either sideload feed. A broken or
 unavailable update check must not be interpreted as "already up to date."
 The application and its bundled base runtime update together; user data stays
 outside the package. See [Desktop installation](../user-guide/desktop.md#install).
+
+**Download sizes and update timing:** bundled updates split into network
+download time (which depends on your connection) and local verification/swap
+time. The sizes below are approximate and change between releases:
+
+- **macOS:** a fresh DMG install is ~948 MB, and choosing **Update** in the
+  app downloads the signed update ZIP (~983 MB in full). After the ZIP finishes
+  downloading, Squirrel.Mac unpack, code-signature verification, and bundle
+  swap take roughly **50 seconds** on Apple Silicon (measured on an M4 Mac)
+  before the app relaunches.
+- **Windows:** full per-architecture MSIX packages are ~1.89 GB (ARM64) to
+  ~2.86 GB (x64). Windows App Installer and the Microsoft Store download only
+  your host architecture and apply differential block updates between releases,
+  so incremental downloads are typically smaller than a fresh install, followed
+  by local package deployment.
+- **Linux (AppImage):** full AppImages are ~1.88 GiB (`x86_64`) and ~1.72 GiB
+  (`arm64`). In-app updates download only the changed blocks, using HTTP range
+  requests against the AppImage's embedded blockmap, when the feed entry lists
+  its `blockMapSize`; otherwise, or if that download fails, they fetch the full
+  image. Either is followed by the new build's payload copy under `$XDG_DATA_HOME/anakot/bundles/`
+  on its first FUSE-mounted launch.
 
 Stable and canary desktop bundles are separate applications. Installing canary
 does not replace stable, including on Windows with MSIX. Each application keeps
@@ -141,10 +205,11 @@ On Linux and macOS, `anakot update` stops every gateway running from this instal
 - The update prints one line naming what it paused (`⏸ Paused for the update: anakot-gateway.service`) and one when it is back (`▶ Restarted paused gateway(s): …`).
 - systemd units and launchd agents are stopped and started through systemd/launchd, so the service manager cannot restart them on old code mid-update. A gateway you started by hand (`anakot gateway run`) is drained and then started again in the background from the same command line and Anakot home; its output goes to `logs/gateway-update-resume.log` in that home instead of your terminal.
 - `/update` from chat survives the pause: when the update runs inside the gateway's own systemd unit, it first moves itself into a scope of its own. A prompt asked while the gateways are paused takes its default immediately, because no gateway can relay it.
-- The paused set is recorded in the Anakot home before the first stop. If the update is killed, the next `anakot` command (or `anakot update`) starts exactly those gateways again. A failed update that never changed the checkout restarts them on the old code. If the dependency sync fails after the checkout moved, they restart once a launch has synced the dependencies.
+- The paused set is recorded in the Anakot home before the first stop. If the update is killed, the next `anakot` command (or `anakot update`) starts exactly those gateways again. A failed update that never changed the checkout restarts them on the old code. If the dependency sync fails after the checkout moved, they restart on the new code with the previous dependencies (the ones a `anakot` command runs on while its sync keeps failing), and the update says so before restarting them. They stay on those dependencies until they restart, even after a later `anakot update` finishes the sync: run `anakot update` again, then `anakot gateway restart`.
 - A gateway the updater cannot stop through its supervisor (an s6 or custom systemd unit, `--external-supervisor`, a launchd job that started this update) is left running and refreshed after the update, as before.
 - `--no-gateway-restart` stops nothing; you manage the gateways.
-- The pause never blocks an update. If it cannot list, record or stop the gateways, it restarts anything it stopped, says so, and the update continues the way it did before the pause existed: gateways run through the swap and are restarted afterwards.
+- `anakot update --force` (Linux and macOS) skips the wait for in-flight work. Each gateway is stopped at once and prints one `⏹ <gateway>: stopped by --force, interrupting N unit(s): …` line naming the chat turns, cron jobs and background delegations it was running. Those are interrupted (background delegations as resumable) and its tool and background processes are stopped; a gateway still alive about 12 seconds later is killed, and the background processes it recorded are stopped for it (`⏹ <gateway>: also stopped N background process(es) it left behind`). The update then runs and the gateways start again on the new code as usual. If a stop still has not finished after the kill (a systemd stop job still running, or a process that survives SIGKILL), the update stops before changing the checkout and names the unit or PID to check; nothing is started behind that stop, and the next `anakot` command restarts the stopped gateways once it has finished.
+- The pause never blocks an update, apart from the unfinished `--force` stop above. If it cannot list, record or stop the gateways, it restarts anything it stopped, says so, and the update continues the way it did before the pause existed: gateways run through the swap and are restarted afterwards.
 
 Windows already paused its gateways before the update (they lock files the dependency sync replaces) and restarts them once the update completes, after the builds.
 
@@ -201,17 +266,19 @@ Sessions and messages created after the update are not in that snapshot.
 
 ### Why the gateway restart can take a while
 
-The restart is drain-first: the running gateway refuses new turns, then waits for in-flight work (chat turns, cron jobs, API runs) to finish before exiting, capped by `agent.restart_after_turn_timeout` (30 minutes by default) so a long-running job is never cut off mid-run. While that wait is in progress the updater prints, every 30 seconds, what the gateway is still holding for — for example:
+The restart happens when the gateway is idle: the running gateway keeps serving normally (new turns, background-process notices and background-subagent completions all still run) and exits at the first moment no work is in flight (chat turns, cron jobs, API runs, background subagents, notify-watched background processes). Live work is never interrupted on a timer: every `agent.restart_after_turn_timeout` seconds (30 minutes by default) the gateway logs a warning naming what it is still waiting on and keeps waiting; only a forced restart stops it. While that wait is in progress the updater prints, every 30 seconds, what the gateway is still holding for — for example:
 
 ```
   → anakot-gateway: draining (up to 1875s)...
-  ⏳ still draining — 1560s left before the forced restart
+  ⏳ still waiting for idle — 1560s left of this wait (live work is never interrupted; past it the gateway keeps its restart pending)
      waiting on 1 active work unit(s):
        • cron job 6ba19dab68df (nightly-scout) in external worker pid 573597, running 6m40s
-     finish or kill the work above to release the drain now; agent.restart_after_turn_timeout in config.yaml caps this wait
+     finish or kill the work above to restart now, or `anakot update --force` to stop it now
 ```
 
-Chat turns show their session key, model and current tool; cron jobs show the job id, name and the process running them (an external restart-safe worker on systemd installs, otherwise the gateway itself). `anakot gateway status` lists the same units while the gateway is draining. To stop waiting, finish or kill the listed work, or lower `agent.restart_after_turn_timeout` in `config.yaml` (`0` enters the forced drain immediately).
+Chat turns show their session key, model and current tool; cron jobs show the job id, name and the process running them (an external restart-safe worker on systemd installs, otherwise the gateway itself). `anakot gateway status` lists the same units while the gateway is draining. To stop waiting, finish or kill the listed work, or start the update with `anakot update --force`, which stops every gateway at once and interrupts that work (see [Gateway downtime during an update](#gateway-downtime-during-an-update)). A second `anakot update --force` cannot cut short an update that is already waiting: that update holds the update lock, so the second one is refused until it finishes.
+
+The updater's wait is bounded (the `draining (up to …)` figure), the work is not: when that wait runs out on a gateway that is still doing work, the updater and the gateway restart command leave it running and print one line naming what it is still doing. The gateway keeps its restart pending and exits at its first idle moment; its service (systemd, launchd or an external supervisor) then starts it on the new code, and the update's fleet check lists it as `restart pending`, not stale. A gateway started by hand with `gateway run` exits the same way and needs starting again. The pre-swap pause works the same way: it stops nothing that is still working and the update carries on without the pause.
 
 Wedged work does not hold the restart: a chat turn idle past `agent.gateway_timeout`, or a cron run older than the scheduler's in-flight allowance (`max(2 × the job's interval, cron.inflight_max_minutes)`, 30 minutes by default), is excluded from the wait and interrupted by the restart instead.
 
@@ -489,8 +556,9 @@ Follow any blocker diagnostic for the specific process and installation. Do
 not kill every process named Python or Anakot. Source updates and MSIX package
 replacement have different owners and shutdown requirements.
 
-The parser retains `--force` and `--force-venv` for Windows compatibility. They
-are not normal update instructions or a guarantee that an OS file lock can be
+On Windows, `--force` also lets the update proceed when another `anakot.exe` is
+detected, and `--force-venv` mutates the venv while other processes hold it.
+Neither is a normal update instruction or a guarantee that an OS file lock can be
 bypassed. Inspect `anakot update --plan`, the update log, and `anakot pm status`
 before retrying a failed update.
 
@@ -646,7 +714,9 @@ progress in its own window. Removal is never the default: a bare launch of
 `Anakot-Setup.exe` sets up or updates, never removes.
 
 For MSIX/Store, use Windows Settings → Apps → Installed apps. For macOS,
-quit Anakot and move its app bundle to Trash. Docker, Nix, and Termux use the
+quit Anakot and move the app for your channel to Trash: `Anakot Agent.app`
+(stable), `Anakot Agent Canary.app` (canary), or `Anakot.app` for a
+source-built desktop. Docker, Nix, and Termux use the
 same manager that installed them. Their package files are not removed by the
 source uninstaller. Data deletion is separate from package removal.
 

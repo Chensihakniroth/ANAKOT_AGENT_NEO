@@ -57,7 +57,7 @@ try {
     if ($null -eq $priorPath) { Remove-Item env:PYTHONPATH -ErrorAction SilentlyContinue } else { $env:PYTHONPATH = $priorPath }
     if ($null -eq $priorHome) { Remove-Item env:PYTHONHOME -ErrorAction SilentlyContinue } else { $env:PYTHONHOME = $priorHome }
 }
-# __ANAKOT_ACTIVATED (the sentinel repo scripts and the shebang prologue read)
+# __HERMES_ACTIVATED (the sentinel repo scripts and the shebang prologue read)
 # is part of the composed env, so it is saved and restored with the rest.
 $global:_anakotKeys = @($composed.PSObject.Properties.Name)
 $global:_anakotSaved = @{}

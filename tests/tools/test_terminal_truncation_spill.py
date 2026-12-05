@@ -13,7 +13,7 @@ from tools.terminal_tool import terminal_tool
 def small_cap(tmp_path, monkeypatch):
     monkeypatch.setenv("ANAKOT_HOME", str(tmp_path / ".anakot"))
     from anakot_constants import anakot_home_key
-    import tools.tool_output_limits as lim
+    import tools.results as lim
     monkeypatch.setattr(lim, "_cached_limits", {anakot_home_key(): {
         "max_bytes": 2000, "max_lines": 2000, "max_line_length": 2000,
     }})

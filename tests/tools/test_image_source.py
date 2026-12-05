@@ -26,8 +26,6 @@ CORRUPT_PNG = base64.b64decode(
 
 def _reload(monkeypatch, anakot_home: Path):
     monkeypatch.setenv("ANAKOT_HOME", str(anakot_home))
-    import anakot_constants
-    importlib.reload(anakot_constants)
     import tools.image_source as isrc
     importlib.reload(isrc)
     return isrc

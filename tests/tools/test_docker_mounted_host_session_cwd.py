@@ -19,8 +19,8 @@ When the registered cwd is the mounted host directory, both must land on
 import pytest
 
 import tools.terminal_tool as tt
-from tools.environments.base import BaseEnvironment
-from tools.environments.base_session_env import _wrap_command_script
+from terminal_backends.environment import BaseEnvironment
+from terminal_backends.environment_session_env import _wrap_command_script
 
 
 MNT = "/mnt/d/projects/app"
@@ -49,7 +49,7 @@ def _cd_line(cwd: str) -> str:
         snap_tmp_template="'/tmp/snap.XXXXXX'",
         passthrough_names=(),
         snapshot_ready=False,
-        cwd_marker="__ANAKOT_CWD__",
+        cwd_marker="__HERMES_CWD__",
     )
     return next(line for line in script.splitlines() if line.startswith("builtin cd -- "))
 

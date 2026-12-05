@@ -21,6 +21,7 @@ import os
 import subprocess
 
 from anakot_cli.main import _advertise_agent_env
+import pytest
 
 # Registry id — must stay in sync with huggingface.js agent-harnesses.ts.
 HARNESS_ID = "anakot-agent"
@@ -47,18 +48,19 @@ class TestWrapCommandAdvertisesHarness:
     """The shell-level export in BaseEnvironment._wrap_command."""
 
     def _wrap(self, command: str) -> str:
-        from tools.environments.local import LocalEnvironment
+        from terminal_backends.local import LocalEnvironment
 
         env = LocalEnvironment.__new__(LocalEnvironment)
         env._snapshot_ready = False
         env._session_id = "testsession0"
-        env._cwd_marker = "__ANAKOT_CWD_testsession0__"
+        env._cwd_marker = "__HERMES_CWD_testsession0__"
         env._snapshot_path = "/tmp/anakot-snap-testsession0.sh"
         env._snapshot_passthrough_names = set()
         return env._wrap_command(command, "/tmp")
 
 
 
+    @pytest.mark.platforms("posix")  # spawns a real POSIX bash; on Windows `bash` resolves to the WSL stub
     def test_shell_sets_default_and_preserves_outer(self):
         """Run the wrapped script through real bash both ways."""
         wrapped = self._wrap('echo "AI=$AI_AGENT ANAKOT=$ANAKOT_AGENT"')

@@ -23,10 +23,13 @@ export const isLinuxPlatform = (): boolean =>
 
 /** Globals the Anakot web server injects into the page it serves. */
 export interface BrowserHostGlobals {
-  __ANAKOT_AUTH_REQUIRED__?: boolean
-  __ANAKOT_BASE_PATH__?: string
-  __ANAKOT_DASHBOARD_PROFILE__?: string
-  __ANAKOT_UI_SURFACE__?: string
+  __HERMES_AUTH_REQUIRED__?: boolean
+  __HERMES_BASE_PATH__?: string
+  __HERMES_DASHBOARD_PROFILE__?: string
+  /** Where a visitor with no account signs up; its presence means nothing runs until they do
+   *  (lib/visitor-access.ts). Injected by the hosting that serves signed-out visitors. */
+  __HERMES_SIGN_UP_URL__?: string
+  __HERMES_UI_SURFACE__?: string
 }
 
 /**
@@ -35,7 +38,7 @@ export interface BrowserHostGlobals {
  * ANAKOT_HOME), which the browser host reads as `default`.
  */
 export function browserLaunchProfile(): string {
-  return String((window as Window & BrowserHostGlobals).__ANAKOT_DASHBOARD_PROFILE__ ?? '').trim()
+  return String((window as Window & BrowserHostGlobals).__HERMES_DASHBOARD_PROFILE__ ?? '').trim()
 }
 
 /** The profile a request that names none reaches: the one the server runs as, else `default`. */
@@ -53,7 +56,7 @@ export function browserLaunchProfileOrDefault(): string {
 export function hasBrowserHostBootstrap(): boolean {
   const win = window as Window & BrowserHostGlobals
 
-  return win.__ANAKOT_AUTH_REQUIRED__ === true || win.__ANAKOT_UI_SURFACE__ === 'webapp'
+  return win.__HERMES_AUTH_REQUIRED__ === true || win.__HERMES_UI_SURFACE__ === 'webapp'
 }
 
 /** Renderer host, independent of the OS or the gateway's connection mode. */

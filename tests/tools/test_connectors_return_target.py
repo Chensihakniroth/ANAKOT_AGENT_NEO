@@ -2,7 +2,7 @@
 
 The hosted connector gateway answers 400 ``invalid_value`` with
 ``values: [hermes-desktop, hermes-desktop-dev, portal]`` for anything else. Renaming it to
-``anakot-desktop`` broke the Capabilities-tab Connect button outright, while the agent path — which
+``hermes-desktop`` broke the Capabilities-tab Connect button outright, while the agent path — which
 sends no ``returnTo`` at all — kept working, so the regression looked surface-specific.
 """
 import pytest
