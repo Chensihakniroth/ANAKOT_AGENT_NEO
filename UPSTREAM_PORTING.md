@@ -311,9 +311,24 @@ are re-applied.
 
 ## Cycle tree for this scan
 
+The **current** cycle is landed (see the 2026-12-05 entry below); its tree is now `main`.
+
 | Item | Value |
 |------|-------|
-| Branch | `update/upstream-2026-11-16` |
+| Branch | `update/upstream-2026-12-04` @ `5cd2cbe62f` — **landed**, now `main` = `9faf103fa8` |
+| Worktree | `D:/School/PROJECT/anakot-next4` (promoted; the tree checks out in `anakot-agent-v2` too) |
+| Tip | regenerated onto `e9e4349ab6` (2026-12-03), rebranded, fork work re-applied |
+| Safety tags | `backup/pre-update-2026-12-04` -> `a6df9ebcd0`; `backup/pre-land-2026-12-05` -> `a6df9ebcd0` |
+
+The previous cycle below never finished — its branch was prepared as
+`update/upstream-2026-11-16-squashed` and `main` never took it, continuing instead from
+`93ce380b6e` with 6 unrelated commits. So the 2026-12-04 cycle is the fork's **first** landed
+regenerate, and this table is the first time it describes a finished tree rather than a room being
+prepared.
+
+| Previous (unfinished) cycle | Value |
+|------|-------|
+| Branch | `update/upstream-2026-11-16` @ `bffc057bc1` |
 | Worktree | `D:/School/PROJECT/anakot-next3` |
 | Tip | `be73ce8e76` — fresh `upstream/main`, pre-rebrand |
 | Safety tag | `backup/pre-update-2026-11-16` -> `c36521d908` (`main`) |
@@ -344,6 +359,40 @@ both trees as a conflict, and `--allow-unrelated-histories` scales the conflict 
 ---
 
 ## Porting log
+
+### 2026-12-05 — the cycle landed on `main` as a tree transfer
+
+`main` is now `9faf103fa8`, parent `a6df9ebcd0` (the previous main), tree
+`1ab23d06fc7f83f544a4b45deef57a91380b1393`. Verified by **object identity, not by eye**:
+`git diff --stat main update/upstream-2026-12-04` is empty and both `^{tree}` hashes resolve to the
+same object. Safety tag `backup/pre-land-2026-12-05` -> `a6df9ebcd0`.
+
+**A tree transfer, not a merge.** The cycle branch and `main` share no ancestor (fork-topology note
+above), so nothing a fast-forward could descend from exists, and a plain `git merge` conflicts on
+every path both trees hold. Built with plumbing instead: `commit-tree <tip^{tree}> -p <old-main>`,
+then move the ref and one `reset --hard`.
+
+**Single parent — forced, not preferred.** The documented landing form
+(`references/snapshot-fork-regenerate.md` § Landing the finished cycle) uses **two** parents so the
+tip becomes an ancestor and the fork gains a real merge base. It has a hard precondition: the second
+parent must be reachable off-machine, i.e. the cycle branch must already be pushed. The mandate here
+was **local-only** and `update/upstream-2026-12-04` is unpushed, so a two-parent commit would leave a
+repository that is broken for anyone who clones it. Local-only forces the single-parent form.
+**Consequence, recorded so the next cycle does not rediscover it: the fork still has no merge base**,
+so the next refresh is another regenerate and the code-health ratchets keep answering
+`no merge-base … pass --base`. Re-landing with two parents is one flag away *only* before a push;
+afterwards it is a `revert -m 1` and a re-land.
+
+**Still local.** `main` is one commit ahead of `origin/main` — a plain fast-forward, **no force
+needed**, because the transfer's parent is the old tip.
+
+**Verification.** Tree identity above is the load-bearing check. On tests: the previous cycle's one
+genuine branch-only failure (`tests/acp_adapter/test_gateway_submit_retry.py::…[False]`) **does not
+reproduce** — it passes on both the branch and `main`. `tests/anakot_cli/test_config.py`'s 3 failures
+are identical on `main`, i.e. pre-existing. The full suite was started and abandoned as impractical on
+this host: **8,991 files / ~66,144 tests** at 12 workers, with individual files taking 400–500 s
+(`test_hold_stream_exits.py` 516.9 s) — extrapolating to ~12 h. The operator validated the build by
+hand on the VM instead, which is the acceptance that counts here.
 
 ### 2026-12-05 — the wordmark treatment is now re-applied by `--apply`, not by a cherry-pick
 
