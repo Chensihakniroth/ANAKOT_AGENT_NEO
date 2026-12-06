@@ -109,6 +109,11 @@ Mark a cluster `PORTED (partial)` when only some surfaces were adapted, and reco
 
 ## Tracking table
 
+> **SUPERSEDED — do not triage these rows (2026-12-06).** All 70 rows below are from the
+> `eaac327f..9d94f822` window, which the 2026-12-04 regenerate onto `e9e4349ab6` brought into the tree
+> wholesale. Nothing here is outstanding work. Kept only as history; the live queue is the
+> `e9e4349ab6..upstream/main` window recorded in the porting log.
+
 Seeded from the 2026-11-13 scan — the newest commit of each behavioural cluster. Empty `Notes` means
 it has not been triaged yet.
 
@@ -188,6 +193,11 @@ it has not been triaged yet.
 ---
 
 ## Tracking table — 2026-11-16 window (9d94f822..be73ce8e76)
+
+> **SUPERSEDED — do not triage these rows (2026-12-06).** All 70 rows below are from the
+> `9d94f822..be73ce8e76` window, which the 2026-12-04 regenerate onto `e9e4349ab6` brought into the
+> tree wholesale. Nothing here is outstanding work. Kept only as history; the live queue is the
+> `e9e4349ab6..upstream/main` window recorded in the porting log.
 
 Seeded from the 2026-11-16 scan — the newest commit of each behavioural cluster in the
 `9d94f822..be73ce8e76` window. These are **disjoint** from the 2026-11-13 table above (that window was
@@ -269,6 +279,10 @@ Seeded from the 2026-11-16 scan — the newest commit of each behavioural cluste
 ---
 
 ## Fork-local commits (must survive every sync)
+
+> **INCOMPLETE — do not treat this list as the residue set (2026-12-06).** Only 17 of the ~43
+> fork-local commits are listed below. Derive the real residue from `git log 238ab19e..main` (as the
+> 2026-12-04 entry already says), not from this table.
 
 These 17 commits are Anakot v2's own work. A scripted regenerate drops all of them unless they
 are re-applied.
@@ -359,6 +373,47 @@ both trees as a conflict, and `--allow-unrelated-histories` scales the conflict 
 ---
 
 ## Porting log
+
+### 2026-12-06 — audit: divergence measured; the two seeded tables marked stale
+
+Re-measured the fork against upstream to answer "how far behind are we". No tree change, no port.
+
+- **Live tree:** `main` = `2f3cbea3a1`, running install (`gateway_state.json` argv). `main` == `origin/main`.
+- **Base confirmed:** the regenerate target `e9e4349ab6` (2026-12-04) still beats the head on
+  byte-identical blobs — `main ∩ e9e4349ab6` = **11,305** vs `main ∩ upstream/main` = **10,731**
+  (fork 28,993 blobs). No drift; the base is still the right window.
+- **Gap to head `7577f9d44f` (2026-12-05):** **1,154** commits (**1,139** non-merge) — the whole
+  backlog. Still **no merge base**, so the next refresh is another regenerate, not a merge.
+- **Window composition** (`e9e4349ab6..upstream/main`, non-merge): fix 547, chore 157, test 113,
+  feat 90, catalog 44, refactor 41, ci 19, docs 18, perf 16. By scope: desktop 371, plugin-catalog 79,
+  catalog 72, gateway 55, mcp 44, tools 24, serve 19, sessions 17, update 13, dashboard 11.
+- **Desktop delta:** 2,914 paths changed in the window; `apps/desktop/src` gains **194** files
+  (106 source + 88 tests) and loses 18 (tests only). Landed clusters: portal composer (mic button,
+  voice/dictation strips, attach + more menus, announcements, grow/voice-metrics), Agents settings page
+  (overview/sheets/collection/instructions/search-destinations), Settings home + page search + subview
+  tabs + local-models-section + System index, Messaging redesign, sidebar portal (disclosure/motion/
+  search/paging), page-breadcrumb/page-section, host-support hook. Cross-cutting: Bot Mode sections in
+  the Agents page and sidebar, animated right-side sheets, Codex 900K-context toggle, group-chat tool
+  calls under the reply, profile-archive download/streaming, `/mcp` picker, SSH detach-only lifecycle.
+- **What the fork actually owns** (`git diff --name-status -M e9e4349ab6 main`): 17,987 changed paths =
+  4,120 renames + 13,719 modified + 123 added + 25 deleted; of the modified, **13,529 are rename-only**
+  after reversing `anakot`→`hermes`, leaving **190 genuine fork edits**. So ~338 files are the fork's
+  whole delta. `apps/desktop/src`: 2,318 modified but only **25** differ beyond the rename;
+  `ui-tui/src` and `web/src`: **0** each (0 added as well) — the TUI and dashboard are 100% upstream.
+- **Consequence recorded:** the two seeded tracking tables (140 rows, 2026-11-13 + 2026-11-16 scans) and
+  the 17-row fork-local table are all superseded/incomplete and now carry a banner saying so. Triage
+  the `e9e4349ab6..upstream/main` window instead.
+- **Fork-only UI note:** the 2026-09 OpenCode-style TUI revamp is **not in the repo** — it lives as
+  data at `<ANAKOT_HOME>/skins/opencode.yaml`. A regenerate cannot drop it, but neither does it travel
+  to a fresh machine; back that file up with the profile.
+- **Known breakage, pre-existing (found while committing the audit):** the `pre-commit` → `lint desktop
+  app` job fails for **any** `.ts/.tsx` commit on this host. `pnpm exec oxlint` (1.94.0) refuses
+  `apps/desktop/oxlint.config.ts` with *"The `options.typeAware` option is only supported in the root
+  config"* — `oxlint.config.shared.mts` sets `options.typeAware` and every workspace config re-exports
+  it from a non-root file. Commits touching TS therefore need `--no-verify` until this is fixed, or the
+  job is re-pointed at a root config. Upstream may have already fixed it inside the missing window —
+  check before hand-patching `oxlint.config.shared.mts`, which is upstream-owned and would be reverted
+  by the next regenerate.
 
 ### 2026-12-05 — the cycle landed on `main` as a tree transfer
 
