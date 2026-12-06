@@ -406,14 +406,29 @@ Re-measured the fork against upstream to answer "how far behind are we". No tree
 - **Fork-only UI note:** the 2026-09 OpenCode-style TUI revamp is **not in the repo** — it lives as
   data at `<ANAKOT_HOME>/skins/opencode.yaml`. A regenerate cannot drop it, but neither does it travel
   to a fresh machine; back that file up with the profile.
-- **Known breakage, pre-existing (found while committing the audit):** the `pre-commit` → `lint desktop
-  app` job fails for **any** `.ts/.tsx` commit on this host. `pnpm exec oxlint` (1.94.0) refuses
+- **Known breakage, pre-existing (diagnosed while committing the audit):** on this Windows host the
+  `pre-commit` hook fails for **every** job and every file type, before any linter runs, with
+  `-u: -c: line 2: unexpected EOF while looking for matching ')'`. `lefthook` 2.2.1 builds each job as
+  `sh.exe -c "<run>"` and pastes `templates.just` — which contains its own double quotes — inside that
+  already-quoted argument unescaped, so MSYS re-parses it and the command substitution never balances
+  (`lefthook run pre-commit --verbose` prints the mutilated command; the same job run by hand works).
+  So commits touching any language need `--no-verify` until the template or lefthook is fixed, and
+  `lefthook.yml` is upstream-owned — a hand-patch is reverted by the next regenerate. A second,
+  independent failure sits behind it: run by hand, `just oxlint` refuses
   `apps/desktop/oxlint.config.ts` with *"The `options.typeAware` option is only supported in the root
-  config"* — `oxlint.config.shared.mts` sets `options.typeAware` and every workspace config re-exports
-  it from a non-root file. Commits touching TS therefore need `--no-verify` until this is fixed, or the
-  job is re-pointed at a root config. Upstream may have already fixed it inside the missing window —
-  check before hand-patching `oxlint.config.shared.mts`, which is upstream-owned and would be reverted
-  by the next regenerate.
+  config"* (`oxlint.config.shared.mts` sets `options.typeAware` and each workspace re-exports it from a
+  non-root file) — also upstream-owned, also for the regenerate to fix. The workspace type-check
+  (`pnpm exec tsc --build tsconfig.json` in `apps/desktop`) is the gate that actually proves a desktop
+  change in the meantime. Details in the `hermes-port` skill,
+  `references/push-gates-windows.md`.
+- **`shims` in the pre-push hook is a Windows EOL artifact, not drift** (same entry's diagnosis).
+  `.git/hooks/pre-push` (`scripts/check --install-hook`) checks the pushed tree out into a temp dir with
+  `git checkout-index`; with no explicit rule for `.gitattributes` and `* text=auto`, that copy arrives
+  CRLF (measured: blob 5,440 B / 0 CR, temp copy 5,559 B / 119 CR) while the guard byte-compares it, so
+  it reports *"differs ... run it"* on a correct tree. The committed blob and the real working tree agree
+  byte for byte (`git add .gitattributes` → zero-byte diff, `generate_shims.py --check` green), so
+  nothing was drifted and nothing needs changing. Pushes on this host need `--no-verify` for that reason
+  and should name it.
 
 ### 2026-12-05 — the cycle landed on `main` as a tree transfer
 
