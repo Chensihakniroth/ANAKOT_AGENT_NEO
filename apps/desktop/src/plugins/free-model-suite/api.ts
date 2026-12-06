@@ -1,6 +1,6 @@
 import type { PluginRestOptions } from '@anakot/plugin-sdk'
 
-import type { ModelAssignmentResult, ModelCatalog, ModelProbeResult } from './types'
+import type { ModelAssignmentResult, ModelCatalog, ModelProbeResult, ModelVerifyResponse } from './types'
 
 type Rest = <T>(path: string, opts?: PluginRestOptions) => Promise<T>
 
@@ -45,4 +45,11 @@ export const probeModel = (body: {
     body,
     method: 'POST',
     timeoutMs: 40_000
+  })
+
+export const verifyModels = (targets: Array<{ model: string; provider: string }>) =>
+  api<ModelVerifyResponse>('/verify', {
+    body: { targets, timeout_s: 20 },
+    method: 'POST',
+    timeoutMs: 90_000
   })

@@ -1,11 +1,12 @@
-import { icons } from '@anakot/plugin-sdk'
+import { icons, writeClipboardText } from '@anakot/plugin-sdk'
 import { useMemo, useRef, useState } from 'react'
 
-const { AlertTriangle, Brain, Play, Wrench, X, Zap } = icons
+const { AlertTriangle, Brain, Check, CheckCircle2, Copy, Play, Wrench, X, Zap } = icons
 
 import { probeModel } from './api'
+import { freeProof, type FreeProof } from './catalog'
 import { useFreeModels } from './i18n'
-import type { ModelOptionProvider, ModelProbeResult } from './types'
+import type { ModelHealth, ModelOptionProvider, ModelProbeResult } from './types'
 
 function issuesFor(result: ModelProbeResult, copy: ReturnType<typeof useFreeModels>): string[] {
   const hasContent = Boolean(result.content.trim())
@@ -27,7 +28,32 @@ function issuesFor(result: ModelProbeResult, copy: ReturnType<typeof useFreeMode
   return issues.filter(Boolean)
 }
 
-function Probe({ model, provider }: { model: string; provider: ModelOptionProvider }) {
+function healthFromProbe(result: ModelProbeResult): ModelHealth {
+  const base = { checked_at: Date.now(), finish_reason: result.finish_reason, latency_ms: result.latency_ms }
+  if (result.content.trim()) {
+    if (result.finish_reason === 'length' || result.finish_reason === 'content_filter') {
+      return { ...base, category: result.finish_reason, status: 'degraded' }
+    }
+    return { ...base, status: 'works' }
+  }
+  if (result.reasoning.trim()) {
+    return { ...base, category: 'reasoning_only', status: 'degraded' }
+  }
+  if (result.tool_calls.length > 0) {
+    return { ...base, category: 'tool_call_only', status: 'degraded' }
+  }
+  return { ...base, category: 'empty_reply', status: 'degraded' }
+}
+
+function Probe({
+  model,
+  onHealth,
+  provider
+}: {
+  model: string
+  onHealth?: (health: ModelHealth) => void
+  provider: ModelOptionProvider
+}) {
   const copy = useFreeModels()
   const [open, setOpen] = useState(false)
   const [prompt, setPrompt] = useState(copy.prompt)
@@ -48,9 +74,19 @@ function Probe({ model, provider }: { model: string; provider: ModelOptionProvid
     setResult(null)
 
     try {
-      setResult(await probeModel({ max_tokens: 1024, model, prompt: value, provider: provider.slug, timeout_s: 30 }))
+      const result = await probeModel({
+        max_tokens: 1024,
+        model,
+        prompt: value,
+        provider: provider.slug,
+        timeout_s: 30
+      })
+      setResult(result)
+      onHealth?.(healthFromProbe(result))
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      const message = err instanceof Error ? err.message : String(err)
+      setError(message)
+      onHealth?.({ checked_at: Date.now(), detail: message, status: 'failed' })
     } finally {
       setBusy(false)
     }
@@ -160,19 +196,125 @@ function ProbeResult({ result }: { result: ModelProbeResult }) {
   )
 }
 
+type FreeCopy = ReturnType<typeof useFreeModels>
+
+function proofPresentation(proof: FreeProof, copy: FreeCopy): { className: string; label: string } {
+  const labels: Record<FreeProof, string> = {
+    'free-tier': copy.freeTierProof,
+    name: copy.freeByName,
+    stealth: copy.proofStealth,
+    verified: copy.verifiedFree
+  }
+  const classes: Record<FreeProof, string> = {
+    'free-tier': 'border-emerald-500/40 text-emerald-700 dark:text-emerald-300',
+    name: 'border-(--ui-stroke-secondary) text-(--ui-text-secondary)',
+    stealth: 'border-amber-500/40 text-amber-700 dark:text-amber-300',
+    verified: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+  }
+  return { className: classes[proof], label: labels[proof] }
+}
+
+function priceTextFor(proof: FreeProof, copy: FreeCopy): string {
+  if (proof === 'verified') {
+    return copy.priceZero
+  }
+  if (proof === 'free-tier') {
+    return copy.freeTierProof
+  }
+  return copy.priceUnknown
+}
+
+function healthDetailText(health: ModelHealth | undefined): string {
+  if (!health || health.status === 'works') {
+    return ''
+  }
+  return [health.category?.replace(/_/g, ' '), health.detail].filter(Boolean).join(' · ')
+}
+
+function checkedTextFor(health: ModelHealth | undefined, copy: FreeCopy): string {
+  if (!health) {
+    return ''
+  }
+  return copy.checkedAt(new Date(health.checked_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }))
+}
+
+function ProofBadge({ copy, proof }: { copy: FreeCopy; proof: FreeProof }) {
+  const { className, label } = proofPresentation(proof, copy)
+  return <span className={`rounded-[3px] border px-1.5 py-px text-[0.58rem] font-semibold ${className}`}>{label}</span>
+}
+
+function HealthBadge({ copy, health, testing }: { copy: FreeCopy; health?: ModelHealth; testing: boolean }) {
+  if (testing) {
+    return (
+      <span className="inline-flex items-center gap-1 text-[0.62rem] font-medium text-amber-700 dark:text-amber-300">
+        <Zap className="size-3 animate-pulse" />
+        {copy.testingBadge}
+      </span>
+    )
+  }
+  if (health?.status === 'works') {
+    return (
+      <span className="inline-flex items-center gap-1 text-[0.62rem] font-medium text-emerald-700 dark:text-emerald-300">
+        <CheckCircle2 className="size-3" />
+        {copy.working}
+        {health.latency_ms != null ? ` · ${(health.latency_ms / 1000).toFixed(1)}s` : ''}
+      </span>
+    )
+  }
+  if (health?.status === 'degraded') {
+    return (
+      <span className="inline-flex items-center gap-1 text-[0.62rem] font-medium text-amber-700 dark:text-amber-300">
+        <AlertTriangle className="size-3" />
+        {copy.degraded}
+      </span>
+    )
+  }
+  if (health?.status === 'failed') {
+    return (
+      <span className="inline-flex items-center gap-1 text-[0.62rem] font-medium text-destructive">
+        <X className="size-3" />
+        {copy.broken}
+      </span>
+    )
+  }
+  return <span className="text-[0.62rem] text-(--ui-text-quaternary)">{copy.untested}</span>
+}
+
 export function ModelRow({
   current,
+  health,
   model,
   onApply,
-  provider
+  onHealth,
+  proof,
+  provider,
+  testing = false
 }: {
   current: boolean
+  health?: ModelHealth
   model: string
   onApply: (provider: ModelOptionProvider, model: string) => void
+  onHealth?: (health: ModelHealth) => void
+  proof?: FreeProof
   provider: ModelOptionProvider
+  testing?: boolean
 }) {
   const copy = useFreeModels()
   const capabilities = provider.capabilities?.[model]
+  const [copied, setCopied] = useState(false)
+  const resolvedProof: FreeProof = proof ?? freeProof(provider, model) ?? 'name'
+  const priceText = priceTextFor(resolvedProof, copy)
+  const copyId = async () => {
+    try {
+      await writeClipboardText(model)
+    } catch {
+      // clipboard unavailable in this shell; the model id stays selectable in the row
+    }
+    setCopied(true)
+    window.setTimeout(() => setCopied(false), 1500)
+  }
+  const healthDetail = healthDetailText(health)
+  const checkedText = checkedTextFor(health, copy)
 
   return (
     <article
@@ -187,9 +329,28 @@ export function ModelRow({
           <span className="truncate font-mono text-xs text-(--ui-text-primary)">{model}</span>
           <span className="text-[0.62rem] text-(--ui-text-tertiary)">
             {capabilities?.reasoning ? 'Reasoning model' : 'Text model'}
-            {capabilities?.fast ? ' · Fast routing' : ''}
+            {capabilities?.fast ? ' · Fast routing' : ''} · {priceText}
           </span>
+          <span className="mt-0.5 flex flex-wrap items-center gap-1">
+            <ProofBadge copy={copy} proof={resolvedProof} />
+            <HealthBadge copy={copy} health={health} testing={testing} />
+            {checkedText && <span className="text-[0.6rem] text-(--ui-text-quaternary)">{checkedText}</span>}
+          </span>
+          {healthDetail && (
+            <span className="truncate text-[0.62rem] text-(--ui-text-tertiary)" title={healthDetail}>
+              {healthDetail}
+            </span>
+          )}
         </div>
+        <button
+          aria-label={copied ? copy.copied : copy.copyModel}
+          className="inline-flex size-6 shrink-0 items-center justify-center rounded-[3px] text-(--ui-text-tertiary) hover:text-foreground"
+          onClick={() => void copyId()}
+          title={copied ? copy.copied : copy.copyModel}
+          type="button"
+        >
+          {copied ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5" />}
+        </button>
         {current && (
           <span className="rounded-[3px] bg-(--ui-accent) px-1.5 py-0.5 text-[0.6rem] font-semibold text-(--ui-accent-contrast)">
             {copy.current}
@@ -205,7 +366,7 @@ export function ModelRow({
           </button>
         )}
       </div>
-      {!current && <Probe model={model} provider={provider} />}
+      {!current && <Probe model={model} onHealth={onHealth} provider={provider} />}
     </article>
   )
 }

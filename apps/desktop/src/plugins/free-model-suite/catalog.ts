@@ -1,4 +1,4 @@
-import type { ModelOptionProvider } from './types'
+import type { ModelHealth, ModelOptionProvider, ModelPricing } from './types'
 
 /**
  * A provider's unnamed preview SKU — free by naming convention, here today and gone tomorrow.
@@ -10,9 +10,25 @@ const STEALTH_PREFIX = 'stealth/'
 /** Section id of the cross-provider stealth section. */
 const STEALTH_ID = 'stealth'
 
+export type FreeProof = 'verified' | 'free-tier' | 'name' | 'stealth'
+
 export interface FreeModelEntry {
   model: string
+  proof: FreeProof
   provider: ModelOptionProvider
+}
+
+export interface FreeModelFilterOptions {
+  /** Health results keyed `${providerSlug}:${model}` from batch/single probes. */
+  health?: Readonly<Record<string, ModelHealth>>
+  /** Only keep models whose latest probe actually answered cleanly. */
+  requireWorking?: boolean
+  /** Only keep entries with one of these free proofs. */
+  proofs?: readonly FreeProof[]
+}
+
+export function healthKey(providerSlug: string, model: string): string {
+  return `${providerSlug}:${model}`
 }
 
 export interface FreeModelGroup {
@@ -35,19 +51,62 @@ export function isStealthModel(model: string): boolean {
   return model.trim().toLowerCase().startsWith(STEALTH_PREFIX)
 }
 
-export function isModelFree(provider: ModelOptionProvider, model: string): boolean {
-  const pricing = provider.pricing?.[model]
-  const normalized = model.toLowerCase()
+function priceValue(raw: string | null | undefined): number | null {
+  if (!raw) {
+    return null
+  }
+  const text = raw.trim()
+  if (!text.startsWith('$')) {
+    return null
+  }
+  const value = Number.parseFloat(text.slice(1).replace(/,/g, ''))
+  return Number.isFinite(value) ? value : null
+}
 
-  return Boolean(
-    pricing?.free ||
-      normalized.endsWith(':free') ||
-      normalized.endsWith('-free') ||
-      // Unpriced by design, so the tier partition parks a stealth SKU in `unavailable_models`. The
-      // name is the only signal it has, and the codebase already trusts it everywhere else.
-      isStealthModel(model) ||
-      (provider.free_tier && !provider.unavailable_models?.includes(model))
-  )
+/** True when the provider's own pricing row charges for this model. That always
+ * vetoes a free claim — a name marker or tier flag can never override a price. */
+export function hasPaidPricing(pricing: ModelPricing | undefined): boolean {
+  if (!pricing) {
+    return false
+  }
+  const input = priceValue(pricing.input)
+  const output = priceValue(pricing.output)
+  const cache = priceValue(pricing.cache)
+  return (input !== null && input > 0) || (output !== null && output > 0) || (cache !== null && cache > 0)
+}
+
+/**
+ * How we know a model is free — strongest evidence first:
+ * - `verified`: provider pricing says $0 (backend computes this from raw prices)
+ * - `stealth`: unpriced preview SKU; the codebase-wide `stealth/` convention is
+ *   the only signal, so it stays labelled unverified, never "verified"
+ * - `free-tier`: Nous entitlement says this account may use it ($0 on that tier)
+ * - `name`: provider's own `:free` / `-free` SKU marker, no pricing row either way
+ * Returns null when not free. Any positive price vetoes every signal above.
+ */
+export function freeProof(provider: ModelOptionProvider, model: string): FreeProof | null {
+  const pricing = provider.pricing?.[model]
+  if (hasPaidPricing(pricing)) {
+    return null
+  }
+  if (pricing?.free) {
+    return 'verified'
+  }
+  if (isStealthModel(model)) {
+    return 'stealth'
+  }
+  if (provider.free_tier && !provider.unavailable_models?.includes(model)) {
+    return 'free-tier'
+  }
+  const normalized = model.toLowerCase()
+  if (normalized.endsWith(':free') || normalized.endsWith('-free')) {
+    return 'name'
+  }
+  return null
+}
+
+export function isModelFree(provider: ModelOptionProvider, model: string): boolean {
+  return freeProof(provider, model) !== null
 }
 
 function entryMatches(entry: FreeModelEntry, terms: string[]): boolean {
@@ -65,7 +124,8 @@ function entryMatches(entry: FreeModelEntry, terms: string[]): boolean {
 export function filterFreeModelGroups(
   providers: readonly ModelOptionProvider[],
   search = '',
-  stealthLabel = 'Stealth'
+  stealthLabel = 'Stealth',
+  options: FreeModelFilterOptions = {}
 ): FreeModelGroup[] {
   const query = search.trim().toLowerCase()
   const terms = query ? query.split(/\s+/) : []
@@ -78,8 +138,17 @@ export function filterFreeModelGroups(
     }
 
     const entries = (provider.models ?? [])
-      .filter(model => isModelFree(provider, model))
-      .map(model => ({ model, provider }))
+      .map(model => {
+        const proof = freeProof(provider, model)
+        return proof ? { model, proof, provider } : null
+      })
+      .filter((entry): entry is FreeModelEntry => entry !== null)
+      .filter(entry => !options.proofs || options.proofs.includes(entry.proof))
+      .filter(
+        entry =>
+          !options.requireWorking || options.health?.[healthKey(entry.provider.slug, entry.model)]?.status === 'works'
+      )
+      .sort((a, b) => a.model.localeCompare(b.model))
 
     if (!entries.length) {
       continue
@@ -101,11 +170,10 @@ export function filterFreeModelGroups(
     }
   }
 
+  stealth.sort((a, b) => a.model.localeCompare(b.model))
+
   const sections = stealth.length
-    ? [
-        { entries: stealth, freeTier: false, id: STEALTH_ID, label: stealthLabel, slug: '', stealth: true },
-        ...groups
-      ]
+    ? [{ entries: stealth, freeTier: false, id: STEALTH_ID, label: stealthLabel, slug: '', stealth: true }, ...groups]
     : groups
 
   if (!terms.length) {
@@ -119,4 +187,8 @@ export function filterFreeModelGroups(
 
 export function freeModelCount(groups: readonly FreeModelGroup[]): number {
   return groups.reduce((total, group) => total + group.entries.length, 0)
+}
+
+export function flattenFreeModelGroups(groups: readonly FreeModelGroup[]): FreeModelEntry[] {
+  return groups.flatMap(group => group.entries)
 }

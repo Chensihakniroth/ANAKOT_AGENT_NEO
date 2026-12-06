@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { filterFreeModelGroups, freeModelCount, isModelFree, isStealthModel } from './catalog'
+import {
+  filterFreeModelGroups,
+  flattenFreeModelGroups,
+  freeModelCount,
+  freeProof,
+  isModelFree,
+  isStealthModel
+} from './catalog'
 import type { ModelOptionProvider } from './types'
 
 function provider(overrides: Partial<ModelOptionProvider> = {}): ModelOptionProvider {
@@ -45,6 +52,35 @@ describe('free-model classification', () => {
     expect(isStealthModel('Stealth/SPACE-BUNNY-ALPHA')).toBe(true)
     expect(isStealthModel('nightshade/stealth-thing')).toBe(false)
     expect(isModelFree(nous, 'stealth/space-bunny-alpha')).toBe(true)
+  })
+
+  it('lets a positive provider price veto every free signal', () => {
+    const paidStealth = provider({
+      pricing: { 'stealth/bad': { input: '$1.00', output: 'free', free: false } }
+    })
+    expect(freeProof(paidStealth, 'stealth/bad')).toBeNull()
+    expect(isModelFree(paidStealth, 'stealth/bad')).toBe(false)
+
+    const paidNamed = provider({
+      pricing: { 'vendor/model:free': { input: 'free', output: '$2.50', free: false } }
+    })
+    expect(freeProof(paidNamed, 'vendor/model:free')).toBeNull()
+
+    const paidTier = provider({
+      free_tier: true,
+      models: ['vendor/model'],
+      pricing: { 'vendor/model': { cache: '$0.10', input: 'free', output: 'free', free: true } }
+    })
+    expect(freeProof(paidTier, 'vendor/model')).toBeNull()
+  })
+
+  it('reports the proof tier behind each free claim', () => {
+    expect(freeProof(provider({ pricing: { m: { input: 'free', output: 'free', free: true } } }), 'm')).toBe('verified')
+    expect(freeProof(provider({ free_tier: true, models: ['m'] }), 'm')).toBe('free-tier')
+    expect(freeProof(provider(), 'vendor/model:free')).toBe('name')
+    expect(
+      freeProof(provider({ pricing: { 'stealth/x': { input: '?', output: '?', free: false } } }), 'stealth/x')
+    ).toBe('stealth')
   })
 })
 
@@ -109,5 +145,45 @@ describe('catalog filtering', () => {
 
     expect(groups.map(group => group.id)).toEqual(['nous'])
     expect(freeModelCount(groups)).toBe(1)
+  })
+
+  it('keeps only probe-verified-working models when requireWorking is set', () => {
+    const health = {
+      'provider:good:free': { checked_at: 1, status: 'works' as const },
+      'provider:bad:free': { checked_at: 1, detail: 'boom', status: 'failed' as const }
+    }
+    const groups = filterFreeModelGroups(
+      [provider({ models: ['bad:free', 'good:free', 'untested:free'] })],
+      '',
+      'Stealth',
+      { health, requireWorking: true }
+    )
+
+    expect(flattenFreeModelGroups(groups).map(entry => entry.model)).toEqual(['good:free'])
+  })
+
+  it('filters by proof tier and sorts entries by model id', () => {
+    const groups = filterFreeModelGroups(
+      [
+        provider({
+          models: ['zeta:free', 'alpha:free', 'stealth/one'],
+          pricing: { 'alpha:free': { input: 'free', output: 'free', free: true } }
+        })
+      ],
+      '',
+      'Stealth',
+      { proofs: ['verified'] }
+    )
+
+    expect(groups.map(group => group.id)).toEqual(['provider'])
+    expect(groups[0].entries.map(entry => [entry.model, entry.proof])).toEqual([['alpha:free', 'verified']])
+
+    const all = filterFreeModelGroups([
+      provider({
+        models: ['zeta:free', 'alpha:free'],
+        pricing: { 'alpha:free': { input: 'free', output: 'free', free: true } }
+      })
+    ])
+    expect(all[0].entries.map(entry => entry.model)).toEqual(['alpha:free', 'zeta:free'])
   })
 })
