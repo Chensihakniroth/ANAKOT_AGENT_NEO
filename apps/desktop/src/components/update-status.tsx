@@ -109,6 +109,10 @@ function availableLine(
     return rollback(back)
   }
 
+  if (status?.desktopStale) {
+    return u.desktopRebuildReady
+  }
+
   return behind > 0 ? u.updateReady(behind) : u.updateReadyUnknown
 }
 
@@ -159,7 +163,15 @@ function ordinaryUpdateStatus({
   }
 
   if (applying) {
-    return { applying, line: u.installing, prestaging: false, readyToRestart: false, supported, tone: 'available', updateAvailable }
+    return {
+      applying,
+      line: u.installing,
+      prestaging: false,
+      readyToRestart: false,
+      supported,
+      tone: 'available',
+      updateAvailable
+    }
   }
 
   if (updateAvailable) {

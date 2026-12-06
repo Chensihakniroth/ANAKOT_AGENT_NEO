@@ -209,6 +209,7 @@ export const zhHantBoot = {
     tapCheck: '點選「立即檢查」以尋找更新。',
     updateReady: count => `新更新已就緒（包含 ${count} 項變更）。`,
     updateReadyUnknown: '新更新已就緒。',
+    desktopRebuildReady: '桌面應用重建已就緒。',
     lastChecked: age => `上次檢查：${age}`,
     never: '從未',
     justNow: '剛剛',

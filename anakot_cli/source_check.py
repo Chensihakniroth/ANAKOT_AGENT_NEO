@@ -26,6 +26,16 @@ _UPDATE_CHECK_CACHE_SECONDS = 24 * 3600
 _UPDATE_CHECK_FAILURE_CACHE_SECONDS = 3600
 _RUNTIME_LOOKUP_SECONDS = 8.0
 
+# The packaged desktop app's build inputs, mirrored from the desktop product's
+# freshness-receipt list (`productInputs("desktop")` in scripts/build/freshness.mjs).
+# A packaged app built before HEAD only needs a rebuild when one of these moved
+# since its baked stamp; commits touching nothing here leave it reusable.
+_DESKTOP_INPUT_PATHS = (
+    "apps/desktop", "apps/shared", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml",
+    ".npmrc", "pm/lock.json", "scripts/build", "scripts/generate-icons.mjs",
+    "scripts/generate_icons.py", "assets", "pyproject.toml", "uv.lock",
+)
+
 
 def _quiet(fn, default=None):
     try:
@@ -124,9 +134,9 @@ def _git_ok(args: list[str], **kw) -> bool:
     return result is not None and result.returncode == 0
 
 
-def _git_count(args: list[str], *, cwd: Path) -> Optional[int]:
+def _git_count(args: list[str], *, cwd: Path, git: str = "git") -> Optional[int]:
     """``int`` of a successful ``git rev-list --count``-style command, else None."""
-    result = _git_run(args, cwd=cwd)
+    result = _git_run(args, cwd=cwd, git=git)
     if result is not None and result.returncode == 0:
         return _quiet(lambda: int(result.stdout.strip()))
     return None
@@ -577,6 +587,40 @@ def _unhealable_reason(co: _Checkout, branch: str) -> Optional[str]:
     return "unmerged"  # Unknown merge state keeps the branch.
 
 
+def _packaged_desktop_baked_sha(co: _Checkout) -> Optional[str]:
+    """The commit the packaged desktop app was built from, or None when there is
+    no packaged app (source-mode launch) or its stamp cannot be read. The stamp
+    is display/boot data for every other reader; the update check is the one
+    place that also needs it as a decision input (see ``_desktop_rebuild_stale``).
+    """
+    if co.embedded:
+        return None
+    from anakot_cli.main_desktop import _packaged_resources_dir
+    from anakot_cli.steward import read_install_stamp
+
+    resources = _quiet(lambda: _packaged_resources_dir(co.root / "apps" / "desktop"))
+    if resources is None:
+        return None
+    stamp = _quiet(lambda: read_install_stamp(resources)) or {}
+    commit = stamp.get("commit") if isinstance(stamp, dict) else None
+    return commit if _is_full_sha(commit) else None
+
+
+def _desktop_rebuild_stale(co: _Checkout, baked: Optional[str]) -> bool:
+    """True when the checkout is current but the packaged desktop app is not: it
+    was built from ``baked``, and desktop build inputs changed between there and
+    HEAD. Committed drift only — uncommitted input drift is the completion
+    tail's freshness receipt to judge, and it only runs once an update triggers.
+    An unreadable count cannot prove the inputs unchanged, so it stays stale.
+    """
+    if co.embedded or not co.head or not baked or baked == co.head:
+        return False
+    count = _git_count(
+        ["rev-list", "--count", f"{baked}..{co.head}", "--", *_DESKTOP_INPUT_PATHS],
+        cwd=co.root, git=co.git)
+    return count is None or count > 0
+
+
 def _behind_count(co: _Checkout, target: str) -> tuple[int, list[dict]]:
     """``(behind, commits)`` for ``target``: local ancestry first, then the GitHub compare API."""
     if co.head == target or (_commit_is_local(co, target) and _git_ok(
@@ -662,6 +706,7 @@ def check_for_updates(*, install_root: Path | None = None, home: Path | None = N
     channel = resolve_update_channel(channel_config, root) if channel is None else validate_name(channel)
     forward_only = rides_default_channel(channel_record(channel_config, root), channel, root)
     co = _read_checkout(root, _installed_git(git), embedded)
+    baked_desktop = _packaged_desktop_baked_sha(co)
     desktop_config = _read_json(branch_config_path) if branch_config_path else None
     configured_branch = _configured_branch(desktop_config)
     selected_branch = branch or configured_branch or _checked_out_branch(co.current_branch, "main")
@@ -672,7 +717,7 @@ def check_for_updates(*, install_root: Path | None = None, home: Path | None = N
         result["branch"] = selected_branch
     identity = {"root": str(root), "home": str(home), "head": co.head, "origin": co.origin, "branch": selected_branch,
                 "channel": channel, "embedded": embedded, "branchOverride": branch is not None, "channelProtocol": 3,
-                "forwardOnly": forward_only}
+                "forwardOnly": forward_only, "packagedDesktop": baked_desktop}
     cache_file = Path(cache_path) if cache_path is not None else home / "source-checks" / f"{install_id(root)}.json"
     now = time.time()
     cached = None if force else _cached_status(cache_file, identity, now)
@@ -695,6 +740,14 @@ def check_for_updates(*, install_root: Path | None = None, home: Path | None = N
         heal = branch_config_path and not branch and configured_branch == selected_branch
         _check_branch(result, co, selected_branch,
                       heal=(branch_config_path, desktop_config) if heal else None)
+    # HEAD == target says nothing about the packaged GUI: when it was built from
+    # an older commit whose desktop inputs have since changed, an update is
+    # still owed — the completion tail rebuilds/repacks it. Behind stays 0:
+    # no source commit is missing, only the bundle is.
+    if "error" not in result and result.get("behind") == 0 and _desktop_rebuild_stale(co, baked_desktop):
+        result.update(updateAvailable=True, desktopStale=True, packagedSha=baked_desktop,
+                      message="The packaged desktop app was built from an older commit — "
+                              "updating rebuilds it at this version.")
     _write_cache(cache_file, identity, now, result)
     if result.get("channel"):
         _hold_refused_release(result, co, home)

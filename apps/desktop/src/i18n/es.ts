@@ -4279,6 +4279,7 @@ export const esOverrides = {
     updateReady: count =>
       `Hay una actualización lista (${count} ${count === 1 ? 'cambio incluido' : 'cambios incluidos'}).`,
     updateReadyUnknown: 'Hay una nueva actualización lista.',
+    desktopRebuildReady: 'La reconstrucción de la app de escritorio está lista.',
     lastChecked: age => `Última comprobación ${age}`,
     justNowSuffix: ' · ahora mismo',
     never: 'nunca',

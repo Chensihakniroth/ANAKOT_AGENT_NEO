@@ -200,6 +200,14 @@ describe('deriveUpdateStatus', () => {
     expect(unknown.updateAvailable).toBe(true)
   })
 
+  it('stale packaged desktop app offers a rebuild even at behind 0', () => {
+    const stale = derive({ supported: true, behind: 0, updateAvailable: true, desktopStale: true })
+
+    expect(stale.line).toBe(en.updates.desktopRebuildReady)
+    expect(stale.updateAvailable).toBe(true)
+    expect(stale.tone).toBe('available')
+  })
+
   it('up to date: idle tone with the latest-version line', () => {
     const view = derive({ supported: true, behind: 0 })
 
@@ -256,7 +264,10 @@ describe('deriveUpdateStatus', () => {
     $backendUpdateStatus.set({ supported: true, error: 'backend-check-failed' })
 
     const { unmount } = render(
-      <UpdateStatusCard target="backend" version={{ appVersion: '0.19.0', bundleSwapPending: true } as DesktopVersionInfo} />
+      <UpdateStatusCard
+        target="backend"
+        version={{ appVersion: '0.19.0', bundleSwapPending: true } as DesktopVersionInfo}
+      />
     )
 
     expect(screen.getByText(en.updates.cantReach)).toBeTruthy()

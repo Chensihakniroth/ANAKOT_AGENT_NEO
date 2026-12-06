@@ -2888,6 +2888,7 @@ export const jaOverrides = {
     tapCheck: '更新を探すには「今すぐ確認」を押してください。',
     updateReady: count => `新しい更新の準備ができました (${count} 件の変更を含みます)。`,
     updateReadyUnknown: '新しい更新の準備ができました。',
+    desktopRebuildReady: 'デスクトップアプリの再ビルド準備完了。',
     lastChecked: age => `前回確認: ${age}`,
     never: '未確認',
     justNow: 'たった今',

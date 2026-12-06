@@ -245,6 +245,8 @@ def print_fast_version_info(*, check_updates: bool = True) -> None:
         elif behind and behind > 0:
             commits_word = "commit" if behind == 1 else "commits"
             print(f"Update available: {behind} {commits_word} behind — run '{recommended_update_command()}'")
+        elif status.get("desktopStale"):
+            print(f"Desktop app rebuild available — run '{recommended_update_command()}'")
         elif behind == 0:
             print("Up to date")
     except (Exception, ConfigBackendUnavailable):  # health: allow BLE001 S110 -- status is optional here (the outage is a SystemExit)

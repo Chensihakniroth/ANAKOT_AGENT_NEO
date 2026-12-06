@@ -4287,6 +4287,7 @@ export const deOverrides = {
     tapCheck: 'Tippen Sie auf „Jetzt prüfen“, um nach Updates zu suchen.',
     updateReady: count => `Ein neues Update ist bereit (${count} Änderung${count === 1 ? '' : 'en'} enthalten).`,
     updateReadyUnknown: 'Ein neues Update ist bereit.',
+    desktopRebuildReady: 'Neubau der Desktop-App ist bereit.',
     lastChecked: age => `Zuletzt geprüft ${age}`,
     justNowSuffix: ' · gerade eben',
     never: 'nie',

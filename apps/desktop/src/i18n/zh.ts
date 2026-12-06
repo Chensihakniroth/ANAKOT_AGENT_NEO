@@ -3804,6 +3804,7 @@ export const zhOverrides = {
     tapCheck: '点击“立即检查”以查找更新。',
     updateReady: count => `新更新已就绪（包含 ${count} 项变更）。`,
     updateReadyUnknown: '新更新已就绪。',
+    desktopRebuildReady: '桌面应用重建已就绪。',
     availableBodyRelease: (tag: string) => `版本 ${tag} 已可安装。`,
     lastChecked: age => `上次检查 ${age}`,
     never: '从未',

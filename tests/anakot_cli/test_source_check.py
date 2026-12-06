@@ -184,6 +184,78 @@ def test_counts_are_honest_without_fetch(installation, tip_kind, compare, expect
         assert requests == ["/repos/fixture/fork/commits/main"]
 
 
+def _packaged_stamp(root, sha):
+    import sys
+
+    desktop = root / "apps" / "desktop"
+    if sys.platform == "darwin":
+        exe = desktop / "release" / "mac" / "Anakot.app" / "Contents" / "MacOS" / "Anakot"
+        resources = exe.parent.parent / "Resources"
+    elif sys.platform == "win32":
+        exe = desktop / "release" / "win-unpacked" / "Anakot.exe"
+        resources = exe.parent / "resources"
+    else:
+        exe = desktop / "release" / "linux-unpacked" / "anakot"
+        resources = exe.parent / "resources"
+    exe.parent.mkdir(parents=True, exist_ok=True)
+    exe.write_bytes(b"")
+    resources.mkdir(parents=True, exist_ok=True)
+    (resources / "install-stamp.json").write_text(json.dumps({"commit": sha}))
+
+
+def test_packaged_desktop_stale_when_desktop_inputs_changed_since_stamp(installation):
+    from anakot_cli.source_check import check_for_updates
+
+    root, _linked, home, base, _head, responses, _requests, git = installation
+    _packaged_stamp(root, base)
+    changed = root / "apps" / "desktop" / "src.txt"
+    changed.parent.mkdir(parents=True, exist_ok=True)
+    changed.write_text("ui change")
+    git("add", "apps/desktop/src.txt")
+    git("commit", "-m", "desktop change")
+    tip = git("rev-parse", "HEAD")
+    responses["/repos/fixture/fork/commits/main"] = (200, tip)
+
+    status = check_for_updates(install_root=root, home=home, force=True)
+
+    assert status["behind"] == 0
+    assert status["updateAvailable"] is True
+    assert status["desktopStale"] is True
+    assert status["packagedSha"] == base
+
+
+def test_packaged_desktop_not_stale_when_only_non_desktop_commits_moved(installation):
+    from anakot_cli.source_check import check_for_updates
+
+    root, _linked, home, base, _head, responses, _requests, git = installation
+    _packaged_stamp(root, base)
+    (root / "notes.txt").write_text("not a desktop input")
+    git("add", "notes.txt")
+    git("commit", "-m", "notes change")
+    tip = git("rev-parse", "HEAD")
+    responses["/repos/fixture/fork/commits/main"] = (200, tip)
+
+    status = check_for_updates(install_root=root, home=home, force=True)
+
+    assert status["behind"] == 0
+    assert status["updateAvailable"] is False
+    assert not status.get("desktopStale")
+
+
+def test_packaged_desktop_at_head_is_not_stale(installation):
+    from anakot_cli.source_check import check_for_updates
+
+    root, _linked, home, _base, head, responses, _requests, _git = installation
+    _packaged_stamp(root, head)
+    responses["/repos/fixture/fork/commits/main"] = (200, head)
+
+    status = check_for_updates(install_root=root, home=home, force=True)
+
+    assert status["behind"] == 0
+    assert status["updateAvailable"] is False
+    assert not status.get("desktopStale")
+
+
 def test_cache_force_expiry_and_passive_opt_out(installation, monkeypatch):
     from anakot_cli import source_check
     root, _linked, home, _base, head, responses, requests, git = installation

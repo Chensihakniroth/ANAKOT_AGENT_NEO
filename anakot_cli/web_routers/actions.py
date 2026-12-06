@@ -355,6 +355,10 @@ async def check_anakot_update(force: bool = False, profile: Optional[str] = None
         payload.update(held=status["held"], source_version=version,
                        message=f"This build is newer than {_source_release_label(status)}, which predates the gateway "
                                "runtime its sessions use. It stays on this build until a newer release ships.")
+    elif behind == 0 and status.get("desktopStale"):
+        payload.update(update_available=True, desktop_stale=True, packaged_sha=status.get("packagedSha"),
+                       message=status.get("message")
+                       or "The packaged desktop app needs a rebuild at this version.")
     elif behind == 0:
         payload["message"] = "You're on the latest version."
     else:

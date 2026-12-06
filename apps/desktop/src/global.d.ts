@@ -678,7 +678,10 @@ declare global {
       }) => Promise<PreviewSigninsResult>
       // P2-7: the per-profile imported-sign-ins record + cookie jar live in Electron main (userData),
       // so the renderer's local profile rename/delete flow signals main to move/clear them.
-      migratePreviewSigninsForProfile?: (request: { oldProfile: string; newProfile: string }) => Promise<{ ok: boolean }>
+      migratePreviewSigninsForProfile?: (request: {
+        oldProfile: string
+        newProfile: string
+      }) => Promise<{ ok: boolean }>
       dropPreviewSigninsForProfile?: (request: { profile: string }) => Promise<{ ok: boolean }>
       setActiveConnectionRoute?: (
         route: {
@@ -1049,6 +1052,10 @@ export interface DesktopUpdateStatus {
   /** Which mechanism owns updates for this install (see electron/updater). */
   mechanism?: UpdaterMechanismClient
   updateAvailable?: boolean
+  /** Source check only: packaged desktop app built from an older commit with
+   *  desktop inputs changed since; updating rebuilds it (behind stays 0). */
+  desktopStale?: boolean
+  packagedSha?: string
   /** Version already downloaded/staged in the background and ready for immediate restart. */
   preparedVersion?: string
   /** Current background pre-stage lifecycle state for packaged updates. */

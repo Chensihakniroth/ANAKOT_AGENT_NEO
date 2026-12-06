@@ -3142,6 +3142,7 @@ export const ruOverrides = {
     updateReady: count =>
       `Готово новое обновление (включено ${count} ${RU_PLURAL(count, 'изменение', 'изменения', 'изменений')}).`,
     updateReadyUnknown: 'Готово новое обновление.',
+    desktopRebuildReady: 'Готова переборка приложения для ПК.',
     lastChecked: age => `Проверено ${age}`,
     never: 'никогда',
     justNow: 'только что',

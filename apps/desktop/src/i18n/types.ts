@@ -3372,6 +3372,7 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
     tapCheck: string
     updateReady: (count: number) => string
     updateReadyUnknown: string
+    desktopRebuildReady: string
     availableBodyRelease: (tag: string) => string
     lastChecked: (age: string) => string
     never: string

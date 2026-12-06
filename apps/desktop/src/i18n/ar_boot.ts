@@ -139,6 +139,7 @@ export const arBoot = {
     tapCheck: 'اضغط للتحقق من التحديثات.',
     updateReady: count => `${count} تحديث متاح`,
     updateReadyUnknown: 'تحديث جديد جاهز.',
+    desktopRebuildReady: 'إعادة بناء تطبيق سطح المكتب جاهزة.',
     lastChecked: age => `آخر تحقق ${age}`,
     justNowSuffix: 'الآن',
     never: 'أبدا',
