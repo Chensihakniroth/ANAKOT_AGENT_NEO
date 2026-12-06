@@ -85,7 +85,7 @@ def _resolve_for_containment(path: Path) -> str:
 
 def _strip_extended_prefix(path: str) -> str:
     """Drop the Windows extended-length prefix so paths from different sources compare equal."""
-    return path[4:] if path.startswith("\\\\?\\") else path
+    return path.removeprefix("\\\\?\\")
 
 
 def _same_path(a: str, b: str) -> bool:
