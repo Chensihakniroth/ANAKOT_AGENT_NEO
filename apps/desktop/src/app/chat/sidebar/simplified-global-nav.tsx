@@ -13,8 +13,8 @@ import {
 } from 'react'
 import { useLocation } from 'react-router'
 
-import catalogWingRetro from '@/assets/catalog-wing-retro.svg'
 import figmaRobot from '@/assets/figma-rail-robot.svg'
+import { BrandMark } from '@/components/brand-mark'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import {
@@ -220,19 +220,10 @@ function RailButton({
   )
 }
 
-/** Blue Anakot wing badge (HADESK-265 §2: 16×28 vertical badge centred on the 16px icon column). */
-function GlobalNavWingBadge() {
-  return (
-    <span aria-hidden className="portal-nav-wing-badge" data-slot="global-nav-badge">
-      <span
-        className="portal-nav-wing-glyph"
-        style={{
-          WebkitMaskImage: `url(${catalogWingRetro})`,
-          maskImage: `url(${catalogWingRetro})`
-        }}
-      />
-    </span>
-  )
+/** Anakot brand mark on the icon column. The mark carries its own squircle, so it needs no chip
+ *  background or mask, and BrandMark picks the light/dark variant from the live theme. */
+function GlobalNavBrandMark() {
+  return <BrandMark aria-hidden className="size-5" data-slot="global-nav-badge" />
 }
 
 interface RailSplitMenuProps {
@@ -993,7 +984,7 @@ export function SimplifiedGlobalNav({ onNavigate, footer, renderStatus }: Simpli
       style={{ ...navProgressStyle(effectiveWidth, direction), width: `${effectiveWidth}px` }}
     >
       <div className="portal-nav-header" data-slot="global-nav-header">
-        <GlobalNavWingBadge />
+        <GlobalNavBrandMark />
         <span className="portal-nav-brand">Anakot Agent</span>
         <Tip label={t.titlebar.search}>
           <Button
