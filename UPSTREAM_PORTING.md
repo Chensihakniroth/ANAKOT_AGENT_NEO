@@ -387,8 +387,10 @@ both trees as a conflict, and `--allow-unrelated-histories` scales the conflict 
   `redesign/tokens/color.css`); generated Japanese character-art Portal wallpapers (6 dark + 2
   light, radius-4 blur, dimmed) replacing the stock CSS artworks in picker, CSS and tests —
   all registered (brand-asset snapshots + manifest, 193 entries).
-- **Locks:** `pnpm-lock.yaml` re-resolved names-only; `uv.lock` root identity `anakot-agent`
-  (VM `uv sync --frozen` green, 338 packages).
+- **Locks:** `pnpm-lock.yaml` re-resolved names-only; root `uv.lock` identity `anakot-agent`
+  (338 packages, `uv lock --check` green). `pm/uv.lock` root name corrected post-land
+  (`hermes-pm-runtime` → `anakot-pm-runtime` — it broke `anakot update`'s isolated-runtime
+  sync); `rebrand.py` now repairs + gates lock identity on every run.
 - **Tests:** targeted suites green on the VM test tree (archive/source 27 passed, artwork 17,
   first-time 27, portal + design-tokens 36). Full host suite not re-run this cycle — stated
   plainly, not as passed.

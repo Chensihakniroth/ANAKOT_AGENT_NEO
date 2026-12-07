@@ -946,6 +946,41 @@ def verify_assets() -> list[str]:
     return bad
 
 
+_LOCK_IDENTITY = re.compile(r'"hermes-(agent|pm-runtime)"')
+
+
+def _lock_files() -> list[str]:
+    out = []
+    for dirpath, dirnames, filenames in os.walk(REPO):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        if "uv.lock" in filenames:
+            out.append(os.path.relpath(os.path.join(dirpath, "uv.lock"), REPO).replace("\\", "/"))
+    return out
+
+
+def fix_lock_identity(apply: bool) -> list[str]:
+    """Rename the root package inside uv.locks.
+
+    Lockfiles are skip-listed from the text walk, so the hermes->anakot rename
+    never reaches the root package name (`hermes-agent`, `hermes-pm-runtime`);
+    a stale root name makes `uv sync --locked` refuse the lock (the isolated
+    runtime behind `anakot update`). Quoted exact names only: third-party
+    `hermes-*` packages (hermes-parser, hermes-estree) are untouched.
+    """
+    fixed = []
+    for rel in _lock_files():
+        full = os.path.join(REPO, rel.replace("/", os.sep))
+        with open(full, encoding="utf-8") as fh:
+            text = fh.read()
+        new_text = _LOCK_IDENTITY.sub(r'"anakot-\1"', text)
+        if new_text != text:
+            fixed.append(rel)
+            if apply:
+                with open(full, "w", encoding="utf-8", newline="") as fh:
+                    fh.write(new_text)
+    return fixed
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Re-apply the Anakot rebrand to a Hermes tree.")
     ap.add_argument("--apply", action="store_true", help="write changes (default: dry run)")
@@ -991,6 +1026,7 @@ def main() -> int:
                 with open(full, "w", encoding="utf-8", newline="") as fh:
                     fh.write(new_text)
 
+    lock_fixes = fix_lock_identity(apply=args.apply)
     path_changes = rename_paths(apply=args.apply)
     drifted = restore_assets(apply=args.apply)
     asset_bad = verify_assets()
@@ -1000,6 +1036,7 @@ def main() -> int:
         print(f"[{mode}] {len(files)} files scanned")
         print(f"  protected occurrences : {protected_total}")
         print(f"  content rewrites      : {len(rewritten)}")
+        print(f"  lock identity fixes   : {len(lock_fixes)}")
         print(f"  path renames          : {len(path_changes)}")
         print(f"  brand files drifted   : {len(drifted)}  ({'restored' if args.apply else 'would restore'})")
         for d in drifted[:8]:
@@ -1010,7 +1047,10 @@ def main() -> int:
                 print(f"      {b}")
 
     if args.verify:
-        ok = not asset_bad
+        lock_bad = fix_lock_identity(apply=False)
+        if lock_bad:
+            print(f"  lock identity stale   : {lock_bad}")
+        ok = not asset_bad and not lock_bad
         print("VERIFY:", "PASS" if ok else "FAIL")
         return 0 if ok else 1
     return 0
