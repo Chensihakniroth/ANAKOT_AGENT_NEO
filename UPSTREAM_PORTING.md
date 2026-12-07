@@ -325,12 +325,12 @@ are re-applied.
 
 ## Cycle tree for this scan
 
-The **current** cycle is landed (see the 2026-12-05 entry below); its tree is now `main`.
+The **current** cycle is landed (see the 2026-12-07 entry below); its tree is now `main`.
 
 | Item | Value |
 |------|-------|
-| Branch | `update/upstream-2026-12-04` @ `5cd2cbe62f` — **landed**, now `main` = `9faf103fa8` |
-| Worktree | `D:/School/PROJECT/anakot-next4` (promoted; the tree checks out in `anakot-agent-v2` too) |
+| Branch | `update/upstream-2026-12-07` @ `ce7e7470e9` — **landed**, now `main` = `67454ac581` |
+| Worktree | `D:/School/PROJECT/anakot-regen-20261207` (cycle tree; the landed tree checks out in `anakot-agent-v2` too) |
 | Tip | regenerated onto `353b86cc2c` (2026-12-07), rebranded, fork work re-applied |
 | Safety tags | `backup/pre-update-2026-12-04` -> `a6df9ebcd0`; `backup/pre-land-2026-12-05` -> `a6df9ebcd0`; `backup/pre-land-20261207` -> `d385317e62` |
 
