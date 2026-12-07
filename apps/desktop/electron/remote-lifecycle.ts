@@ -58,6 +58,12 @@ const READY_POLL_INTERVAL_MS = 750
 // Keep startup portable: restricted hosts retain their existing limit.
 const REMOTE_NOFILE_SOFT_LIMIT = 65_536
 
+function attachCleanupCause<T, C>(error: T, cleanupError: C): void {
+  if (error instanceof Object) {
+    Object.assign(error, { cleanupCause: cleanupError })
+  }
+}
+
 function classifySshReuseProof(proof, spawnNonce) {
   return proof?.ok === true &&
     proof.sshOwnerNonce === spawnNonce &&
@@ -264,7 +270,7 @@ async function locateAnakot(ssh, remoteAnakotPath) {
 
   const err: any = new Error(
     'Anakot is not installed on the remote host (could not find a `anakot` executable). ' +
-      'Install it on the remote with:  git clone https://github.com/Chensihakniroth/ANAKOT_AGENT_NEO.git && cd ANAKOT_AGENT_NEO && ./setup-anakot.sh  ' +
+      'Install it on the remote with:  curl -fsSL https://hermes-agent.nousresearch.com/install.sh | sh  ' +
       '— or set the Anakot path explicitly in the SSH connection settings.'
   )
 
@@ -1817,7 +1823,7 @@ async function connect(deps) {
     } catch (cleanupError) {
       // An unsettled ownership proof must not replace the boot failure the
       // user needs to see; keep it reachable for diagnostics instead.
-      error.cleanupCause = cleanupError
+      attachCleanupCause(error, cleanupError)
     }
 
     throw error

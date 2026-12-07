@@ -153,7 +153,7 @@ afterEach(() => {
   ;(globalThis as { WebSocket: unknown }).WebSocket = originalWebSocket
   Reflect.deleteProperty(window, 'anakotDesktop')
   delete (window as WebappWindow).__HERMES_DASHBOARD_PROFILE__
-  document.documentElement.removeAttribute('data-anakot-desktop-host')
+  document.documentElement.removeAttribute('data-hermes-desktop-host')
   clearWebappSession()
   window.localStorage.clear()
   window.history.replaceState(null, '', '/#/')

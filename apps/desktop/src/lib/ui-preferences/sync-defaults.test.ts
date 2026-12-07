@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -19,7 +20,7 @@ import type { UiPreferencesBridge } from './sync'
 // real native writer on a real file.
 const TRANSLUCENCY = 'anakot.desktop.translucency.v2'
 const AUTO_SPEAK = 'anakot.desktop.autoSpeakReplies'
-const THEME = 'anakot-desktop-theme-v2'
+const THEME = 'hermes-desktop-theme-v2'
 const KEYBINDS = 'anakot.desktop.keybinds'
 const HAPTICS_MUTED = 'anakot.desktop.hapticsMuted'
 

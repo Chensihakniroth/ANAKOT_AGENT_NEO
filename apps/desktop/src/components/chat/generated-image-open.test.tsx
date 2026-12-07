@@ -39,7 +39,7 @@ afterEach(() => {
   $selectedStoredSessionId.set(null)
   $activeSessionId.set(null)
   $notifications.set([])
-  window.document.documentElement.removeAttribute('data-anakot-desktop-host')
+  window.document.documentElement.removeAttribute('data-hermes-desktop-host')
   delete (window as unknown as { anakotDesktop?: unknown }).anakotDesktop
 })
 

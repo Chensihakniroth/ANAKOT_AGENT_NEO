@@ -62,11 +62,8 @@ optional integrations can still require network access. See
 [Bundled desktop updates](./updating.md#bundled-desktop-updates) for package
 sizes and expected download versus local install/swap times.
 
-An `Anakot-Setup` bootstrap installer is different: it downloads a source
-installation and builds the desktop app. The same executable removes it again —
-`Anakot-Setup.exe --uninstall` keeps your configuration and data, while
-`--uninstall --full` removes those too ([Uninstalling](./updating.md#uninstalling)).
-See [Anakot Desktop](../user-guide/desktop.md).
+A `Anakot-Setup` bootstrap installer is different: it downloads a source
+installation and builds the desktop app. See [Anakot Desktop](../user-guide/desktop.md).
 
 There is no separate remote-only Desktop download. To use Desktop with a Anakot
 backend on another machine, install one of the packages above and connect it

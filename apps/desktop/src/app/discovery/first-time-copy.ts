@@ -178,16 +178,12 @@ const en: FirstTimeCopy = {
         title: 'Make it beautiful',
         selected: 'Selected',
         names: {
-          ascend: 'Ascend',
-          cathedral: 'Cathedral',
-          forest: 'Forest',
-          angel: 'Angel',
-          sword: 'Sword',
-          throne: 'Throne',
-          lattice: 'Lattice',
-          wing: 'Wing',
-          karborn: 'Karborn',
-          vanilla: 'Vanilla'
+          eclipse: 'Eclipse',
+          gravefield: 'Gravefield',
+          blackspire: 'Blackspire',
+          corona: 'Corona',
+          ashen: 'Ashen',
+          watchtower: 'Watchtower'
         }
       }
     },
@@ -335,16 +331,12 @@ const fr: FirstTimeCopy = {
         title: 'Rendez-le beau',
         selected: 'Choisi',
         names: {
-          ascend: 'Ascend',
-          cathedral: 'Cathedral',
-          forest: 'Forest',
-          angel: 'Angel',
-          sword: 'Sword',
-          throne: 'Throne',
-          lattice: 'Lattice',
-          wing: 'Wing',
-          karborn: 'Karborn',
-          vanilla: 'Vanilla'
+          eclipse: 'Eclipse',
+          gravefield: 'Gravefield',
+          blackspire: 'Blackspire',
+          corona: 'Corona',
+          ashen: 'Ashen',
+          watchtower: 'Watchtower'
         }
       }
     },
@@ -492,16 +484,12 @@ const de: FirstTimeCopy = {
         title: 'Mach es schön',
         selected: 'Ausgewählt',
         names: {
-          ascend: 'Ascend',
-          cathedral: 'Cathedral',
-          forest: 'Forest',
-          angel: 'Angel',
-          sword: 'Sword',
-          throne: 'Throne',
-          lattice: 'Lattice',
-          wing: 'Wing',
-          karborn: 'Karborn',
-          vanilla: 'Vanilla'
+          eclipse: 'Eclipse',
+          gravefield: 'Gravefield',
+          blackspire: 'Blackspire',
+          corona: 'Corona',
+          ashen: 'Ashen',
+          watchtower: 'Watchtower'
         }
       }
     },
@@ -650,16 +638,12 @@ const es: FirstTimeCopy = {
         title: 'Hazlo bonito',
         selected: 'Elegida',
         names: {
-          ascend: 'Ascend',
-          cathedral: 'Cathedral',
-          forest: 'Forest',
-          angel: 'Angel',
-          sword: 'Sword',
-          throne: 'Throne',
-          lattice: 'Lattice',
-          wing: 'Wing',
-          karborn: 'Karborn',
-          vanilla: 'Vanilla'
+          eclipse: 'Eclipse',
+          gravefield: 'Gravefield',
+          blackspire: 'Blackspire',
+          corona: 'Corona',
+          ashen: 'Ashen',
+          watchtower: 'Watchtower'
         }
       }
     },
@@ -807,16 +791,12 @@ const ja: FirstTimeCopy = {
         title: '美しく彩る',
         selected: '選択中',
         names: {
-          ascend: 'Ascend',
-          cathedral: 'Cathedral',
-          forest: 'Forest',
-          angel: 'Angel',
-          sword: 'Sword',
-          throne: 'Throne',
-          lattice: 'Lattice',
-          wing: 'Wing',
-          karborn: 'Karborn',
-          vanilla: 'Vanilla'
+          eclipse: 'Eclipse',
+          gravefield: 'Gravefield',
+          blackspire: 'Blackspire',
+          corona: 'Corona',
+          ashen: 'Ashen',
+          watchtower: 'Watchtower'
         }
       }
     },
@@ -964,16 +944,12 @@ const zh: FirstTimeCopy = {
         title: '让它更美',
         selected: '已选',
         names: {
-          ascend: 'Ascend',
-          cathedral: 'Cathedral',
-          forest: 'Forest',
-          angel: 'Angel',
-          sword: 'Sword',
-          throne: 'Throne',
-          lattice: 'Lattice',
-          wing: 'Wing',
-          karborn: 'Karborn',
-          vanilla: 'Vanilla'
+          eclipse: 'Eclipse',
+          gravefield: 'Gravefield',
+          blackspire: 'Blackspire',
+          corona: 'Corona',
+          ashen: 'Ashen',
+          watchtower: 'Watchtower'
         }
       }
     },
@@ -1121,16 +1097,12 @@ const zhHant: FirstTimeCopy = {
         title: '讓它更美',
         selected: '已選',
         names: {
-          ascend: 'Ascend',
-          cathedral: 'Cathedral',
-          forest: 'Forest',
-          angel: 'Angel',
-          sword: 'Sword',
-          throne: 'Throne',
-          lattice: 'Lattice',
-          wing: 'Wing',
-          karborn: 'Karborn',
-          vanilla: 'Vanilla'
+          eclipse: 'Eclipse',
+          gravefield: 'Gravefield',
+          blackspire: 'Blackspire',
+          corona: 'Corona',
+          ashen: 'Ashen',
+          watchtower: 'Watchtower'
         }
       }
     },
@@ -1278,16 +1250,12 @@ const ru: FirstTimeCopy = {
         title: 'Сделайте красиво',
         selected: 'Выбрано',
         names: {
-          ascend: 'Ascend',
-          cathedral: 'Cathedral',
-          forest: 'Forest',
-          angel: 'Angel',
-          sword: 'Sword',
-          throne: 'Throne',
-          lattice: 'Lattice',
-          wing: 'Wing',
-          karborn: 'Karborn',
-          vanilla: 'Vanilla'
+          eclipse: 'Eclipse',
+          gravefield: 'Gravefield',
+          blackspire: 'Blackspire',
+          corona: 'Corona',
+          ashen: 'Ashen',
+          watchtower: 'Watchtower'
         }
       }
     },
@@ -1435,16 +1403,12 @@ const ar: FirstTimeCopy = {
         title: 'اجعله جميلًا',
         selected: 'محدد',
         names: {
-          ascend: 'Ascend',
-          cathedral: 'Cathedral',
-          forest: 'Forest',
-          angel: 'Angel',
-          sword: 'Sword',
-          throne: 'Throne',
-          lattice: 'Lattice',
-          wing: 'Wing',
-          karborn: 'Karborn',
-          vanilla: 'Vanilla'
+          eclipse: 'Eclipse',
+          gravefield: 'Gravefield',
+          blackspire: 'Blackspire',
+          corona: 'Corona',
+          ashen: 'Ashen',
+          watchtower: 'Watchtower'
         }
       }
     },

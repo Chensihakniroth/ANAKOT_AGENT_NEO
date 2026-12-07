@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { OnboardingStartParams } from '@anakot/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 

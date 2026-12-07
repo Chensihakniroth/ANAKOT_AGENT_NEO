@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { JsonRpcGatewayError } from '@anakot/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 

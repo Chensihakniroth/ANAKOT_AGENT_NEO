@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { $shellChoice } from '@/store/shell-variant'
@@ -34,12 +35,12 @@ function launches(mode: ArtworkMode, count: number): Artwork[] {
 }
 
 describe('the launch rotation', () => {
-  it('walks every dark artwork in Figma order, then starts over', () => {
-    expect(launches('dark', 11)).toEqual([...ARTWORKS, 'ascend'])
+  it('walks every dark artwork in cycle order, then starts over', () => {
+    expect(launches('dark', 7)).toEqual([...ARTWORKS, 'eclipse'])
   })
 
   it('alternates the two light artworks', () => {
-    expect(launches('light', 4)).toEqual(['ascend', 'vanilla', 'ascend', 'vanilla'])
+    expect(launches('light', 4)).toEqual(['eclipse', 'corona', 'eclipse', 'corona'])
   })
 
   it('never paints the same artwork on two launches in a row, even across a theme change', () => {
@@ -56,26 +57,26 @@ describe('the launch rotation', () => {
   })
 
   it('keeps the pick for every window of one launch', () => {
-    const first = artworkForLaunch({ launch: 'old', artwork: 'angel' }, 'now', 'dark')
+    const first = artworkForLaunch({ launch: 'old', artwork: 'corona' }, 'now', 'dark')
 
-    expect(first.artwork).toBe('sword')
+    expect(first.artwork).toBe('ashen')
     expect(artworkForLaunch(first, 'now', 'dark')).toEqual(first)
   })
 
   it('starts the cycle over from an unreadable record', () => {
-    expect(artworkForLaunch({ launch: 'old', artwork: 'retired' }, 'now', 'dark').artwork).toBe('ascend')
-    expect(artworkForLaunch('garbage', 'now', 'light').artwork).toBe('ascend')
+    expect(artworkForLaunch({ launch: 'old', artwork: 'retired' }, 'now', 'dark').artwork).toBe('eclipse')
+    expect(artworkForLaunch('garbage', 'now', 'light').artwork).toBe('eclipse')
   })
 
   it('maps a pick onto the other theme by name, else to the next artwork that theme draws', () => {
-    expect(artworkForMode('vanilla', 'light')).toBe('vanilla')
-    expect(artworkForMode('ascend', 'light')).toBe('ascend')
-    expect(artworkForMode('wing', 'light')).toBe('vanilla')
-    expect(artworkForMode('angel', 'light')).toBe('vanilla')
-    expect(artworkForMode('throne', 'light')).toBe('vanilla')
-    expect(artworkForMode('karborn', 'light')).toBe('vanilla')
-    expect(artworkForMode('karborn', 'dark')).toBe('karborn')
-    expect(nextArtwork('karborn', 'dark')).toBe('vanilla')
+    expect(artworkForMode('eclipse', 'light')).toBe('eclipse')
+    expect(artworkForMode('corona', 'light')).toBe('corona')
+    expect(artworkForMode('gravefield', 'light')).toBe('corona')
+    expect(artworkForMode('blackspire', 'light')).toBe('corona')
+    expect(artworkForMode('ashen', 'light')).toBe('eclipse')
+    expect(artworkForMode('watchtower', 'light')).toBe('eclipse')
+    expect(artworkForMode('gravefield', 'dark')).toBe('gravefield')
+    expect(nextArtwork('watchtower', 'dark')).toBe('eclipse')
   })
 })
 
@@ -115,12 +116,12 @@ describe('installArtworkAttributes', () => {
   })
 
   it('names the launch artwork for both themes before the first paint, and records the launch', () => {
-    localStorage.setItem(ARTWORK_KEY, JSON.stringify({ launch: 'previous-launch', artwork: 'wing' }))
+    localStorage.setItem(ARTWORK_KEY, JSON.stringify({ launch: 'previous-launch', artwork: 'blackspire' }))
     dispose = installArtworkAttributes(root)
 
-    expect(root.dataset.artworkDark).toBe('karborn')
-    expect(root.dataset.artworkLight).toBe('vanilla')
-    expect(JSON.parse(localStorage.getItem(ARTWORK_KEY) ?? 'null')).toMatchObject({ artwork: 'karborn' })
+    expect(root.dataset.artworkDark).toBe('corona')
+    expect(root.dataset.artworkLight).toBe('corona')
+    expect(JSON.parse(localStorage.getItem(ARTWORK_KEY) ?? 'null')).toMatchObject({ artwork: 'corona' })
   })
 
   it('gives a second window of the same launch the same artwork', () => {
@@ -135,10 +136,10 @@ describe('installArtworkAttributes', () => {
 
   it('advances in the theme the window opens in', () => {
     localStorage.setItem('anakot-boot-color-scheme', 'light')
-    localStorage.setItem(ARTWORK_KEY, JSON.stringify({ launch: 'previous-launch', artwork: 'vanilla' }))
+    localStorage.setItem(ARTWORK_KEY, JSON.stringify({ launch: 'previous-launch', artwork: 'corona' }))
     dispose = installArtworkAttributes(root)
 
-    expect(root.dataset.artworkLight).toBe('ascend')
+    expect(root.dataset.artworkLight).toBe('eclipse')
   })
 
   it('leaves classic windows without artwork and without touching the rotation', () => {
@@ -149,36 +150,36 @@ describe('installArtworkAttributes', () => {
     expect(localStorage.getItem(ARTWORK_KEY)).toBeNull()
 
     $shellChoice.set(true)
-    expect(root.dataset.artworkDark).toBe('ascend')
+    expect(root.dataset.artworkDark).toBe('eclipse')
     $shellChoice.set(false)
     expect(root.dataset.artworkDark).toBeUndefined()
   })
 
   it('paints a chosen artwork at once, in both themes, and keeps the choice', () => {
     dispose = installArtworkAttributes(root)
-    chooseArtwork('karborn')
+    chooseArtwork('gravefield')
 
-    // Light does not draw Karborn: it paints the next artwork it does, as a theme switch would.
-    expect(root.dataset.artworkDark).toBe('karborn')
-    expect(root.dataset.artworkLight).toBe('vanilla')
-    expect($paintedArtwork.get()).toEqual({ dark: 'karborn', light: 'vanilla' })
-    expect(localStorage.getItem(ARTWORK_CHOICE_KEY)).toBe('karborn')
+    // Light does not draw Gravefield: it paints the next artwork it does, as a theme switch would.
+    expect(root.dataset.artworkDark).toBe('gravefield')
+    expect(root.dataset.artworkLight).toBe('corona')
+    expect($paintedArtwork.get()).toEqual({ dark: 'gravefield', light: 'corona' })
+    expect(localStorage.getItem(ARTWORK_CHOICE_KEY)).toBe('gravefield')
   })
 
   it('beats the rotation on every later launch, which it leaves where it was', async () => {
-    localStorage.setItem(ARTWORK_KEY, JSON.stringify({ launch: 'previous-launch', artwork: 'wing' }))
-    localStorage.setItem(ARTWORK_CHOICE_KEY, 'ascend')
+    localStorage.setItem(ARTWORK_KEY, JSON.stringify({ launch: 'previous-launch', artwork: 'blackspire' }))
+    localStorage.setItem(ARTWORK_CHOICE_KEY, 'eclipse')
     vi.resetModules()
     const fresh = await import('./artwork')
     const { $shellChoice: freshShell } = await import('@/store/shell-variant')
     freshShell.set(true)
     const disposeFresh = fresh.installArtworkAttributes(root)
 
-    expect(root.dataset.artworkDark).toBe('ascend')
-    expect(root.dataset.artworkLight).toBe('ascend')
+    expect(root.dataset.artworkDark).toBe('eclipse')
+    expect(root.dataset.artworkLight).toBe('eclipse')
     expect(JSON.parse(localStorage.getItem(ARTWORK_KEY) ?? 'null')).toEqual({
       launch: 'previous-launch',
-      artwork: 'wing'
+      artwork: 'blackspire'
     })
     disposeFresh()
     freshShell.set(null)
@@ -238,6 +239,6 @@ describe('installArtworkAttributes', () => {
 describe('artworksFor', () => {
   it('offers only what the mode draws, in the cycle order', () => {
     expect(artworksFor('dark')).toEqual(ARTWORKS)
-    expect(artworksFor('light')).toEqual(['ascend', 'vanilla'])
+    expect(artworksFor('light')).toEqual(['eclipse', 'corona'])
   })
 })

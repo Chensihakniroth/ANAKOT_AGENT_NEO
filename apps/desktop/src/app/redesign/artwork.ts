@@ -1,6 +1,7 @@
-// The redesign's artwork (Figma "Prod - Desktop" › Brand, frame 16292:10764): every app launch
-// paints the next artwork of the theme's set behind the shell, until the person chooses one in "Make
-// it yours" (Onboarding 18695:18059), which it then paints for good. The art itself is CSS
+// The fork's artwork set: generated Berserk-flavoured eclipse landscapes (manga ink,
+// bundled images in src/assets). Every app launch paints the next artwork of the set
+// behind the shell, until the person chooses one in "Make it yours" (Onboarding
+// 18695:18059), which it then paints for good. The art itself is images
 // (portal-artwork.css); this module only decides which one and mirrors it onto <html>.
 import { randomUuid } from '@anakot/shared'
 import { atom, computed } from 'nanostores'
@@ -9,31 +10,25 @@ import { persistentAtom } from '@/lib/persisted'
 import { readJson, readKey, writeJson } from '@/lib/storage'
 import { $portalShell } from '@/store/shell-variant'
 
-/** The cycle every theme walks, and the order "Make it yours" offers them: the picker's own order
- *  (Onboarding 18695:18059, 18695:18219: Ascend, Cathedral, Forest, Angel, Sword, Throne, Lattice),
- *  then the Brand rows it does not show, with Vanilla (a faint watermark, close to no artwork) last so
- *  a first launch opens on a picture. */
+/** The cycle every theme walks, and the order "Make it yours" offers them: Eclipse first so a
+ *  first launch opens on the hero picture, then the rest of the fork's eclipse set. */
 export const ARTWORKS = [
-  'ascend',
-  'cathedral',
-  'forest',
-  'angel',
-  'sword',
-  'throne',
-  'lattice',
-  'wing',
-  'karborn',
-  'vanilla'
+  'eclipse',
+  'gravefield',
+  'blackspire',
+  'corona',
+  'ashen',
+  'watchtower'
 ] as const
 
 export type Artwork = (typeof ARTWORKS)[number]
 export type ArtworkMode = 'dark' | 'light'
 
-/** Light draws two of them (Brand rows "Light/Ascend" and "Light/Wing", the latter Vanilla's hatch);
- *  the Brand page draws no light version of the others. */
+/** Light draws the pale-paper versions of two of them (Eclipse and Corona); the set has no
+ *  light version of the others. */
 const MODE_ARTWORKS: Record<ArtworkMode, ReadonlySet<Artwork>> = {
   dark: new Set(ARTWORKS),
-  light: new Set(['vanilla', 'ascend'])
+  light: new Set(['eclipse', 'corona'])
 }
 
 /** The first artwork after `previous` in the cycle that `mode` draws; the cycle's first without one. */

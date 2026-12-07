@@ -124,7 +124,7 @@ afterEach(() => {
   delete win.__HERMES_BASE_PATH__
   delete win.__HERMES_DASHBOARD_PROFILE__
   delete win.__HERMES_UI_SURFACE__
-  globalThis.document.documentElement.removeAttribute('data-anakot-desktop-host')
+  globalThis.document.documentElement.removeAttribute('data-hermes-desktop-host')
   clearWebappSession()
   window.localStorage.clear()
   window.history.replaceState(null, '', '/#/')
@@ -442,6 +442,11 @@ describe('useGatewayBoot Webapp ticket-mint retries', () => {
   })
 
   it('does not retry UnservedProfileError or arbitrary programming TypeError during Webapp mint', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({}), { status: 200 }))
+    )
+
     for (const error of [
       new UnservedProfileError('solo'),
       new TypeError("Cannot read properties of undefined (reading 'ticket')")
@@ -450,7 +455,7 @@ describe('useGatewayBoot Webapp ticket-mint retries', () => {
       resetBootState()
       const win = window as MutableWindow
       Reflect.deleteProperty(win, 'anakotDesktop')
-      globalThis.document.documentElement.removeAttribute('data-anakot-desktop-host')
+      globalThis.document.documentElement.removeAttribute('data-hermes-desktop-host')
       enableGatedWebapp()
 
       const mintSpy = vi.spyOn(win.anakotDesktop!, 'getGatewayWsUrl').mockRejectedValue(error)

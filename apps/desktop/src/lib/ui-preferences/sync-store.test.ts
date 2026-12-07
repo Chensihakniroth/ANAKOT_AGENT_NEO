@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -16,9 +17,9 @@ import { captureOwnPreferences, hydrateFromSnapshot, startUiPreferencesSync, typ
 
 // The renderer sync against the real native writer on a real file (#145536 review).
 const DENSITY = 'anakot.desktop.sessionListDensity'
-const MODE = 'anakot-desktop-mode-v1'
-const THEME = 'anakot-desktop-theme-v2'
-const USER_THEMES = 'anakot-desktop-user-themes-v1'
+const MODE = 'hermes-desktop-mode-v1'
+const THEME = 'hermes-desktop-theme-v2'
+const USER_THEMES = 'hermes-desktop-user-themes-v1'
 const KEYBINDS = 'anakot.desktop.keybinds'
 const dirs: string[] = []
 const tick = (ms = 400) => new Promise(resolve => setTimeout(resolve, ms))

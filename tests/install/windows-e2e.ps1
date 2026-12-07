@@ -85,7 +85,7 @@ param(
     # installer-script / installer-script+desktop (from script installs) are
     # implemented; the rest are declared arms so the surface is stable when
     # they land.
-    [ValidateSet("open-app-update", "anakot-desktop-app-update", "anakot-update", "desktop-installer@latest", "installer-script", "installer-script+desktop")]
+    [ValidateSet("open-app-update", "hermes-desktop-app-update", "anakot-update", "desktop-installer@latest", "installer-script", "installer-script+desktop")]
     [string]$Route = "open-app-update",
 
     # The OLD version: the ref served as `main` while the installer runs,
@@ -107,7 +107,7 @@ param(
     # Repo checkout whose HEAD is the update target.
     [string]$RepoRoot = "",
 
-    [string]$WorkRoot = $(if ($env:ANAKOT_E2E_WORKROOT) { $env:ANAKOT_E2E_WORKROOT } else { Join-Path $env:TEMP "anakot-desktop-gui-e2e" }),
+    [string]$WorkRoot = $(if ($env:ANAKOT_E2E_WORKROOT) { $env:ANAKOT_E2E_WORKROOT } else { Join-Path $env:TEMP "hermes-desktop-gui-e2e" }),
 
     [string]$SetupExeUrl = "https://anakot-assets.nousresearch.com/Anakot-Setup.exe",
 
@@ -141,7 +141,7 @@ foreach ($jobOnly in @('ANAKOT_RUNTIME_DIR', 'ANAKOT_PYTHON', 'VIRTUAL_ENV')) {
 if (-not $RepoRoot) {
     $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 }
-# The workflow's ANAKOT_E2E_WORKROOT is "<workspace>\..\anakot-desktop-gui-e2e".
+# The workflow's ANAKOT_E2E_WORKROOT is "<workspace>\..\hermes-desktop-gui-e2e".
 # Everything below derives ANAKOT_HOME (and so the PM store) from it, and a
 # user's ANAKOT_HOME has no ".." segment. With one, Windows reports the store
 # Python's sys.executable normalized while PM names it with the "..", and
@@ -703,7 +703,7 @@ function Clear-HistoricalInstallerChurn {
 }
 
 function Invoke-AnakotDesktopAppUpdate([string]$TargetSha) {
-    # The anakot-desktop launch surface: `anakot desktop` runs its whole
+    # The hermes-desktop launch surface: `anakot desktop` runs its whole
     # real pipeline; the driver intercepts the product's final spawn
     # (argv/cwd/env captured by e2e-assets/launch-capture/sitecustomize.py)
     # and re-executes it under Playwright, which clicks Update now.
@@ -1617,7 +1617,7 @@ function Invoke-PhaseInstall {
 function Invoke-PhaseUpdate {
     $state = Read-State
     $script:ExpectedDesktop = if ($InstallMethod -ne 'installer-script' -or $Route -in @(
-        'installer-script+desktop', 'desktop-installer@latest', 'open-app-update', 'anakot-desktop-app-update'
+        'installer-script+desktop', 'desktop-installer@latest', 'open-app-update', 'hermes-desktop-app-update'
     )) { 'present' } else { 'absent' }
     $env:ANAKOT_HOME = $AnakotHome
     # Match the POSIX driver's explicit opt-out when a detached updater bypasses
@@ -1630,7 +1630,7 @@ function Invoke-PhaseUpdate {
     # helper used to own this step.
     # The mock provider is journey setup, not an upgrade mutation. Configure it
     # before preservation snapshots so its stable endpoint is part of baseline state.
-    if ($Route -in @('open-app-update', 'anakot-desktop-app-update', 'desktop-installer@latest')) {
+    if ($Route -in @('open-app-update', 'hermes-desktop-app-update', 'desktop-installer@latest')) {
         Start-JourneyChat
     }
     Set-SourceMainChannel $InstallDir
@@ -1650,7 +1650,7 @@ function Invoke-PhaseUpdate {
             # pairs are dispatched.
             Invoke-GuiUpdateDesktopRoute $state.current
         }
-        "anakot-desktop-app-update" {
+        "hermes-desktop-app-update" {
             Invoke-AnakotDesktopAppUpdate $state.current
         }
         "anakot-update" {

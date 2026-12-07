@@ -1,0 +1,244 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { $shellChoice } from '@/store/shell-variant'
+
+import {
+  $artworkChoice,
+  $paintedArtwork,
+  type Artwork,
+  ARTWORK_CHOICE_KEY,
+  ARTWORK_KEY,
+  artworkForLaunch,
+  artworkForMode,
+  type ArtworkMode,
+  ARTWORKS,
+  artworksFor,
+  chooseArtwork,
+  installArtworkAttributes,
+  nextArtwork,
+  setArtworkShown
+} from './artwork'
+
+function launches(mode: ArtworkMode, count: number): Artwork[] {
+  let stored: unknown = null
+  const seen: Artwork[] = []
+
+  for (let index = 0; index < count; index += 1) {
+    const launch = artworkForLaunch(stored, `launch-${index}`, mode)
+
+    seen.push(launch.artwork)
+    stored = JSON.parse(JSON.stringify(launch))
+  }
+
+  return seen
+}
+
+describe('the launch rotation', () => {
+  it('walks every dark artwork in cycle order, then starts over', () => {
+    expect(launches('dark', 7)).toEqual([...ARTWORKS, 'eclipse'])
+  })
+
+  it('alternates the two light artworks', () => {
+    expect(launches('light', 4)).toEqual(['eclipse', 'corona', 'eclipse', 'corona'])
+  })
+
+  it('never paints the same artwork on two launches in a row, even across a theme change', () => {
+    let stored: unknown = null
+    let previous: Artwork | null = null
+
+    for (let index = 0; index < 12; index += 1) {
+      const launch = artworkForLaunch(stored, `launch-${index}`, index % 3 === 0 ? 'light' : 'dark')
+
+      expect(launch.artwork).not.toBe(previous)
+      previous = launch.artwork
+      stored = launch
+    }
+  })
+
+  it('keeps the pick for every window of one launch', () => {
+    const first = artworkForLaunch({ launch: 'old', artwork: 'corona' }, 'now', 'dark')
+
+    expect(first.artwork).toBe('ashen')
+    expect(artworkForLaunch(first, 'now', 'dark')).toEqual(first)
+  })
+
+  it('starts the cycle over from an unreadable record', () => {
+    expect(artworkForLaunch({ launch: 'old', artwork: 'retired' }, 'now', 'dark').artwork).toBe('eclipse')
+    expect(artworkForLaunch('garbage', 'now', 'light').artwork).toBe('eclipse')
+  })
+
+  it('maps a pick onto the other theme by name, else to the next artwork that theme draws', () => {
+    expect(artworkForMode('eclipse', 'light')).toBe('eclipse')
+    expect(artworkForMode('corona', 'light')).toBe('corona')
+    expect(artworkForMode('gravefield', 'light')).toBe('corona')
+    expect(artworkForMode('blackspire', 'light')).toBe('corona')
+    expect(artworkForMode('ashen', 'light')).toBe('eclipse')
+    expect(artworkForMode('watchtower', 'light')).toBe('eclipse')
+    expect(artworkForMode('gravefield', 'dark')).toBe('gravefield')
+    expect(nextArtwork('watchtower', 'dark')).toBe('eclipse')
+  })
+})
+
+describe('installArtworkAttributes', () => {
+  let root: HTMLElement
+
+  let dispose = () => {}
+
+  beforeEach(() => {
+    root = document.createElement('html')
+    localStorage.clear()
+    localStorage.setItem('anakot-boot-color-scheme', 'dark')
+    // Rotation tests explicitly opt into launch rotation (null); fresh installs default to NO_ARTWORK.
+    $artworkChoice.set(null)
+  })
+
+  afterEach(() => {
+    dispose()
+    $shellChoice.set(null)
+    $artworkChoice.set('none')
+    localStorage.clear()
+  })
+
+  it('defaults to no background on a fresh install without touching the rotation', async () => {
+    vi.resetModules()
+    const fresh = await import('./artwork')
+    const { $shellChoice: freshShell } = await import('@/store/shell-variant')
+    freshShell.set(true)
+    const disposeFresh = fresh.installArtworkAttributes(root)
+
+    expect(fresh.$artworkChoice.get()).toBe('none')
+    expect(root.dataset.artworkDark).toBe('none')
+    expect(root.dataset.artworkLight).toBe('none')
+    expect(localStorage.getItem(ARTWORK_KEY)).toBeNull()
+    disposeFresh()
+    freshShell.set(null)
+  })
+
+  it('names the launch artwork for both themes before the first paint, and records the launch', () => {
+    localStorage.setItem(ARTWORK_KEY, JSON.stringify({ launch: 'previous-launch', artwork: 'blackspire' }))
+    dispose = installArtworkAttributes(root)
+
+    expect(root.dataset.artworkDark).toBe('corona')
+    expect(root.dataset.artworkLight).toBe('corona')
+    expect(JSON.parse(localStorage.getItem(ARTWORK_KEY) ?? 'null')).toMatchObject({ artwork: 'corona' })
+  })
+
+  it('gives a second window of the same launch the same artwork', () => {
+    dispose = installArtworkAttributes(root)
+    const first = root.dataset.artworkDark
+    const second = document.createElement('html')
+    const disposeSecond = installArtworkAttributes(second)
+
+    expect(second.dataset.artworkDark).toBe(first)
+    disposeSecond()
+  })
+
+  it('advances in the theme the window opens in', () => {
+    localStorage.setItem('anakot-boot-color-scheme', 'light')
+    localStorage.setItem(ARTWORK_KEY, JSON.stringify({ launch: 'previous-launch', artwork: 'corona' }))
+    dispose = installArtworkAttributes(root)
+
+    expect(root.dataset.artworkLight).toBe('eclipse')
+  })
+
+  it('leaves classic windows without artwork and without touching the rotation', () => {
+    $shellChoice.set(false)
+    dispose = installArtworkAttributes(root)
+
+    expect(root.dataset.artworkDark).toBeUndefined()
+    expect(localStorage.getItem(ARTWORK_KEY)).toBeNull()
+
+    $shellChoice.set(true)
+    expect(root.dataset.artworkDark).toBe('eclipse')
+    $shellChoice.set(false)
+    expect(root.dataset.artworkDark).toBeUndefined()
+  })
+
+  it('paints a chosen artwork at once, in both themes, and keeps the choice', () => {
+    dispose = installArtworkAttributes(root)
+    chooseArtwork('gravefield')
+
+    // Light does not draw Gravefield: it paints the next artwork it does, as a theme switch would.
+    expect(root.dataset.artworkDark).toBe('gravefield')
+    expect(root.dataset.artworkLight).toBe('corona')
+    expect($paintedArtwork.get()).toEqual({ dark: 'gravefield', light: 'corona' })
+    expect(localStorage.getItem(ARTWORK_CHOICE_KEY)).toBe('gravefield')
+  })
+
+  it('beats the rotation on every later launch, which it leaves where it was', async () => {
+    localStorage.setItem(ARTWORK_KEY, JSON.stringify({ launch: 'previous-launch', artwork: 'blackspire' }))
+    localStorage.setItem(ARTWORK_CHOICE_KEY, 'eclipse')
+    vi.resetModules()
+    const fresh = await import('./artwork')
+    const { $shellChoice: freshShell } = await import('@/store/shell-variant')
+    freshShell.set(true)
+    const disposeFresh = fresh.installArtworkAttributes(root)
+
+    expect(root.dataset.artworkDark).toBe('eclipse')
+    expect(root.dataset.artworkLight).toBe('eclipse')
+    expect(JSON.parse(localStorage.getItem(ARTWORK_KEY) ?? 'null')).toEqual({
+      launch: 'previous-launch',
+      artwork: 'blackspire'
+    })
+    disposeFresh()
+    freshShell.set(null)
+  })
+
+  it('paints no artwork when it is turned off, in both themes, without spending a launch pick', () => {
+    $artworkChoice.set('none')
+    dispose = installArtworkAttributes(root)
+
+    expect(root.dataset.artworkDark).toBe('none')
+    expect(root.dataset.artworkLight).toBe('none')
+    expect($paintedArtwork.get()).toEqual({ dark: 'none', light: 'none' })
+    expect(localStorage.getItem(ARTWORK_KEY)).toBeNull()
+  })
+
+  it('turns the artwork off and back on: on again, the launches rotate and survive reload', async () => {
+    dispose = installArtworkAttributes(root)
+    const launchPick = root.dataset.artworkDark
+
+    setArtworkShown(false)
+    expect(root.dataset.artworkDark).toBe('none')
+    expect(localStorage.getItem(ARTWORK_CHOICE_KEY)).toBe('none')
+
+    setArtworkShown(true)
+    expect(root.dataset.artworkDark).toBe(launchPick)
+    expect(localStorage.getItem(ARTWORK_CHOICE_KEY)).toBe('rotate')
+
+    // Simulate reload: rotating preference must survive instead of snapping back to 'none'.
+    vi.resetModules()
+    const fresh = await import('./artwork')
+    const { $shellChoice: freshShell } = await import('@/store/shell-variant')
+    freshShell.set(true)
+    const disposeFresh = fresh.installArtworkAttributes(root)
+
+    expect(fresh.$artworkChoice.get()).toBe('rotate')
+    expect(root.dataset.artworkDark).not.toBe('none')
+    disposeFresh()
+    freshShell.set(null)
+  })
+  // What a build without the "none" choice does with one stored by a build that has it (a revert,
+  // or an older client reading the synced preference): any value it does not know is no choice.
+  it('reads a stored choice it does not know as no background', async () => {
+    localStorage.setItem(ARTWORK_CHOICE_KEY, 'no-such-artwork')
+    vi.resetModules()
+    const fresh = await import('./artwork')
+    const { $shellChoice: freshShell } = await import('@/store/shell-variant')
+    freshShell.set(true)
+    const disposeFresh = fresh.installArtworkAttributes(root)
+
+    expect(fresh.$artworkChoice.get()).toBe('none')
+    expect(root.dataset.artworkDark).toBe('none')
+    disposeFresh()
+    freshShell.set(null)
+  })
+})
+
+describe('artworksFor', () => {
+  it('offers only what the mode draws, in the cycle order', () => {
+    expect(artworksFor('dark')).toEqual(ARTWORKS)
+    expect(artworksFor('light')).toEqual(['eclipse', 'corona'])
+  })
+})

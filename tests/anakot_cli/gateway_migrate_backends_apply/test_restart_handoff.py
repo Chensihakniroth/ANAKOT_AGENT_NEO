@@ -44,7 +44,6 @@ class _SequenceRestartHost(FakeHost):
 def test_verify_budget_is_at_least_300s():
     """Verify timeout must cover a busy multi-profile gateway boot (BM-5)."""
     assert engine.VERIFY_SECONDS >= 300.0
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 def test_degraded_gateway_passes_verify_while_still_enforcing_webapp_checks(home, monkeypatch):
@@ -53,7 +52,6 @@ def test_degraded_gateway_passes_verify_while_still_enforcing_webapp_checks(home
 
     assert engine.cmd_apply(host, _args()) == engine.EXIT_OK
     assert engine.status_payload(host)["state"] == "done"
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 def test_transient_none_before_restart_falls_back_to_preflight_pid(home, monkeypatch):
@@ -86,7 +84,6 @@ def test_missing_before_pid_waits_for_live_pid_and_warns_cleanly_on_timeout(home
     assert "⚠ gateway did not hand over within 0s — verifying anyway" in out
     assert "PID None" not in out
     assert host.old["active"] is True
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 def test_missing_before_pid_proceeds_once_live_pid_appears(home, monkeypatch):
@@ -136,7 +133,6 @@ class _RequestedRestartHost(FakeHost):
 
     def pid_listens_on(self, pid, port):
         return pid == _NEW_GATEWAY_PID and self._webapp_on_9119()
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 def test_handoff_starts_after_the_restart_request_and_outlasts_a_missed_pid_lookup(home, monkeypatch):

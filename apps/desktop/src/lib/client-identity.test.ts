@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 type Version = Record<string, string | undefined>
@@ -11,7 +12,7 @@ async function identityFrom(getVersion?: () => Promise<Version>) {
 
 const identity = async (getVersion?: () => Promise<Version>) => (await identityFrom(getVersion))()
 
-const DESKTOP = { kind: 'desktop', name: 'anakot-desktop' }
+const DESKTOP = { kind: 'desktop', name: 'hermes-desktop' }
 
 describe('desktopClientIdentity', () => {
   afterEach(() => {

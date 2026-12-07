@@ -49,11 +49,11 @@ def test_the_seed_import_only_adds_keys_and_never_creates_an_empty_store(tmp_pat
     first = ui_preferences.write_preferences({"anakot.desktop.sessionListDensity": "detailed"},
                                              seed=True, path=path)
     second = ui_preferences.write_preferences({"anakot.desktop.sessionListDensity": "compact",
-                                               "anakot-desktop-mode-v1": "dark"}, seed=True, path=path)
+                                               "hermes-desktop-mode-v1": "dark"}, seed=True, path=path)
 
     assert empty == {"exists": False, "revision": 0, "values": {}}
     assert first["values"] == {"anakot.desktop.sessionListDensity": "detailed"}
-    assert second["values"] == {"anakot.desktop.sessionListDensity": "detailed", "anakot-desktop-mode-v1": "dark"}
+    assert second["values"] == {"anakot.desktop.sessionListDensity": "detailed", "hermes-desktop-mode-v1": "dark"}
     assert second["generation"] == first["generation"]
     assert json.loads(path.read_text())["values"] == second["values"]
 
@@ -64,7 +64,7 @@ def test_an_unreadable_or_corrupt_store_is_never_merged_over(tmp_path):
     and stays intact; a corrupt one is kept aside and replaced by a NEW generation, which every
     open window follows whatever revision it had seen."""
     path = tmp_path / "ui-preferences.json"
-    kept = ui_preferences.write_preferences({"anakot-desktop-theme-v2": "nous", "anakot.desktop.keybinds": "{}"},
+    kept = ui_preferences.write_preferences({"hermes-desktop-theme-v2": "nous", "anakot.desktop.keybinds": "{}"},
                                             path=path)
     before = path.read_bytes()
     path.chmod(0)
@@ -72,7 +72,7 @@ def test_an_unreadable_or_corrupt_store_is_never_merged_over(tmp_path):
         if os.access(path, os.R_OK):
             pytest.skip("running as a user that reads mode-000 files (root)")
         with pytest.raises(ui_preferences.PreferencesBusy):
-            ui_preferences.write_preferences({"anakot-desktop-mode-v1": "dark"}, path=path)
+            ui_preferences.write_preferences({"hermes-desktop-mode-v1": "dark"}, path=path)
     finally:
         path.chmod(0o600)
     assert path.read_bytes() == before
@@ -80,17 +80,17 @@ def test_an_unreadable_or_corrupt_store_is_never_merged_over(tmp_path):
     torn = before[:-5]
     path.write_bytes(torn)
     assert ui_preferences.read_preferences(path)["exists"] is False
-    after = ui_preferences.write_preferences({"anakot-desktop-mode-v1": "dark"}, path=path)
+    after = ui_preferences.write_preferences({"hermes-desktop-mode-v1": "dark"}, path=path)
 
     backups = list(tmp_path.glob("ui-preferences.json.corrupt-*"))
     assert [backup.read_bytes() for backup in backups] == [torn]
-    assert after["values"] == {"anakot-desktop-mode-v1": "dark"}
+    assert after["values"] == {"hermes-desktop-mode-v1": "dark"}
     assert after["generation"] != kept["generation"]
 
 
 def test_writes_merge_per_key_and_concurrent_writers_keep_each_others_keys(tmp_path):
     path = tmp_path / "ui-preferences.json"
-    ui_preferences.write_preferences({"anakot-desktop-mode-v1": "dark", "anakot.desktop.panesFlipped": "true"},
+    ui_preferences.write_preferences({"hermes-desktop-mode-v1": "dark", "anakot.desktop.panesFlipped": "true"},
                                      path=path)
 
     # Separate processes, like native Desktop and the Webapp's server: only the directory lock
@@ -106,7 +106,7 @@ def test_writes_merge_per_key_and_concurrent_writers_keep_each_others_keys(tmp_p
     assert [writer.exitcode for writer in writers] == [0] * len(keys)
     after = ui_preferences.write_preferences({"anakot.desktop.panesFlipped": None}, path=path)
 
-    assert after["values"] == {"anakot-desktop-mode-v1": "dark", **{key: "1" for key in keys}}
+    assert after["values"] == {"hermes-desktop-mode-v1": "dark", **{key: "1" for key in keys}}
     assert after["revision"] == 2 + len(keys)
     assert not path.with_name(path.name + ".lock").exists()
 
@@ -143,14 +143,14 @@ def test_the_webapp_reads_and_writes_the_machine_store_behind_the_session_gate(w
     anonymous = _client(token=False)
 
     assert anonymous.get("/api/ui-preferences").status_code == 401
-    assert anonymous.patch("/api/ui-preferences", json={"values": {"anakot-desktop-mode-v1": "dark"}}).status_code == 401
+    assert anonymous.patch("/api/ui-preferences", json={"values": {"hermes-desktop-mode-v1": "dark"}}).status_code == 401
     assert not store.exists()
 
     tab = _client(token=True)
     assert tab.get("/api/ui-preferences").json() == {"exists": False, "revision": 0, "values": {}}
-    written = tab.patch("/api/ui-preferences", json={"values": {"anakot-desktop-mode-v1": "dark"}})
+    written = tab.patch("/api/ui-preferences", json={"values": {"hermes-desktop-mode-v1": "dark"}})
     assert written.status_code == 200
-    assert json.loads(store.read_text())["values"] == {"anakot-desktop-mode-v1": "dark"}
+    assert json.loads(store.read_text())["values"] == {"hermes-desktop-mode-v1": "dark"}
     assert tab.patch("/api/ui-preferences", json={"values": {"anakot.other": "x"}}).status_code == 400
 
 

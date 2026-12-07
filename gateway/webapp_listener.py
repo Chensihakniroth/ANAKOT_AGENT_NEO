@@ -67,15 +67,17 @@ class WebappMount:
 
 def _config_document(home: Path) -> dict:
     """*home*'s config: the merged one (managed overlay, ``${ENV}`` expansion) for this process's own
-    home, which is always the case in the gateway; otherwise that home's file as written, which only
-    ``anakot webapp`` reads, about the gateway it targets, before asking that gateway itself."""
+    home, which is always the case in the gateway; otherwise that home's file as written under the
+    administrator's managed overlay (machine-wide, so that home's gateway applies it too), which
+    ``anakot webapp`` reads about the gateway it targets, before asking that gateway itself."""
     from anakot_cli.config import load_config_readonly, read_user_config_raw
+    from anakot_cli.managed_scope import apply_managed_overlay
     from anakot_constants import get_anakot_home
     try:
         own = home.resolve() == Path(get_anakot_home()).resolve()
     except OSError:
         own = False
-    return load_config_readonly() if own else read_user_config_raw(home / "config.yaml")
+    return load_config_readonly() if own else apply_managed_overlay(read_user_config_raw(home / "config.yaml"))
 
 
 def webapp_settings(home, *, document: dict | None = None) -> WebappSettings:
@@ -423,6 +425,11 @@ def register_control_verbs(runner, home, server=None, *, links_checked: bool | N
             from anakot_cli.dashboard_auth.single_owner import multi_account_providers
             if multi_account := multi_account_providers():
                 status["multi_account_sign_in"] = multi_account
+        bound = getattr(getattr(getattr(web, "app", None), "state", None), "bound_host", None)
+        if status["state"] == "serving" and isinstance(bound, str):
+            # The host this listener bound, loopback and wildcard included (``address`` names only a
+            # specific one), so anakot webapp can tell 127.0.0.1 from 0.0.0.0 and restart onto its config.
+            status["bind_host"] = bound
         return status
 
     def webapp_launch(params, _peer):

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -13,7 +14,7 @@ import type { UiPreferencesBridge } from './sync'
 // tab's unsent edit, a first snapshot that lands after the app read its cache.
 const KEYBINDS = 'anakot.desktop.keybinds'
 const HAPTICS = 'anakot.desktop.hapticsMuted'
-const MODE = 'anakot-desktop-mode-v1'
+const MODE = 'hermes-desktop-mode-v1'
 const FAVORITES = 'anakot.desktop.favorite-models'
 const OUTBOX_PREFIX = 'anakot:ui-preferences:outbox:'
 const CUSTOM_KEYBINDS = '{"composer.dictate":["mod+shift+d"]}'
@@ -111,7 +112,7 @@ it('a browser upgraded from a build that stored every default at load never seed
 
   const oldDefaults = Object.fromEntries(
     Array.from({ length: window.localStorage.length }, (_, index) => window.localStorage.key(index) ?? '')
-      .filter(key => key.startsWith('anakot.desktop.') || key.startsWith('anakot-desktop-'))
+      .filter(key => key.startsWith('anakot.desktop.') || key.startsWith('hermes-desktop-'))
       .map(key => [key, window.localStorage.getItem(key) ?? ''])
   )
 

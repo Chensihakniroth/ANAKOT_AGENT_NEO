@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import sys
 import tempfile
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -23,9 +22,6 @@ def isolated_kanban_home(monkeypatch):
     test_home = tempfile.mkdtemp(prefix="kanban_cli_passthrough_")
     os.makedirs(os.path.join(test_home, "profiles", "default"), exist_ok=True)
     monkeypatch.setenv("ANAKOT_HOME", test_home)
-    for mod in list(sys.modules.keys()):
-        if mod.startswith("anakot_cli") or mod.startswith("anakot_state") or mod == "anakot_constants":
-            del sys.modules[mod]
     yield test_home
 
 

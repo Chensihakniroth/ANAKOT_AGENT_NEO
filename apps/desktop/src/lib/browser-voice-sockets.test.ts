@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { setApiRequestConnection, setApiRequestProfile } from '@/anakot'
@@ -46,7 +47,7 @@ afterEach(() => {
   delete win.__HERMES_BASE_PATH__
   clearWebappSession()
   Reflect.deleteProperty(win, 'anakotDesktop')
-  document.documentElement.removeAttribute('data-anakot-desktop-host')
+  document.documentElement.removeAttribute('data-hermes-desktop-host')
   setApiRequestConnection(null)
   setApiRequestProfile(null)
   vi.unstubAllGlobals()

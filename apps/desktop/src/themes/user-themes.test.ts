@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { BUILTIN_THEMES, DEFAULT_SKIN_NAME } from './presets'
@@ -35,7 +36,7 @@ describe('user theme registry', () => {
     expect(isUserTheme(theme.name)).toBe(true)
     expect(resolveTheme(theme.name)).toEqual(theme)
     expect(listAllThemes().map(t => t.name)).toContain(theme.name)
-    expect(window.localStorage.getItem('anakot-desktop-user-themes-v1')).toContain(theme.name)
+    expect(window.localStorage.getItem('hermes-desktop-user-themes-v1')).toContain(theme.name)
   })
 
   it('lists built-ins before user themes', () => {

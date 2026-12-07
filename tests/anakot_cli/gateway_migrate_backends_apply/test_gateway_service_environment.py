@@ -190,7 +190,6 @@ def _show(env, unset=""):
     (_show("HOME_PIN SOMEVAR=same", "SOMEVAR=other"), _show("SOMEVAR=same"), False),  # not that assignment
     (_show("HOME_PIN SOMEVAR=same"), _show("SOMEVAR=same"), False),  # control: nothing unset
 ])
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 def test_unset_environment_is_applied_on_both_sides_before_comparing(home, capsys, monkeypatch, gateway_unit,
                                                                      old, gateway, refused):
     _dotenv(home, _TEMPLATE)
@@ -201,7 +200,6 @@ def test_unset_environment_is_applied_on_both_sides_before_comparing(home, capsy
     code, out = _plan(RealUnitsHost(home, {}), capsys)
 
     assert (code, bool(_template_blockers(out))) == ((engine.EXIT_BLOCKED, True) if refused else (engine.EXIT_OK, False))
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 def test_a_unit_that_unsets_its_anakot_home_is_not_this_homes(home, capsys, monkeypatch, gateway_unit, tmp_path):

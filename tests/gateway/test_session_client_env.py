@@ -419,7 +419,7 @@ def test_auto_started_gateway_does_not_inherit_client_behaviour_env(tmp_path, mo
 
     def popen(command, **kwargs):
         captured.update(kwargs['env'])
-        return SimpleNamespace(pid=1)
+        return SimpleNamespace(pid=1, wait=lambda: 0)
     monkeypatch.setattr(gateway_runtime_start.subprocess, 'Popen', popen)
     for name in ('ANAKOT_EPHEMERAL_SYSTEM_PROMPT', 'ANAKOT_PREFILL_MESSAGES_FILE', 'ANAKOT_INFERENCE_PROVIDER',
                  'ANAKOT_ENABLE_PROJECT_PLUGINS', 'ANAKOT_TUI_CLIENT_ENV'):

@@ -85,7 +85,7 @@ def chromium_userns_sandbox_verdict(packaged_executable: Path) -> Optional[bool]
 def profile_name(packaged_executable: Path) -> str:
     """One profile per install path, so two checkouts never overwrite each other's grant."""
     digest = hashlib.sha256(str(packaged_executable.resolve()).encode()).hexdigest()[:10]
-    return f"anakot-desktop-{digest}"
+    return f"hermes-desktop-{digest}"
 
 
 def profile_text(packaged_executable: Path) -> str:
@@ -136,7 +136,7 @@ def _profile_parses(parser: str, text: str) -> bool:
     from anakot_constants import get_scratch_dir
 
     with tempfile.TemporaryDirectory(dir=get_scratch_dir(), prefix="apparmor-") as scratch:
-        candidate = Path(scratch) / "anakot-desktop.profile"
+        candidate = Path(scratch) / "hermes-desktop.profile"
         candidate.write_text(text, encoding="utf-8")
         completed = _run([parser, "--skip-kernel-load", "--skip-cache", str(candidate)])
     if completed is None:

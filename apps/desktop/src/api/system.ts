@@ -6,12 +6,14 @@ import type {
   AudioTranscriptionResponse,
   AudioTtsLeaseResponse,
   BackendUpdateCheckResponse,
+  CancelUpdateResponse,
   CuratorStatusResponse,
   DebugShareResponse,
   ElevenLabsVoicesResponse,
   MemoryProviderConfig,
   MemoryProviderOAuthStatus,
-  MemoryStatusResponse
+  MemoryStatusResponse,
+  UpdateActiveWorkResponse
 } from '@/types/anakot'
 
 import {
@@ -150,28 +152,89 @@ export function restartGateway(profile?: ProfileScope): Promise<ActionResponse> 
   })
 }
 
-export function updateAnakot(): Promise<ActionResponse> {
-  return anakotApi<ActionResponse>({
-    ...profileScoped(),
+export function updateAnakot(options?: {
+  force?: boolean
+  escalate?: boolean
+  actionId?: string
+  owner?: ResolvedOwner
+}): Promise<ActionResponse> {
+  const body: Record<string, unknown> = {}
+
+  if (options?.force) {
+    body.force = true
+  }
+
+  if (options?.escalate) {
+    body.escalate = true
+  }
+
+  if (options?.actionId) {
+    body.action_id = options.actionId
+  }
+
+  const request = {
     path: '/api/anakot/update',
-    method: 'POST'
-  })
+    method: 'POST' as const,
+    ...(Object.keys(body).length > 0 ? { body } : {})
+  }
+
+  return options?.owner
+    ? anakotApiAs<ActionResponse>(options.owner, request)
+    : anakotApi<ActionResponse>({ ...profileScoped(), ...request })
+}
+
+export function getUpdateActiveWork(owner?: ResolvedOwner): Promise<UpdateActiveWorkResponse> {
+  const request = { path: '/api/anakot/update/active-work' }
+
+  return owner
+    ? anakotApiAs<UpdateActiveWorkResponse>(owner, request)
+    : anakotApi<UpdateActiveWorkResponse>({ ...profileScoped(), ...request })
+}
+
+export function cancelAnakotUpdate(
+  options?: { owner?: ResolvedOwner; actionId?: string }
+): Promise<CancelUpdateResponse> {
+  const owner = options?.owner
+  const actionId = options?.actionId
+  const request = {
+    path: '/api/anakot/update/cancel',
+    method: 'POST' as const,
+    ...(actionId ? { body: { action_id: actionId } } : {})
+  }
+
+  return owner
+    ? anakotApiAs<CancelUpdateResponse>(owner, request)
+    : anakotApi<CancelUpdateResponse>({ ...profileScoped(), ...request })
 }
 
 /** Query the connected backend's own update state. In remote mode this is the
  *  authoritative source for the backend's behind-count + "what's changed",
  *  distinct from the Electron client clone's git state. */
-export function checkAnakotUpdate(force = false): Promise<BackendUpdateCheckResponse> {
-  return anakotApi<BackendUpdateCheckResponse>({
-    ...profileScoped(),
-    path: `/api/anakot/update/check${force ? '?force=true' : ''}`
-  })
+export function checkAnakotUpdate(force = false, owner?: ResolvedOwner): Promise<BackendUpdateCheckResponse> {
+  const request = { path: `/api/anakot/update/check${force ? '?force=true' : ''}` }
+
+  return owner
+    ? anakotApiAs<BackendUpdateCheckResponse>(owner, request)
+    : anakotApi<BackendUpdateCheckResponse>({ ...profileScoped(), ...request })
 }
 
-export function getActionStatus(name: string, lines = 200, profile?: ProfileScope): Promise<ActionStatusResponse> {
+export function getActionStatus(
+  name: string,
+  lines = 200,
+  profile?: ProfileScope,
+  owner?: ResolvedOwner,
+  actionId?: string
+): Promise<ActionStatusResponse> {
+  const actionQuery = actionId ? `&action_id=${encodeURIComponent(actionId)}` : ''
+  const path = `/api/actions/${encodeURIComponent(name)}/status?lines=${Math.max(1, lines)}${actionQuery}`
+
+  if (owner) {
+    return anakotApiAs<ActionStatusResponse>(owner, { path })
+  }
+
   return window.anakotDesktop.api<ActionStatusResponse>({
     ...capabilityScoped(profile),
-    path: `/api/actions/${encodeURIComponent(name)}/status?lines=${Math.max(1, lines)}`
+    path
   })
 }
 

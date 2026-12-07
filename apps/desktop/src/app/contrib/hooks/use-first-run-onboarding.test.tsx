@@ -195,7 +195,7 @@ function resetHostGlobals(): void {
   delete win.__HERMES_AUTH_REQUIRED__
   delete win.__HERMES_UI_SURFACE__
   Reflect.deleteProperty(window, 'anakotDesktop')
-  globalThis.document.documentElement.removeAttribute('data-anakot-desktop-host')
+  globalThis.document.documentElement.removeAttribute('data-hermes-desktop-host')
   window.history.replaceState({}, '', '/')
 }
 

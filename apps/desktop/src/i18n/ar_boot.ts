@@ -1,5 +1,6 @@
 import { arDesktopCommands } from './ar_desktop_commands'
 import { arSessionCommands } from './ar_session_commands'
+import { arUpdateWait } from './ar_update_wait'
 import type { TranslationOverrides } from './define-locale'
 
 export const arBoot = {
@@ -172,6 +173,8 @@ export const arBoot = {
     gitUnusable: 'لم يتمكن Anakot من تشغيل Git على هذا الجهاز، لذا لم يتمكن من التحقق من التحديثات.',
     latestBody: 'أنت تستخدم أحدث إصدار.',
     latestBodyBackend: 'الواجهة الخلفية تعمل بأحدث إصدار.',
+    latestBodyBackendTrack: (track: string) => `الواجهة الخلفية تعمل بأحدث إصدار (${track}).`,
+    latestBodyBackendAhead: (track: string) => `الواجهة الخلفية متقدمة على أحدث إصدار (${track}).`,
     allSetTitle: 'كل شيء جاهز',
     availableTitle: 'يتوفر تحديث جديد',
     availableBody: 'إصدار جديد من Anakot جاهز للتثبيت.',
@@ -234,6 +237,7 @@ export const arBoot = {
     changeLogOther: 'تحسينات أخرى',
     changeLogFallbackLabel: 'في هذا التحديث',
     changeLogFallbackItem: 'تحسينات وإصلاحات',
+    wait: arUpdateWait,
     applyStatus: {
       preparing: 'جار تحديث الواجهة الخلفية...',
       pulling: 'جار تحديث الواجهة الخلفية...',

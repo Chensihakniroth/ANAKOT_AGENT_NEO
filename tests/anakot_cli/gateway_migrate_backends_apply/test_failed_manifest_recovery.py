@@ -130,7 +130,6 @@ def test_manual_rollback_steps_close_guidance_names_address_and_manifest(home, t
     # record is closed by moving it aside.
     assert "--restore" not in closing
     assert closing.endswith(f"move {engine.manifest_path(home)} aside to close the failed migration record")
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 def test_manual_rollback_steps_close_guidance_pins_non_standard_root(home, monkeypatch):

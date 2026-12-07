@@ -53,7 +53,6 @@ _TEMPLATE = "ANAKOT_DASHBOARD_BASIC_AUTH_USERNAME=admin\nANAKOT_DASHBOARD_BASIC_
 
 def _template_blockers(out):
     return [b for b in out["plan"]["blockers"] if "is a ${...} template" in b]
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 def test_a_template_reading_the_launchers_environment_refuses_the_dry_run_and_the_apply(home, capsys):

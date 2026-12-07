@@ -27,7 +27,7 @@ def _processes_under(home: Path) -> list[int]:
 
 
 desktop, expected = sys.argv[1:]
-with tempfile.TemporaryDirectory(prefix="anakot-desktop-backend-") as temporary:
+with tempfile.TemporaryDirectory(prefix="hermes-desktop-backend-") as temporary:
     home = Path(temporary)
     anakot_home = home / ".anakot"
     legacy = anakot_home / "anakot-agent"

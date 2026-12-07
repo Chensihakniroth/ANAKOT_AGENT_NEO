@@ -94,7 +94,6 @@ def test_rejects_invalid_manifests(tmp_path: Path, manifest: object) -> None:
         load_agent_plugin(tmp_path, tmp_path / "data")
 
 
-@pytest.mark.platforms("posix")  # declares app.darwin but passes a host-native path; only rooted where paths start with /
 def test_server_declaration_joins_mcp_and_preserves_liveness(tmp_path: Path) -> None:
     app = tmp_path / "example-app"
     app.write_text("", encoding="utf-8")
@@ -175,7 +174,7 @@ def test_unknown_trust_value_disables_package(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("transport", ["stdio", "streamable-http"])
 def test_server_timeout_is_opt_in_and_scoped_to_its_server(tmp_path: Path, transport: str) -> None:
-    from tools.mcp.state import _resolve_tool_timeout
+    from tools.mcp.models import _resolve_tool_timeout
 
     server = {"type": "stdio", "command": "python"} if transport == "stdio" else {
         "type": "streamable-http", "url": "https://mcp.example.com/mcp"}

@@ -13,4 +13,4 @@ repo instead.
 
 User- and agent-authored plugins load at runtime from
 `$ANAKOT_HOME/desktop-plugins/<name>/plugin.js` (the disk door) — see the
-`anakot-desktop-plugins` skill.
+`hermes-desktop-plugins` skill.

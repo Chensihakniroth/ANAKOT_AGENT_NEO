@@ -98,7 +98,7 @@ def test_a_plugins_prompt_section_sees_the_client_in_either_isolation_mode(tmp_p
             manager._plugin_host().shutdown()
 
 
-DESKTOP = {'name': 'anakot-desktop', 'version': '2.1.0', 'kind': 'desktop'}
+DESKTOP = {'name': 'hermes-desktop', 'version': '2.1.0', 'kind': 'desktop'}
 WEBAPP = {'name': 'anakot-webapp', 'kind': 'webapp'}
 
 TURN_PLUGIN = '''
@@ -315,7 +315,7 @@ def _local_turn_vars():
 
 
 _ROUTE = 's'  # ``LiveSession(source, 's')``: the live session's route
-_DESKTOP_VIEWER = {'name': 'anakot-desktop', 'kind': 'desktop', 'idle_seconds': None, 'basis': None, 'can_alert': None}
+_DESKTOP_VIEWER = {'name': 'hermes-desktop', 'kind': 'desktop', 'idle_seconds': None, 'basis': None, 'can_alert': None}
 
 
 @pytest.mark.asyncio

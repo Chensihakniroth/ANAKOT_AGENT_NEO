@@ -194,7 +194,7 @@ function allowedUninstallModes(kind: InstallKind): string[] {
  * result (the .app bundle on macOS, the AppImage path on Linux), used only to
  * name the exact bundle or file.
  */
-function nativeRemovalInstructions(kind, platform, appPath = null) {
+function nativeRemovalInstructions(kind, platform, appPath: string | null = null) {
   if (kind === 'nix') {
     return (
       'This Anakot desktop app was installed by Nix. Uninstall it the same way you installed it: ' +
@@ -298,7 +298,7 @@ function resolveRemovableAppPath(execPath, platform, env: any = {}) {
     // NSIS per-user installs Anakot.exe directly in the install dir.
     const dir = p.dirname(exe)
 
-    if (/[\\/]Anakot$/i.test(dir) || /[\\/]anakot-desktop$/i.test(dir)) {
+    if (/[\\/]Anakot$/i.test(dir) || /[\\/]hermes-desktop$/i.test(dir)) {
       return dir
     }
 

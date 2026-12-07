@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SessionInfo } from '@/anakot'
@@ -22,6 +23,7 @@ vi.mock('./client', () => ({
 const client = await import('./client')
 
 const {
+  clearLatestSessionMessagesPrefetch,
   deleteSession,
   getSession,
   getLatestSessionMessages,
@@ -39,6 +41,7 @@ const anakotApi = vi.mocked(client.anakotApi)
 
 beforeEach(() => {
   vi.clearAllMocks()
+  clearLatestSessionMessagesPrefetch()
   vi.mocked(client.ambientOwnerConnectionId).mockReturnValue('prometheus')
   vi.mocked(client.getApiRequestConnection).mockReturnValue('prometheus')
   vi.mocked(client.getApiRequestProfile).mockReturnValue(null)

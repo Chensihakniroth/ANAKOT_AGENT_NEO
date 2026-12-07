@@ -117,7 +117,7 @@ class ConnectorClient:
         endpoint_resolver: Optional[Callable[[], Optional[str]]] = None,
         header_provider: Optional[Callable[[str], dict]] = None,
         call: Optional[CallRef] = None,
-        initiator: Optional[str] = None,
+        initiator: Optional[wire.ConnectorInitiator] = None,
         sleep: Callable[[float], None] = time.sleep,
         storage: Optional[StorageTransport] = None,
     ) -> None:
@@ -151,7 +151,7 @@ class ConnectorClient:
 
     def connections(
         self, connectors: Sequence[str], *, reinitiate: bool = False, alias: Optional[str] = None,
-        connection_id: Optional[str] = None, return_to: Optional[str] = None, op: Optional[str] = None,
+        connection_id: Optional[str] = None, return_to: Optional[wire.ConnectorReturnTarget] = None, op: Optional[str] = None,
     ) -> dict[str, Any]:
         """Never retry: the gateway cannot deduplicate authorization starts. ``alias`` names the one
         account the request connects (or, with ``reinitiate``, repairs); ``connection_id`` names an
@@ -277,7 +277,7 @@ class ConnectorClient:
                                    code="INVALID_RESPONSE") from exc
 
     def execute(
-        self, planned: Sequence[PlannedCall], *, return_to: Optional[str] = None, op: Optional[str] = None,
+        self, planned: Sequence[PlannedCall], *, return_to: Optional[wire.ConnectorReturnTarget] = None, op: Optional[str] = None,
     ) -> list[dict[str, Any]]:
         """One result per planned call, in request order: ``{"data", "error"}``.
 
@@ -299,7 +299,7 @@ class ConnectorClient:
         return results
 
     def _execute_one(
-        self, plan: PlannedCall, *, return_to: Optional[str], op: Optional[str],
+        self, plan: PlannedCall, *, return_to: Optional[wire.ConnectorReturnTarget], op: Optional[str],
     ) -> Optional[dict[str, Any]]:
         """``None`` when the gateway rejected the single-call form itself (an older gateway)."""
         body = wire.ConnectorExecuteSingleRequest(
@@ -339,7 +339,7 @@ class ConnectorClient:
         raise ToolGatewayError("connector execute retries exhausted", code="TRANSPORT_ERROR", retryable=True)
 
     def _execute_legacy(
-        self, planned: Sequence[PlannedCall], *, return_to: Optional[str] = None, op: Optional[str] = None,
+        self, planned: Sequence[PlannedCall], *, return_to: Optional[wire.ConnectorReturnTarget] = None, op: Optional[str] = None,
     ) -> list[dict[str, Any]]:
         """The array form an older gateway accepts: a 200 envelope with per-call errors inside."""
         body = wire.ConnectorExecuteRequest(
@@ -457,13 +457,8 @@ def return_to_args(*, op: Optional[str] = None) -> dict[str, Any]:
     can send the browser back to the app that asked for the connection.
 
     Only the desktop registers a URL scheme for that return, so every other surface sends neither
-    field and keeps the vendor's own done page.
-
-    ``return_to`` is a WIRE value, not a brand: the connector gateway validates it against its own
-    allowlist and answers 400 ``invalid_value`` (``path: ["returnTo"]``) for anything else. The hosted
-    gateway still names the desktop ``hermes-desktop``, so the fork sends those values until the
-    service accepts the Anakot ones — sending ``anakot-desktop`` here is what bricks the
-    Capabilities-tab Connect button, because the agent path omits the field entirely."""
+    field and keeps the vendor's own done page. The dev build registers ``anakot-dev://`` instead, and
+    announces itself to its backend with ``ANAKOT_DESKTOP_DEV_SERVER``."""
     if session_platform() != "desktop":
         return {}
     target = "hermes-desktop-dev" if os.environ.get("ANAKOT_DESKTOP_DEV_SERVER") else "hermes-desktop"
@@ -552,6 +547,8 @@ def _retry_wait(status: int, headers: Optional[Mapping[str, Any]]) -> Optional[f
     if status != 429:
         return None
     raw = (headers or {}).get("Retry-After")
+    if raw is None:
+        return None
     try:
         wait = float(raw)
     except (TypeError, ValueError):

@@ -642,9 +642,10 @@ def _cmd_update_check(branch: str = "main", *, branch_explicit: bool = False, ch
 
     selected_channel = _source_update_channel(channel=channel, branch_explicit=branch_explicit)
     if not branch_explicit:
-        branch = _check.channel_compare_branch(selected_channel, git_cmd, root)
-        if branch is None:
+        resolved_branch = _check.channel_compare_branch(selected_channel, git_cmd, root)
+        if resolved_branch is None:
             return
+        branch = resolved_branch
 
     # Installer checkouts are shallow (`git clone --depth 1`). A plain fetch would unshallow
     # the repo (the exact cost the shallow clone avoided) and rev-list would then report a
@@ -1585,8 +1586,7 @@ def _prepare_git_command(*, checkout_move=None) -> tuple[bool, list, bool]:
     use_zip_update = not git_dir.exists()
     if use_zip_update and sys.platform != "win32":
         print("✗ Not a git repository. Please reinstall:")
-        print("  git clone https://github.com/Chensihakniroth/ANAKOT_AGENT_NEO.git"
-              " && cd ANAKOT_AGENT_NEO && ./setup-anakot.sh")
+        print("  curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash")
         _record_stop("not_git_checkout")
         sys.exit(1)
 
@@ -1750,6 +1750,11 @@ def _finish_already_up_to_date(
         completion_request["completion_message"] = held_message or (
             "✓ Already up to date!" if _plan.upstream_checked
             else "✓ Up to date with your fork (official repo not checked).")
+    if refused := _commit.claim_no_move_commit_or_refuse():
+        print(f"✗ {refused}.")
+        _record_stop("commit_point_refused")
+        _resume_paused_gateways_at_exit(_windows_gateway_resume, completion_request)
+        sys.exit(1)
     _complete_source_update(completion_request)
 
 

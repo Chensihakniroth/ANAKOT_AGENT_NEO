@@ -1,5 +1,5 @@
 ---
-name: inspecting-anakot-desktop-dom
+name: inspecting-hermes-desktop-dom
 description: "Read the live Anakot desktop DOM/CSS over CDP."
 version: 1.0.0
 author: Anakot Agent
@@ -39,7 +39,7 @@ CDP; hand aesthetics to the user.
 - Reading renderer console errors the user mentions but can't copy out
 
 **Don't use for:** perf profiling or heap work (`node-inspect-debugger`,
-`debugging-anakot-desktop`), or anything where the real question is "does this
+`debugging-hermes-desktop`), or anything where the real question is "does this
 look right".
 
 ## The port

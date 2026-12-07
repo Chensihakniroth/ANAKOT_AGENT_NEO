@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { $connection } from '@/store/session'
@@ -33,7 +34,7 @@ afterEach(() => {
   delete win.__HERMES_DASHBOARD_PROFILE__
   clearWebappSession()
   Reflect.deleteProperty(win, 'anakotDesktop')
-  document.documentElement.removeAttribute('data-anakot-desktop-host')
+  document.documentElement.removeAttribute('data-hermes-desktop-host')
   $connection.set(null)
   vi.unstubAllGlobals()
   vi.restoreAllMocks()

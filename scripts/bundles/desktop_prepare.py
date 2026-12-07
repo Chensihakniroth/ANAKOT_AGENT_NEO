@@ -123,7 +123,7 @@ class BuildRequest:
         # A canary builds the Store package as stable does (it runs every lane); it never submits it.
         if variant == "store" and (commit or not tag or channel_for_tag(tag) not in ("stable", "canary")):
             raise ValueError("Store packaging requires a stable release tag")
-        if variant not in {"bundled", "desktop", "store", "light"}:
+        if variant not in {"bundled", "store", "light"}:
             raise ValueError("invalid desktop variant")
         if bool(tag) == bool(commit):
             raise ValueError("exactly one of --tag or --commit is required")
@@ -204,9 +204,7 @@ class BuildRequest:
         return hashlib.sha256(json.dumps(self.data(), sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
     def workspaces(self) -> list[str]:
-        """Frontend workspaces are installed only for the variants that plant them."""
-        frontends = () if self.variant in ("light", "desktop") else ("ui-tui", "web")
-        return ["apps/desktop", *frontends]
+        return ["apps/desktop"] + ([] if self.variant == "light" else ["ui-tui", "web"])
 
 
 @dataclass(frozen=True)

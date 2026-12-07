@@ -229,7 +229,8 @@
       "entries": [
         "anakot_cli.plugin_session:turn_client",
         "anakot_cli.plugin_session:turn_origin",
-        "anakot_cli.plugin_session:session_viewers"
+        "anakot_cli.plugin_session:session_viewers",
+        "anakot_cli.plugin_session:webhook_delivery_platforms"
       ]
     },
     {
@@ -305,6 +306,12 @@
       "source": "plugins/index.md § Schedule a job once and read where cron delivers it",
       "entries": [
         "cron.plugin_api"
+      ]
+    },
+    {
+      "source": "plugins/index.md § Reconcile a profile's platforms in a running gateway",
+      "entries": [
+        "anakot_cli.gateway_platform_live:reconcile_running_gateway_platforms"
       ]
     },
     {

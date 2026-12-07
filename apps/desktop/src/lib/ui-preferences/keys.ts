@@ -19,11 +19,11 @@
 
 const SHARED_KEYS: ReadonlySet<string> = new Set([
   // Appearance.
-  'anakot-desktop-theme-v2',
-  'anakot-desktop-mode-v1',
-  'anakot-desktop-profile-themes-v1',
-  'anakot-desktop-profile-modes-v1',
-  'anakot-desktop-user-themes-v1',
+  'hermes-desktop-theme-v2',
+  'hermes-desktop-mode-v1',
+  'hermes-desktop-profile-themes-v1',
+  'hermes-desktop-profile-modes-v1',
+  'hermes-desktop-user-themes-v1',
   'anakot.desktop.backdrop.v1',
   'anakot.desktop.chat-text-scale.v1',
   'anakot.desktop.interfaceMode.v1',

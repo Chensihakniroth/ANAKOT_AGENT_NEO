@@ -80,6 +80,10 @@ def _pin_environment() -> None:
     socket.socket.connect = refuse  # type: ignore[method-assign]
     socket.create_connection = refuse  # type: ignore[assignment]
     socket.getaddrinfo = refuse  # type: ignore[assignment]
+    # Third-party packages pick a native backend at import time from ``sys.platform``
+    # (psutil loads ``_pslinux`` and its POSIX-only imports); load them for the real host first.
+    import psutil
+    sys.platform = "linux"  # skills index ``platforms:`` gate
 
     import anakot_time
     anakot_time.now = lambda: FIXED_NOW  # type: ignore[assignment]
@@ -139,13 +143,6 @@ def _scrub_obj(obj, home: Path):
     return obj
 
 
-def _posix_paths(text: str) -> str:
-    """The surface is POSIX-shaped: a scrubbed home still renders with the host separator, and the
-    committed prompts carry none, so folding a Windows render's backslashes is exact. Prompt tiers
-    only — tool schemas are JSON, where a separator rewrite would corrupt escapes."""
-    return text if os.sep == "/" else text.replace(os.sep, "/")
-
-
 def _enabled_toolsets(platform: str) -> list[str]:
     if platform in TUI_GATEWAY_PLATFORMS:
         from tui_gateway.server import _load_enabled_toolsets
@@ -170,8 +167,8 @@ def _render_surface(home: Path, platform: str, model: str, code: bool) -> tuple[
         quiet_mode=True, save_trajectories=False, platform=platform, skip_context_files=True,
         session_id=SESSION_ID, enabled_toolsets=_enabled_toolsets(platform),
     )
-    tiers = {tier: _posix_paths(_scrub(text, home)) for tier, text in build_system_prompt_parts(agent).items()}
-    tools = json.loads(_scrub(json.dumps(agent.tools), home))
+    tiers = {tier: _scrub(text, home) for tier, text in build_system_prompt_parts(agent).items()}
+    tools = _scrub_obj(json.loads(json.dumps(agent.tools)), home)
     return tiers, {t["function"]["name"]: t["function"] for t in tools}
 
 
@@ -183,16 +180,7 @@ def _render_child(out: Path) -> int:
     sys.path.insert(0, str(ROOT))
     failures = _ImportFailures()
     logging.getLogger().addHandler(failures)
-    # Import the agent stack while sys.platform is still the real one: psutil and friends pick
-    # their backend at import time, so a faked ``linux`` makes Windows load psutil's POSIX
-    # backend and die on the unix-only ``resource`` module. The fake goes on right after, before
-    # anything renders, so the skills-index ``platforms:`` gate and the prompt text see the
-    # pinned platform exactly as they do on the CI runner.
-    import run_agent
-    from agent.system_prompt import build_system_prompt_parts
-    from anakot_cli.config import load_config, save_config
     _pin_environment()
-    sys.platform = "linux"  # skills index ``platforms:`` gate
     from tools.skills_sync import sync_skills
     sync_skills(quiet=True)
 
@@ -248,10 +236,6 @@ def render(out: Path) -> int:
             # Windows resolves ``Path.home()`` from USERPROFILE, never HOME.
             "USERPROFILE": str(home),
         }
-        # Windows resolves ``~`` from USERPROFILE, never HOME, so Path.home() raises inside the
-        # scrubbed child and the bootstrap hook exits before rendering starts.
-        if os.name == "nt":
-            env["USERPROFILE"] = str(home)
         for key in ("ANAKOT_RUNTIME_DIR", "SYSTEMROOT"):
             if os.environ.get(key):
                 env[key] = os.environ[key]

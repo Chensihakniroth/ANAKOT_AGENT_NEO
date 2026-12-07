@@ -7,7 +7,7 @@ import { DISCOVERY_SPLASHES_SEEN } from '../ui-preferences-seed'
 
 import { composer, DESKTOP_ROOT, webappLaunchLink, withWebapp } from './harness'
 
-const SKIN_KEY = 'anakot-desktop-theme-v2'
+const SKIN_KEY = 'hermes-desktop-theme-v2'
 const FAVORITES_KEY = 'anakot.desktop.favorite-models'
 const UI_PREFS_DELAY_MS = 1000
 

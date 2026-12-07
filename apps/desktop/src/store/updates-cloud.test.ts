@@ -46,7 +46,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals()
-  document.documentElement.removeAttribute('data-anakot-desktop-host')
+  document.documentElement.removeAttribute('data-hermes-desktop-host')
 })
 
 describe('update entry points under Anakot Cloud', () => {

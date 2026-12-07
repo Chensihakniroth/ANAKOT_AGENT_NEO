@@ -331,8 +331,8 @@ The **current** cycle is landed (see the 2026-12-05 entry below); its tree is no
 |------|-------|
 | Branch | `update/upstream-2026-12-04` @ `5cd2cbe62f` — **landed**, now `main` = `9faf103fa8` |
 | Worktree | `D:/School/PROJECT/anakot-next4` (promoted; the tree checks out in `anakot-agent-v2` too) |
-| Tip | regenerated onto `e9e4349ab6` (2026-12-03), rebranded, fork work re-applied |
-| Safety tags | `backup/pre-update-2026-12-04` -> `a6df9ebcd0`; `backup/pre-land-2026-12-05` -> `a6df9ebcd0` |
+| Tip | regenerated onto `353b86cc2c` (2026-12-07), rebranded, fork work re-applied |
+| Safety tags | `backup/pre-update-2026-12-04` -> `a6df9ebcd0`; `backup/pre-land-2026-12-05` -> `a6df9ebcd0`; `backup/pre-land-20261207` -> `d385317e62` |
 
 The previous cycle below never finished — its branch was prepared as
 `update/upstream-2026-11-16-squashed` and `main` never took it, continuing instead from
@@ -373,6 +373,27 @@ both trees as a conflict, and `--allow-unrelated-histories` scales the conflict 
 ---
 
 ## Porting log
+
+### 2026-12-07 — regenerate onto `353b86cc2c` landed
+
+- **Target:** `353b86cc2c` (upstream/main at cycle start), 1,693 commits past `e9e4349ab6`.
+- **Transform:** `rebrand.py --apply` + `--verify` PASS (29,960 files scanned, 3,589 protected
+  occurrences, 0 rewrites / 0 renames / 0 drift at gate). Transform fixes learned and registered:
+  the `hermes-ink` subtree is no longer pruned from the text walk (`_skip_path`), and the icon
+  generator import failure no longer empties the generated set silently on the VM env.
+- **Fork work carried:** EVA-01 default skin with Anakot Portal retained alongside; BrandMark nav
+  badge (wing badge removed); `@anakot/plugin-sdk` alias; matte-monochrome Portal palette and
+  shell tokens (registered in `FORK_TREE_EDITS`, incl. `themes/portal.ts` and
+  `redesign/tokens/color.css`); generated Japanese character-art Portal wallpapers (6 dark + 2
+  light, radius-4 blur, dimmed) replacing the stock CSS artworks in picker, CSS and tests —
+  all registered (brand-asset snapshots + manifest, 193 entries).
+- **Locks:** `pnpm-lock.yaml` re-resolved names-only; `uv.lock` root identity `anakot-agent`
+  (VM `uv sync --frozen` green, 338 packages).
+- **Tests:** targeted suites green on the VM test tree (archive/source 27 passed, artwork 17,
+  first-time 27, portal + design-tokens 36). Full host suite not re-run this cycle — stated
+  plainly, not as passed.
+- **Guards:** by-hand `scripts/check` in the cycle tree (all checks except `blob-size`/`health`,
+  unmeasurable over a whole-tree regenerate); hook verdict on push.
 
 ### 2026-12-06 — audit: divergence measured; the two seeded tables marked stale
 

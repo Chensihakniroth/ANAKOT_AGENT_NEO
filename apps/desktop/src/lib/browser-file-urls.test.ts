@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { LOCAL_CONNECTION_ID } from '@anakot/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -47,7 +48,7 @@ beforeEach(() => {
 afterEach(() => {
   clearWebappSession()
   Reflect.deleteProperty(win, 'anakotDesktop')
-  document.documentElement.removeAttribute('data-anakot-desktop-host')
+  document.documentElement.removeAttribute('data-hermes-desktop-host')
   setApiRequestConnection(null)
   setApiRequestProfile(null)
   $connection.set(null)

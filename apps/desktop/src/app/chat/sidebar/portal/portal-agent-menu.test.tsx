@@ -7,6 +7,7 @@ import { $botMeta, botMetaKey } from '@/plugins/anakot-bots/data'
 import { botsText } from '@/plugins/anakot-bots/i18n'
 import type * as ScreenOpen from '@/plugins/anakot-bots/screen-open'
 import type { RosterRow } from '@/plugins/anakot-bots/types'
+import { $botSections } from '@/plugins/anakot-bots/user-sections'
 import { stubMenuDomApis } from '@/test/jsdom'
 
 import type { SimplifiedAgent } from '../use-simplified-agents'
@@ -82,4 +83,20 @@ it('offers no Screen items while Bot Mode is not loaded', async () => {
   await screen.findByRole('menu')
   expect(screen.queryByRole('menuitem', { name: copy.menu })).toBeNull()
   expect(screen.queryByRole('menuitemcheckbox', { name: copy.autoOpenMenu })).toBeNull()
+})
+
+it('files this agent into a section from Move to, as the Bots pane’s row menu does', async () => {
+  $botSections.set([
+    { id: 'r', name: 'Research' },
+    { id: 'w', name: 'Writing' }
+  ])
+  openMenu()
+
+  fireEvent.click(await screen.findByRole('menuitem', { name: /move to section/i }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Writing' }))
+
+  await waitFor(() =>
+    expect($botMeta.get()[botMetaKey(LAB_OPS)]).toMatchObject({ sectionId: 'w', sectionName: 'Writing' })
+  )
+  $botSections.set([])
 })

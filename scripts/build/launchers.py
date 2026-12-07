@@ -41,8 +41,8 @@ export PREFIX
 export LD_LIBRARY_PATH="$root/tools/node/data/data/com.termux/files/usr/lib:$root/tools/ffmpeg/data/data/com.termux/files/usr/lib:$root/runtime-libs/lib"
 export HERMES_PYTHON_SRC_ROOT="$REPO"
 export HERMES_PYTHON="$PYTHON"
-export ANAKOT_NODE="$root/tools/node/data/data/com.termux/files/usr/bin/node"
-export ANAKOT_RUNTIME_DIR="$root/tools"
+export HERMES_NODE="$root/tools/node/data/data/com.termux/files/usr/bin/node"
+export HERMES_RUNTIME_DIR="$root/tools"
 export PATH="$root/tools/npm/bin:$root/tools/node/data/data/com.termux/files/usr/bin:$root/tools/ffmpeg/data/data/com.termux/files/usr/bin:$root/tools/ripgrep:$PATH"
 '''
     code = (

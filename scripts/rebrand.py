@@ -118,6 +118,42 @@ FORK_TREE_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
         ('        <Wing className="mb-3" />',
          '        <Wordmark className="mb-1" text={WORDMARK} />'),
     ),
+    # Desktop plugin-SDK globals + the dual-alias import map. Upstream names its browser
+    # globals __HERMES_*, and `brand/protected-strings.txt` protects the bare `__HERMES_`
+    # prefix (launcher placeholders), so the rewrite pass can never rename them. Without
+    # this entry a regenerate restores upstream's globals and drops the `@anakot/plugin-sdk`
+    # alias, and every runtime-loaded desktop plugin then fails to resolve its SDK import.
+    # The block replacement runs first: its old text still carries the protected names.
+    "apps/desktop/src/sdk/runtime.ts": (
+        (
+            "  cached ??= {\n"
+            "    '@hermes/plugin-sdk': shimUrl('__HERMES_PLUGIN_SDK__'),\n"
+            "    'react/jsx-dev-runtime': shimUrl('__HERMES_REACT_JSX_DEV__'),\n"
+            "    'react/jsx-runtime': shimUrl('__HERMES_REACT_JSX__'),\n"
+            "    react: shimUrl('__HERMES_REACT__')\n"
+            "  }\n",
+            "  cached ??= (() => {\n"
+            "    // The official plugin catalogue predates the rename, so plugins from an older\n"
+            "    // catalogue (and plugins installed from an older source) still import the old\n"
+            "    // name. Map it to the SAME live shim: this map is both the loader's\n"
+            "    // allowlist and its rewrite table, so one entry lets those plugins load\n"
+            "    // unmodified — every future install included, with no hand-editing.\n"
+            "    const sdk = shimUrl('__ANAKOT_PLUGIN_SDK__')\n"
+            "\n"
+            "    return {\n"
+            "      '@anakot/plugin-sdk': sdk,\n"
+            "      '@hermes/plugin-sdk': sdk,\n"
+            "      'react/jsx-dev-runtime': shimUrl('__ANAKOT_REACT_JSX_DEV__'),\n"
+            "      'react/jsx-runtime': shimUrl('__ANAKOT_REACT_JSX__'),\n"
+            "      react: shimUrl('__ANAKOT_REACT__')\n"
+            "    }\n"
+            "  })()\n",
+        ),
+        ("__HERMES_PLUGIN_SDK__", "__ANAKOT_PLUGIN_SDK__"),
+        ("__HERMES_REACT_JSX_DEV__", "__ANAKOT_REACT_JSX_DEV__"),
+        ("__HERMES_REACT_JSX__", "__ANAKOT_REACT_JSX__"),
+        ("__HERMES_REACT__", "__ANAKOT_REACT__"),
+    ),
     # The face those two font-faces name. Collapse is bundled into src/fonts/
     # rather than imported from the upstream UI package the fork does not depend
     # on; brand/assets/ restores the file, this restores the declaration.
@@ -175,6 +211,426 @@ FORK_TREE_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
             ".wordmark {\n"
             "  font-family: 'Rostex', 'Collapse', var(--font-sans);\n"
             "  font-weight: 400;",
+        ),
+    ),
+    # EVA-01 is the fork's own skin: purple armor, neon-green accent, the shipped
+    # default (DEFAULT_SKIN_NAME). Upstream's presets.ts has no EVA at all and defaults
+    # to 'nous', so without these swaps a regenerate silently drops the fork's identity
+    # skin and the Appearance picker opens on the upstream Portal palette instead.
+    "apps/desktop/src/themes/presets.ts": (
+        (
+            'export const BUILTIN_THEMES: Record<string, DesktopTheme> = {\n'
+            '  portal: portalTheme,\n'
+            '  nous: nousTheme,\n',
+            '/**\n'
+            ' * EVA-01 — Evangelion Unit-01: purple armor, neon-green highlights, warm cream\n'
+            ' * light. Two palettes, one identity.\n'
+            ' *\n'
+            ' * The app keeps following the OS (`system` is the mode default), but each\n'
+            " * appearance is EVA rather than upstream's white/blue: the dark end is the\n"
+            " * installer's measured canvas, the light end is the same armor lit — pale\n"
+            ' * lavender surfaces and deep purple ink, never a white sheet. Both are supplied\n'
+            ' * explicitly, because `paletteFor` synthesises a pale variant from the dark\n'
+            ' * palette when `darkColors` is absent, which would drift off-brand.\n'
+            ' *\n'
+            ' * Palette source: purple2 `#523874` (armor), purple1 `#711f8c` (armor\n'
+            ' * highlight), green0 `#33ff00` (neon), black0 `#1f1d1c` (joints). The neon is\n'
+            ' * darkened to `#1f7000` in light, where #33ff00 cannot clear AA on a pale\n'
+            ' * surface. Measured: dark body 10.0:1 / secondary 6.6:1 / neon 8.9:1; light body\n'
+            ' * 15.0:1 / secondary 5.7:1 / green 5.5:1.\n'
+            ' */\n'
+            'const EVA_DARK_COLORS = {\n'
+            "  background: '#402d59',\n"
+            "  foreground: '#ffe6cb',\n"
+            "  card: '#4a3170',\n"
+            "  cardForeground: '#ffe6cb',\n"
+            "  muted: '#523874',\n"
+            "  mutedForeground: '#c9badb',\n"
+            "  popover: '#4a3170',\n"
+            "  popoverForeground: '#ffe6cb',\n"
+            "  primary: '#ffe6cb',\n"
+            "  primaryForeground: '#402d59',\n"
+            "  secondary: '#711f8c',\n"
+            "  secondaryForeground: '#ffe6cb',\n"
+            "  accent: '#711f8c',\n"
+            "  accentForeground: '#ffe6cb',\n"
+            "  border: '#5d3f80',\n"
+            "  input: '#5d3f80',\n"
+            "  ring: '#33ff00',\n"
+            "  midground: '#33ff00',\n"
+            "  destructive: '#c0473a',\n"
+            "  destructiveForeground: '#fef2f2',\n"
+            "  sidebarBackground: '#35244a',\n"
+            "  sidebarBorder: '#5d3f80',\n"
+            "  userBubble: '#54387c',\n"
+            "  userBubbleBorder: '#711f8c'\n"
+            '}\n'
+            '\n'
+            'const EVA_LIGHT_COLORS = {\n'
+            "  background: '#f5eef8',\n"
+            "  foreground: '#241533',\n"
+            "  card: '#fbf7fd',\n"
+            "  cardForeground: '#241533',\n"
+            "  muted: '#e9dff2',\n"
+            "  mutedForeground: '#6b5580',\n"
+            "  popover: '#fbf7fd',\n"
+            "  popoverForeground: '#241533',\n"
+            "  primary: '#711f8c',\n"
+            "  primaryForeground: '#fdf7ff',\n"
+            "  secondary: '#e9dff2',\n"
+            "  secondaryForeground: '#241533',\n"
+            "  accent: '#efe3f6',\n"
+            "  accentForeground: '#241533',\n"
+            "  border: '#d6c5e4',\n"
+            "  input: '#d6c5e4',\n"
+            "  ring: '#711f8c',\n"
+            "  midground: '#1f7000',\n"
+            "  destructive: '#b3352c',\n"
+            "  destructiveForeground: '#fff5f5',\n"
+            "  sidebarBackground: '#ece1f4',\n"
+            "  sidebarBorder: '#d6c5e4',\n"
+            "  userBubble: '#e2d2ee',\n"
+            "  userBubbleBorder: '#cbb6dd'\n"
+            '}\n'
+            '\n'
+            'export const evaTheme: DesktopTheme = {\n'
+            "  name: 'eva',\n"
+            "  label: 'EVA-01',\n"
+            "  description: 'Evangelion Unit-01 — purple armor, neon green',\n"
+            '  colors: EVA_LIGHT_COLORS,\n'
+            '  darkColors: EVA_DARK_COLORS\n'
+            '}\n'
+            '\n'
+            'export const BUILTIN_THEMES: Record<string, DesktopTheme> = {\n'
+            '  eva: evaTheme,\n'
+            '  portal: portalTheme,\n'
+            '  nous: nousTheme,\n',
+        ),
+        (
+            '/** Skin used when nothing is persisted or the persisted name is retired. */\n'
+            "export const DEFAULT_SKIN_NAME = 'nous'\n",
+            '/** Skin used when nothing is persisted or the persisted name is retired.\n'
+            " *  EVA-01: the fork's own palette, so a stock install never opens on the\n"
+            ' *  upstream Nous white/blue. */\n'
+            "export const DEFAULT_SKIN_NAME = 'eva'\n",
+        ),
+    ),
+    # EVA-01's accent is neon green, so upstream's "nous swatch == reset to theme"
+    # shortcut would paint the blue swatch green. On the fork every swatch resolves to
+    # itself and `theme` alone is the reset (see presets.ts DEFAULT_SKIN_NAME).
+    "apps/desktop/src/themes/accents.ts": (
+        (
+            ' * Resolve `theme`, a swatch id, `#rrggbb` or `custom:#rrggbb` to what gets painted. Nous blue is the default\n'
+            " * skin's accent, so it resolves to the theme's own (`null`), the same as `theme`. Unknown input → `undefined`.\n"
+            ' */\n'
+            'export function resolveAccentPick(value: string, dark: boolean): ResolvedAccent | undefined {\n'
+            "  if (value === 'theme' || value === 'nous') {\n",
+            ' * Resolve `theme`, a swatch id, `#rrggbb` or `custom:#rrggbb` to what gets painted.\n'
+            ' *\n'
+            " * `theme` means the live theme's own accent. A swatch always paints the colour it\n"
+            ' * shows: `nous` used to double as this reset because Nous blue WAS the default\n'
+            " * skin's accent. EVA-01 is the default now and its accent is neon green, so that\n"
+            ' * shortcut made a blue swatch paint green — every swatch resolves to itself, and\n'
+            ' * the reset is `theme` alone. Unknown input → `undefined`.\n'
+            ' */\n'
+            'export function resolveAccentPick(value: string, dark: boolean): ResolvedAccent | undefined {\n'
+            "  if (value === 'theme') {\n",
+        ),
+        (
+            '  return hex === NOUS_ACCENT ? { hex: null, id: null } : { hex, id: `${CUSTOM_ACCENT_PREFIX}${hex}` }\n',
+            '  return { hex, id: `${CUSTOM_ACCENT_PREFIX}${hex}` }\n',
+        ),
+    ),
+    # The fork's artwork set replaces upstream's Figma Brand rows wholesale: six
+    # generated Japanese character-art eclipse landscapes (src/assets/artwork-*.webp,
+    # brand-asset snapshots) and pale-paper light versions of Eclipse and Corona.
+    # Without these swaps a regenerate restores the stock Ascend/Cathedral/... art.
+    "apps/desktop/src/app/redesign/artwork.ts": (
+        (
+            '// The redesign\'s artwork (Figma "Prod - Desktop" › Brand, frame 16292:10764): every app launch\n'
+            '// paints the next artwork of the theme\'s set behind the shell, until the person chooses one in "Make\n'
+            '// it yours" (Onboarding 18695:18059), which it then paints for good. The art itself is CSS\n'
+            '// (portal-artwork.css); this module only decides which one and mirrors it onto <html>.\n',
+            "// The fork's artwork set: generated Berserk-flavoured eclipse landscapes (manga ink,\n"
+            '// bundled images in src/assets). Every app launch paints the next artwork of the set\n'
+            '// behind the shell, until the person chooses one in "Make it yours" (Onboarding\n'
+            '// 18695:18059), which it then paints for good. The art itself is images\n'
+            '// (portal-artwork.css); this module only decides which one and mirrors it onto <html>.\n',
+        ),
+        (
+            '/** The cycle every theme walks, and the order "Make it yours" offers them: the picker\'s own order\n'
+            ' *  (Onboarding 18695:18059, 18695:18219: Ascend, Cathedral, Forest, Angel, Sword, Throne, Lattice),\n'
+            ' *  then the Brand rows it does not show, with Vanilla (a faint watermark, close to no artwork) last so\n'
+            ' *  a first launch opens on a picture. */\n'
+            'export const ARTWORKS = [\n'
+            "  'ascend',\n"
+            "  'cathedral',\n"
+            "  'forest',\n"
+            "  'angel',\n"
+            "  'sword',\n"
+            "  'throne',\n"
+            "  'lattice',\n"
+            "  'wing',\n"
+            "  'karborn',\n"
+            "  'vanilla'\n"
+            '] as const\n',
+            '/** The cycle every theme walks, and the order "Make it yours" offers them: Eclipse first so a\n'
+            " *  first launch opens on the hero picture, then the rest of the fork's eclipse set. */\n"
+            'export const ARTWORKS = [\n'
+            "  'eclipse',\n"
+            "  'gravefield',\n"
+            "  'blackspire',\n"
+            "  'corona',\n"
+            "  'ashen',\n"
+            "  'watchtower'\n"
+            '] as const\n',
+        ),
+        (
+            '/** Light draws two of them (Brand rows "Light/Ascend" and "Light/Wing", the latter Vanilla\'s hatch);\n'
+            ' *  the Brand page draws no light version of the others. */\n'
+            'const MODE_ARTWORKS: Record<ArtworkMode, ReadonlySet<Artwork>> = {\n'
+            '  dark: new Set(ARTWORKS),\n'
+            "  light: new Set(['vanilla', 'ascend'])\n"
+            '}\n',
+            '/** Light draws the pale-paper versions of two of them (Eclipse and Corona); the set has no\n'
+            ' *  light version of the others. */\n'
+            'const MODE_ARTWORKS: Record<ArtworkMode, ReadonlySet<Artwork>> = {\n'
+            '  dark: new Set(ARTWORKS),\n'
+            "  light: new Set(['eclipse', 'corona'])\n"
+            '}\n',
+        ),
+    ),
+    # Picker labels for the fork set, one identical block per locale (the names are
+    # proper nouns upstream too, so one replace-all swap covers all nine).
+    "apps/desktop/src/app/discovery/first-time-copy.ts": (
+        (
+            '        names: {\n'
+            "          ascend: 'Ascend',\n"
+            "          cathedral: 'Cathedral',\n"
+            "          forest: 'Forest',\n"
+            "          angel: 'Angel',\n"
+            "          sword: 'Sword',\n"
+            "          throne: 'Throne',\n"
+            "          lattice: 'Lattice',\n"
+            "          wing: 'Wing',\n"
+            "          karborn: 'Karborn',\n"
+            "          vanilla: 'Vanilla'\n"
+            '        }\n',
+            '        names: {\n'
+            "          eclipse: 'Eclipse',\n"
+            "          gravefield: 'Gravefield',\n"
+            "          blackspire: 'Blackspire',\n"
+            "          corona: 'Corona',\n"
+            "          ashen: 'Ashen',\n"
+            "          watchtower: 'Watchtower'\n"
+            '        }\n',
+        ),
+    ),
+    # The fork's Portal skin is matte monochrome: pure black-and-white neutrals
+    # (matte gray dark canvas #171717, soft-white primary in dark / near-black in
+    # light), no hue anywhere, including the shell window vars. Without these swaps
+    # a regenerate restores upstream's blue-primary navy palette.
+    "apps/desktop/src/themes/portal.ts": (
+        (
+            '// Portal /ds primitives and Figma Brand rev, adapted to readable desktop pairs.\n'
+            "// Dark mode's primary is the lighter blue that reads as text on the navy canvas.\n"
+            'export const portalTheme: DesktopTheme = {\n'
+            "  name: 'portal',\n"
+            "  label: 'Hermes Portal',\n"
+            "  description: 'Portal typography and the new Hermes desktop surfaces',\n"
+            '  colors: {\n'
+            "    background: '#f2f2f2',\n"
+            "    foreground: '#171719',\n"
+            "    card: '#fafafa',\n"
+            "    cardForeground: '#171719',\n"
+            "    muted: '#e8e8e8',\n"
+            "    mutedForeground: '#62626b',\n"
+            "    popover: '#fafafa',\n"
+            "    popoverForeground: '#171719',\n"
+            "    primary: '#0000f2',\n"
+            "    primaryForeground: '#f2f2f2',\n"
+            "    secondary: '#e5e5e5',\n"
+            "    secondaryForeground: '#303037',\n"
+            "    accent: '#e8e8e8',\n"
+            "    accentForeground: '#171719',\n"
+            "    border: '#d8d8d8',\n"
+            "    input: '#c5c5c5',\n"
+            "    ring: '#0000f2',\n"
+            "    destructive: '#b3293d',\n"
+            "    destructiveForeground: '#ffffff',\n"
+            "    sidebarBackground: '#eeeeee',\n"
+            "    sidebarBorder: '#d8d8d8',\n"
+            "    userBubble: '#e5e5e5',\n"
+            "    userBubbleBorder: '#d8d8d8'\n"
+            '  },\n'
+            '  darkColors: {\n'
+            "    background: '#07071a',\n"
+            "    foreground: '#f2f2f2',\n"
+            "    card: '#131325',\n"
+            "    cardForeground: '#f2f2f2',\n"
+            "    muted: '#1c1c20',\n"
+            "    mutedForeground: '#a1a1ab',\n"
+            "    popover: '#0d0d1e',\n"
+            "    popoverForeground: '#f2f2f2',\n"
+            "    primary: '#8585ff',\n"
+            "    primaryForeground: '#0e0e10',\n"
+            "    secondary: '#202024',\n"
+            "    secondaryForeground: '#f2f2f2',\n"
+            "    accent: '#242429',\n"
+            "    accentForeground: '#f2f2f2',\n"
+            "    border: '#29292f',\n"
+            "    input: '#383840',\n"
+            "    ring: '#8585ff',\n"
+            "    destructive: '#f0949e',\n"
+            "    destructiveForeground: '#0e0e10',\n"
+            "    sidebarBackground: '#0a0a1a',\n"
+            "    sidebarBorder: '#171727',\n"
+            "    userBubble: '#131325',\n"
+            "    userBubbleBorder: '#131325'\n"
+            '  },\n'
+            '  typography: {',
+            '// Portal /ds primitives and Figma Brand rev, adapted to readable desktop pairs.\n'
+            "// The fork's Portal is matte monochrome: pure black-and-white neutrals, no hue anywhere —\n"
+            '// primary is near-black in light mode and soft white on the matte gray dark canvas.\n'
+            'export const portalTheme: DesktopTheme = {\n'
+            "  name: 'portal',\n"
+            "  label: 'Anakot Portal',\n"
+            "  description: 'Portal typography and the new Anakot desktop surfaces',\n"
+            '  colors: {\n'
+            "    background: '#ffffff',\n"
+            "    foreground: '#0a0a0a',\n"
+            "    card: '#fafafa',\n"
+            "    cardForeground: '#0a0a0a',\n"
+            "    muted: '#ededed',\n"
+            "    mutedForeground: '#6b6b6b',\n"
+            "    popover: '#fafafa',\n"
+            "    popoverForeground: '#0a0a0a',\n"
+            "    primary: '#0a0a0a',\n"
+            "    primaryForeground: '#ffffff',\n"
+            "    secondary: '#ededed',\n"
+            "    secondaryForeground: '#262626',\n"
+            "    accent: '#ededed',\n"
+            "    accentForeground: '#0a0a0a',\n"
+            "    border: '#d9d9d9',\n"
+            "    input: '#bfbfbf',\n"
+            "    ring: '#0a0a0a',\n"
+            "    destructive: '#262626',\n"
+            "    destructiveForeground: '#ffffff',\n"
+            "    sidebarBackground: '#f5f5f5',\n"
+            "    sidebarBorder: '#d9d9d9',\n"
+            "    userBubble: '#ededed',\n"
+            "    userBubbleBorder: '#d9d9d9'\n"
+            '  },\n'
+            '  darkColors: {\n'
+            "    background: '#171717',\n"
+            "    foreground: '#e8e8e8',\n"
+            "    card: '#212121',\n"
+            "    cardForeground: '#e8e8e8',\n"
+            "    muted: '#262626',\n"
+            "    mutedForeground: '#a8a8a8',\n"
+            "    popover: '#1f1f1f',\n"
+            "    popoverForeground: '#e8e8e8',\n"
+            "    primary: '#e8e8e8',\n"
+            "    primaryForeground: '#171717',\n"
+            "    secondary: '#2b2b2b',\n"
+            "    secondaryForeground: '#e8e8e8',\n"
+            "    accent: '#303030',\n"
+            "    accentForeground: '#e8e8e8',\n"
+            "    border: '#333333',\n"
+            "    input: '#404040',\n"
+            "    ring: '#e8e8e8',\n"
+            "    destructive: '#d9d9d9',\n"
+            "    destructiveForeground: '#171717',\n"
+            "    sidebarBackground: '#141414',\n"
+            "    sidebarBorder: '#262626',\n"
+            "    userBubble: '#212121',\n"
+            "    userBubbleBorder: '#212121'\n"
+            '  },\n'
+            '  typography: {',
+        ),
+        (
+            '  // Palette surfaces only; brand marks and the flat-overlay look belong to the redesigned shell\n'
+            '  // (app/redesign/tokens/color.css), so they follow the shell rather than this skin.\n'
+            "  // `--portal-skin-window` is the redesigned shell's window canvas (rails and band): dark is the pages'\n"
+            "  // and Variation 1's navy #0a0a1a (895/856, 147:7470), light Brand rev's #ededed. The panels are\n"
+            '  // derived from it and from the background above (#07071a, the stage). Nothing outside the\n'
+            '  // redesign reads it.\n'
+            '  customCSS: `\n'
+            '    :root {\n'
+            '      --ui-bg-chrome: var(--theme-background-seed);\n'
+            '      --ui-bg-elevated: var(--theme-elevated-seed);\n'
+            '      --portal-skin-window: #ededed;\n'
+            '    }\n'
+            '    :root.dark {\n'
+            '      --portal-skin-window: #0a0a1a;\n'
+            '    }\n'
+            '  `\n'
+            '}',
+            '  // Palette surfaces only; brand marks and the flat-overlay look belong to the redesigned shell\n'
+            '  // (app/redesign/tokens/color.css), so they follow the shell rather than this skin.\n'
+            "  // `--portal-skin-window` is the redesigned shell's window canvas (rails and band): matte gray\n"
+            "  // #141414 in dark (the sidebar's gray, stage #171717 above), near-white #f5f5f5 in light. The\n"
+            '  // panels are derived from it and from the background above. Nothing outside the redesign reads it.\n'
+            '  customCSS: `\n'
+            '    :root {\n'
+            '      --ui-bg-chrome: var(--theme-background-seed);\n'
+            '      --ui-bg-elevated: var(--theme-elevated-seed);\n'
+            '      --portal-skin-window: #f5f5f5;\n'
+            '    }\n'
+            '    :root.dark {\n'
+            '      --portal-skin-window: #141414;\n'
+            '    }\n'
+            '  `\n'
+            '}',
+        ),
+    ),
+    # The fork's Portal shell tokens go matte monochrome with the palette: the
+    # surface tint mixed into every dark surface becomes black (neutral mixes),
+    # and the brand role becomes the theme ink. Scoped to the Portal skin via
+    # :not([data-custom-skin]), so custom skins/EVA keep their own colors.
+    "apps/desktop/src/app/redesign/tokens/color.css": (
+        (
+            "/* A page's band is canvas like every other screen's: under Glass it shows the material (a route\n"
+            "   overlay's covered chat is unpainted, contrib/route-cover.tsx), so the band never changes material\n"
+            '   between Chats and a page. */\n'
+            ":root[data-shell='portal'][data-hermes-glass]\n"
+            "  :is([data-slot='page-toolbar'], [data-tree-group][data-zone-page] > [data-panel-header]) {\n"
+            '  background-color: transparent;\n'
+            '}\n',
+            "/* A page's band is canvas like every other screen's: under Glass it shows the material (a route\n"
+            "   overlay's covered chat is unpainted, contrib/route-cover.tsx), so the band never changes material\n"
+            '   between Chats and a page. */\n'
+            ":root[data-shell='portal'][data-anakot-glass]\n"
+            "  :is([data-slot='page-toolbar'], [data-tree-group][data-zone-page] > [data-panel-header]) {\n"
+            '  background-color: transparent;\n'
+            '}\n'
+            '\n'
+            "/* The fork's Portal is matte monochrome (themes/portal.ts): no hue in the shell either. The tint\n"
+            "   mixed into every dark surface goes black, so the palette's matte grays stay neutral, and the\n"
+            '   brand role becomes the theme ink itself — ink-filled buttons with canvas ink, ink links, neutral\n'
+            '   selection. Scoped to the Portal skin; custom skins keep their own seeds and the brand accent. */\n'
+            ":root[data-shell='portal']:not([data-custom-skin]) {\n"
+            '  --portal-surface-brand: var(--ui-base);\n'
+            '  --portal-text-on-brand: var(--portal-surface-canvas);\n'
+            '  --portal-text-brand: var(--portal-text-primary);\n'
+            '  --portal-hud-ink-user: var(--portal-text-primary);\n'
+            '  --portal-surface-brand-selected: var(--portal-raw-ink-10);\n'
+            '  --portal-surface-brand-card: var(--portal-raw-ink-10);\n'
+            '  --msg-chip-brand-fill: var(--portal-raw-ink-10);\n'
+            '  --msg-chip-brand-ink: var(--portal-text-primary);\n'
+            '}\n'
+            '\n'
+            ":root.dark[data-shell='portal']:not([data-custom-skin]) {\n"
+            '  --portal-surface-tint: var(--portal-raw-black);\n'
+            '}\n',
+        ),
+    ),
+    # The hermes->anakot rename re-sorts this __all__ (anakot_lsp_bin_dir now
+    # precedes detect_status); keep ruff's unsorted-dunder-all green.
+    "agent/lsp/install.py": (
+        (
+            '__all__ = ["INSTALL_RECIPES", "detect_status", "hermes_lsp_bin_dir", "try_install"]\n',
+            '__all__ = ["INSTALL_RECIPES", "anakot_lsp_bin_dir", "detect_status", "try_install"]\n',
         ),
     ),
 }
@@ -251,10 +707,23 @@ def _scoped(rules, rel: str):
             yield pattern, rx
 
 
+def _skip_path(rel: str) -> bool:
+    """Path-prefix skip only — the part of ``_skip`` that applies to directories.
+
+    ``SKIP_NAMES`` holds file *and* directory basenames, but ``hermes-ink`` is the vendored ink
+    folder: its NAME must survive while its CONTENTS are still rewritten (the rule protecting the
+    folder says the package name is ``@anakot/ink``). Pruning it as a directory skipped the text
+    pass over the whole subtree, leaving ``"name": "@hermes/ink"`` beside a rebranded
+    ``@anakot/ink`` dependency — a workspace that cannot resolve. ``rename_paths`` still refuses to
+    rename the segment, so the folder itself is untouched.
+    """
+    return rel.startswith(SKIP_PATHS)
+
+
 def _skip(rel: str, name: str) -> bool:
     if name in SKIP_FILES or name in SKIP_NAMES:
         return True
-    return rel.startswith(SKIP_PATHS)
+    return _skip_path(rel)
 
 
 def rewrite_text(text: str, rules, rel: str = "") -> tuple[str, list[str]]:
@@ -290,7 +759,7 @@ def walk_files() -> list[str]:
             rel_dir = ""
         dirnames[:] = [
             d for d in dirnames
-            if d not in SKIP_DIRS and not _skip(f"{rel_dir}/{d}/".lstrip("/"), d)
+            if d not in SKIP_DIRS and not _skip_path(f"{rel_dir}/{d}/".lstrip("/"))
         ]
         for name in filenames:
             rel = f"{rel_dir}/{name}".lstrip("/")
@@ -332,6 +801,7 @@ def rename_paths(apply: bool) -> list[tuple[str, str]]:
 
 def restore_assets(apply: bool) -> list[str]:
     """Copy brand/assets/** over the tree; report files that differ beforehand."""
+    _refuse_unknown_generated()
     src_root = os.path.join(BRAND, "assets")
     drifted = []
     if not os.path.isdir(src_root):
@@ -368,23 +838,49 @@ def _generated_targets() -> set[str]:
     every regeneration as drift — and ``--apply`` would then revert the brand to a
     stale render, undoing the generator. The generator owns them, not this
     snapshot. Loaded from the module rather than parsed: half the list comes from
-    ``appx_targets()``, which a static read would silently miss. If the module
-    cannot load (no resvg-py/Pillow), fall back to guarding everything."""
+    ``appx_targets()``, which a static read would silently miss.
+
+    A module that cannot load (no resvg-py / Pillow / defusedxml — e.g. run from a
+    venv that predates the regenerated lock) MUST NOT degrade to an empty set: an
+    empty set means "nothing is generator-owned", so ``restore_assets`` copies the
+    stale snapshot over the freshly generated icons and ``verify_assets`` flags them
+    all. That silently reverts the app's logo and icon set. Raise instead, and let
+    the caller refuse.
+    """
     path = os.path.join(REPO, "scripts", "generate_icons.py")
     if not os.path.isfile(path):
         return set()
     spec = importlib.util.spec_from_file_location("_generate_icons", path)
     if spec is None or spec.loader is None:
-        return set()
+        raise RuntimeError("cannot build an import spec for scripts/generate_icons.py")
     module = importlib.util.module_from_spec(spec)
     try:
         spec.loader.exec_module(module)
-    except Exception:
-        return set()
+    except Exception as exc:
+        raise RuntimeError(
+            "scripts/generate_icons.py did not import, so the generator-owned asset set is unknown. "
+            "Refusing to guess: an empty set would let --apply overwrite generated brand art with the "
+            "stale snapshot in brand/assets/. Re-run with the tree's own environment "
+            "(never a venv that predates its lock)."
+        ) from exc
     return {entry[0] for entry in module.TARGETS}
 
 
-GENERATED = _generated_targets()
+try:
+    GENERATED: set[str] = _generated_targets()
+    GENERATED_ERROR: str | None = None
+except RuntimeError as _exc:  # generator-owned set unknown: callers must refuse, never guess
+    GENERATED, GENERATED_ERROR = set(), str(_exc)
+
+
+def _refuse_unknown_generated() -> None:
+    """Stop when the generator-owned asset set is unknown.
+
+    Restoring or verifying brand art against a guessed set silently reverts the app's generated
+    logo/icon files to whatever the snapshot happens to hold, so refuse instead of proceeding.
+    """
+    if GENERATED_ERROR is not None:
+        raise SystemExit(f"rebrand: {GENERATED_ERROR}")
 
 
 def _snapshot_rels() -> list[str]:
@@ -432,6 +928,7 @@ def rebaseline() -> tuple[int, int]:
 
 
 def verify_assets() -> list[str]:
+    _refuse_unknown_generated()
     manifest_path = os.path.join(BRAND, "assets.manifest.json")
     if not os.path.isfile(manifest_path):
         return []

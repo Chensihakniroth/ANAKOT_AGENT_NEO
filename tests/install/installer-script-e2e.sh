@@ -35,7 +35,7 @@
 #   --update-method  anakot-update      `anakot update`
 #                    installer-script   re-run install.sh (HEAD's copy)
 #                    installer-script+desktop  re-run with --include-desktop
-#                    anakot-desktop-app-update  launch the app via `anakot
+#                    hermes-desktop-app-update  launch the app via `anakot
 #                                       desktop` (spawn captured, Playwright
 #                                       drives it) and click Update now
 #   --install-ref    what to install first; anything git resolves. Default:
@@ -83,8 +83,8 @@ case "$INSTALL_METHOD" in
   *) echo "error: --install-method must be installer-script or installer-script+desktop, got '$INSTALL_METHOD'" >&2; exit 1 ;;
 esac
 case "$UPDATE_METHOD" in
-  anakot-update|installer-script|installer-script+desktop|anakot-desktop-app-update) ;;
-  *) echo "error: --update-method must be anakot-update, installer-script, installer-script+desktop or anakot-desktop-app-update, got '$UPDATE_METHOD'" >&2; exit 1 ;;
+  anakot-update|installer-script|installer-script+desktop|hermes-desktop-app-update) ;;
+  *) echo "error: --update-method must be anakot-update, installer-script, installer-script+desktop or hermes-desktop-app-update, got '$UPDATE_METHOD'" >&2; exit 1 ;;
 esac
 
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -451,7 +451,7 @@ case "$UPDATE_METHOD" in
     source_build_env run_source_installer "$REPO_ROOT" "$WORK_ROOT" "$LOG_DIR" "$TARGET_SHA" "$TARGET_LABEL" desktop
     assert_desktop_artifact "$TARGET_LABEL"
     ;;
-  anakot-desktop-app-update)
+  hermes-desktop-app-update)
     # The real user surface: `anakot desktop` launches the app, the user
     # clicks Settings -> About -> Update now. Playwright must OWN the spawn
     # (it needs the inspection pipe), so the driver intercepts the product's

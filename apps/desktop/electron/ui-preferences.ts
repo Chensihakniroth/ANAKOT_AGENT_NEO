@@ -19,7 +19,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 export const UI_PREFERENCES_FILE = 'ui-preferences.json'
-const KEY_PREFIXES = ['anakot.desktop.', 'anakot-desktop-', 'anakot-onboarding-']
+const KEY_PREFIXES = ['anakot.desktop.', 'hermes-desktop-', 'anakot-onboarding-']
 const MAX_KEY_CHARS = 256
 const MAX_VALUE_CHARS = 256 * 1024
 const MAX_KEYS = 512

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { host } from '@anakot/plugin-sdk'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 

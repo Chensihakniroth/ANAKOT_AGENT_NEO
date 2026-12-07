@@ -403,7 +403,6 @@ class TestGeneralizedSupervisorMarkers:
         unit = generate_systemd_unit()
         assert 'Environment="ANAKOT_SUPERVISED_CHILD=1"' in unit
 
-    @pytest.mark.platforms("posix")  # launchd/plist generation resolves the uid through the POSIX-only `pwd` module
     def test_generated_launchd_plist_exports_supervised_marker(
         self, tmp_path, monkeypatch
     ):

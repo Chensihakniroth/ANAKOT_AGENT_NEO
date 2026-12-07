@@ -47,7 +47,7 @@ import { fileURLToPath } from 'node:url';
  *   builds into the checkout without registering an OS entry point;
  *   packaged-app installs a signed bundle. Its native in-app update pair
  *   is declared separately, not crossed with source-checkout update methods.
- * @typedef {InstallMethod | 'anakot-update' | 'open-app-update' | 'anakot-desktop-app-update'} UpdateMethod
+ * @typedef {InstallMethod | 'anakot-update' | 'open-app-update' | 'hermes-desktop-app-update'} UpdateMethod
  *   Every install method doubles as an update method (re-run it over the
  *   existing install), plus the updater CLI and the two app-update
  *   variants. The variants differ by launch surface: open-app-update
@@ -55,7 +55,7 @@ import { fileURLToPath } from 'node:url';
  *   (Start Menu / Desktop shortcuts) -- today only the windows desktop
  *   installer's stage registers one (install.sh --include-desktop
  *   builds the app but registers nothing), so these legs pair with a
- *   desktop-installer install; anakot-desktop-app-update starts the app
+ *   desktop-installer install; hermes-desktop-app-update starts the app
  *   via `anakot desktop`, which every install method provides on every
  *   OS that ships the desktop app. Both then update through the app's
  *   own Update button.
@@ -160,7 +160,7 @@ export const SPEC = {
       // exe (the entry point the desktop installer created).
       { method: 'open-app-update' },
       // Same button, app launched via `anakot desktop`.
-      { method: 'anakot-desktop-app-update' },
+      { method: 'hermes-desktop-app-update' },
     ],
   },
   macos: {
@@ -178,7 +178,7 @@ export const SPEC = {
       // but registers no OS entry point, so open-app-update legs pair
       // with a desktop-installer install (the published dmg).
       { method: 'open-app-update' },
-      { method: 'anakot-desktop-app-update' },
+      { method: 'hermes-desktop-app-update' },
     ],
   },
   linux: {
@@ -194,7 +194,7 @@ export const SPEC = {
       // linux, so there is no open-app-update; `anakot desktop` is always
       // the source-mode path (build apps/desktop from the checkout, launch
       // electron) and is the one app surface a linux install has.
-      { method: 'anakot-desktop-app-update' },
+      { method: 'hermes-desktop-app-update' },
     ],
   },
 };
@@ -340,7 +340,7 @@ export function selectRoute(matrices, route) {
  */
 export function methodNeedsDesktop(m) {
   return m.startsWith('desktop-installer') || m === 'installer-script+desktop' ||
-    m === 'open-app-update' || m === 'anakot-desktop-app-update';
+    m === 'open-app-update' || m === 'hermes-desktop-app-update';
 }
 
 /**

@@ -6,7 +6,7 @@ export const deGatewayHost: GatewayHostTranslations = {
   unavailableDesc: 'Die Desktop-IPC-Brücke stellt keine Gateway-Einstellungen bereit.',
   webappHostTitle: 'Anakot-Host',
   webappHostDesc:
-    'Die Webapp läuft immer auf dem Anakot-Host, der sie bereitstellt. Die gespeicherten Verbindungen unten sind die Liste dieses Rechners, geteilt mit der Anakot-Desktop-App; andere Gateways werden über diesen Host erreicht.',
+    'Die Webapp läuft immer auf dem Anakot-Host, der sie bereitstellt. Die gespeicherten Verbindungen unten sind die Liste dieses Rechners, geteilt mit der Hermes-Desktop-App; andere Gateways werden über diesen Host erreicht.',
   webappOauthPaste: {
     title: 'Anmeldung abschließen',
     description:

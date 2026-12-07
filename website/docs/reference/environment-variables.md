@@ -565,7 +565,7 @@ These are set automatically by the Docker terminal backend when `proxy.enabled: 
 
 ### Web Dashboard & Anakot Desktop
 
-Auth for the [web dashboard](../user-guide/features/web-dashboard.md) and for connecting [Anakot Desktop to a remote backend](../user-guide/features/web-dashboard.md#connecting-anakot-desktop-to-a-remote-backend). Per the secrets-only convention, credentials belong in `~/.anakot/.env`; the OAuth `client_id` is better set under `dashboard.oauth` in `config.yaml` (env wins when set).
+Auth for the [web dashboard](../user-guide/features/web-dashboard.md) and for connecting [Anakot Desktop to a remote backend](../user-guide/features/web-dashboard.md#connecting-hermes-desktop-to-a-remote-backend). Per the secrets-only convention, credentials belong in `~/.anakot/.env`; the OAuth `client_id` is better set under `dashboard.oauth` in `config.yaml` (env wins when set).
 
 Three dashboard-auth providers ship in the box. For a remote Anakot Desktop connection or any internet-facing dashboard, the recommended provider is **OAuth (Nous Portal)** — set `ANAKOT_DASHBOARD_OAUTH_CLIENT_ID` (provision it with `anakot dashboard register`). The bundled **username/password** provider (`ANAKOT_DASHBOARD_BASIC_AUTH_*`) is the quickest option for a backend on a trusted LAN or behind a VPN, but is not suitable for direct public-internet exposure. To authenticate against your own identity provider, use the **self-hosted OIDC** provider (`ANAKOT_DASHBOARD_OIDC_*`). Either way, a non-loopback bind (`anakot dashboard --host 0.0.0.0`) engages the auth gate. See [Web Dashboard → Authentication](../user-guide/features/web-dashboard.md#authentication-gated-mode) for the full picture.
 

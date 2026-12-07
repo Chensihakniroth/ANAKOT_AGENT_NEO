@@ -20,7 +20,7 @@
 #   update   advance served main to HEAD, apply ONE update method:
 #              open-app-update            launch the installed app binary
 #                                         under Playwright, click Update now
-#              anakot-desktop-app-update  capture `anakot desktop`'s spawn,
+#              hermes-desktop-app-update  capture `anakot desktop`'s spawn,
 #                                         launch the spec under Playwright,
 #                                         click Update now
 #              anakot-update              CLI update from the installed command
@@ -28,7 +28,7 @@
 #
 # Usage:
 #   tests/install/macos-desktop-e2e.sh --phase stage|install|update|all
-#     --update-method open-app-update|anakot-desktop-app-update
+#     --update-method open-app-update|hermes-desktop-app-update
 #     [--install-ref REF] [--dmg-url URL]
 #     [--update-ref REF]   update target, default HEAD; pass the next
 #                          release tag for a stable-to-stable leg (label the
@@ -72,7 +72,7 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 case "$UPDATE_METHOD" in
-  open-app-update|anakot-desktop-app-update|anakot-update|installer-script|installer-script+desktop) ;;
+  open-app-update|hermes-desktop-app-update|anakot-update|installer-script|installer-script+desktop) ;;
   *) echo "error: unsupported --update-method '$UPDATE_METHOD'" >&2; exit 1 ;;
 esac
 [ "$(uname -s)" = "Darwin" ] || { echo "error: this driver runs on macOS only" >&2; exit 1; }
@@ -381,7 +381,7 @@ with open(sys.argv[2], "w") as fh:
 PYEOF
       run_playwright_update "$WORK_ROOT/launch-spec.json"
       ;;
-    anakot-desktop-app-update)
+    hermes-desktop-app-update)
       # The product's own launch, captured at its spawn site.
       local anakot
       anakot="$(source_anakot "$INSTALL_DIR")" || fail "no installed desktop command"

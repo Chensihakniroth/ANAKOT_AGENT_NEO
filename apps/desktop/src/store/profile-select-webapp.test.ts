@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { atom } from 'nanostores'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
@@ -49,7 +50,7 @@ afterEach(() => {
   Reflect.deleteProperty(window, 'anakotDesktop')
   delete bootstrap.__HERMES_BASE_PATH__
   clearWebappSession()
-  document.documentElement.removeAttribute('data-anakot-desktop-host')
+  document.documentElement.removeAttribute('data-hermes-desktop-host')
   window.localStorage.clear()
   window.history.replaceState(null, '', '/#/')
   vi.clearAllMocks()

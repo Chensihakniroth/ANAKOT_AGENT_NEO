@@ -747,6 +747,36 @@ describe('/backup export and /backup import (profile archives)', () => {
     expect(renderedText(handle)).toContain(copy.exportRemote)
     expect(renderedText(handle)).toContain(copy.importRemote)
   })
+
+  it('allows /backup export via browser archive download in the Webapp while keeping /backup import remote-refused', async () => {
+    $connection.set({ mode: 'remote', wsUrl: 'wss://example.test/api/ws' } as never)
+    const previousDesktop = window.anakotDesktop
+    window.anakotDesktop = {
+      ...(previousDesktop || {}),
+      profile: {
+        ...(previousDesktop?.profile || {}),
+        downloadArchive: vi.fn(async () => ({ filename: 'work.tar.gz' }))
+      }
+    } as unknown as Window['anakotDesktop']
+    const requestGateway = gateway(() => undefined)
+    const handle = await mount(requestGateway)
+
+    try {
+      await handle.submitText('/backup export work')
+      await handle.submitText('/backup import')
+
+      expect(vi.mocked(runExportProfileFlow)).toHaveBeenCalledWith('work')
+      expect(vi.mocked(runImportProfileFlow)).not.toHaveBeenCalled()
+      expect(renderedText(handle)).not.toContain(copy.exportRemote)
+      expect(renderedText(handle)).toContain(copy.importRemote)
+    } finally {
+      if (previousDesktop) {
+        window.anakotDesktop = previousDesktop
+      } else {
+        Reflect.deleteProperty(window, 'anakotDesktop')
+      }
+    }
+  })
 })
 
 describe('/export and /import across backend versions', () => {

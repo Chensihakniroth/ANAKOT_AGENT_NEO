@@ -127,7 +127,7 @@ describe('a Webapp tab resuming a row its sidebar listed', () => {
     delete win.__HERMES_DASHBOARD_PROFILE__
     clearWebappSession()
     Reflect.deleteProperty(win, 'anakotDesktop')
-    document.documentElement.removeAttribute('data-anakot-desktop-host')
+    document.documentElement.removeAttribute('data-hermes-desktop-host')
     sockets.length = 0
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
@@ -167,7 +167,11 @@ describe('a Webapp tab resuming a row its sidebar listed', () => {
       'session.resume',
       expect.objectContaining({ profile: 'work', session_id: 'work-chat' })
     )
-    expect(getLatestSessionMessages).toHaveBeenCalledWith('work-chat', { connectionId: 'local', profile: 'work' })
+    expect(getLatestSessionMessages).toHaveBeenCalledWith(
+      'work-chat',
+      { connectionId: 'local', profile: 'work' },
+      { handoff: 'consume' }
+    )
     expect(sockets).toHaveLength(0)
     expect($activeGatewayProfile.get()).toBe('work')
 
@@ -191,7 +195,11 @@ describe('a Webapp tab resuming a row its sidebar listed', () => {
       'session.resume',
       expect.objectContaining({ profile: 'work', session_id: 'work-chat' })
     )
-    expect(getLatestSessionMessages).toHaveBeenCalledWith('work-chat', { connectionId: 'local', profile: 'work' })
+    expect(getLatestSessionMessages).toHaveBeenCalledWith(
+      'work-chat',
+      { connectionId: 'local', profile: 'work' },
+      { handoff: 'consume' }
+    )
     expect(sockets).toHaveLength(0)
   })
 })

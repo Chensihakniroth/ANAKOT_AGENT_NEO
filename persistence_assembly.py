@@ -197,10 +197,7 @@ def _assemble(provider: str, stores: Mapping[str, Path], *, read_only: bool = Fa
 
 
 def _state_db(scope: ProfileScope) -> Path:
-    # profile_dir, not anakot_home_key: the key is normcase()d (lowercased on Windows) because it is an
-    # equality key, and a normcased path must not leak into user-facing output. Same file either way --
-    # Windows paths are case-insensitive, and normcase is the identity on POSIX.
-    return scope.profile_dir / "state.db"
+    return Path(scope.anakot_home_key) / "state.db"
 
 
 def _bind_shared(scope: ProfileScope, entry: list[Any]) -> Any:

@@ -29,8 +29,8 @@ Starting release: `v2026.7.1`, commit `7c1a029553d87c43ecff8a3821336bc95872213b`
 
 | Install → update | Verified failing job |
 |---|---|
-| `installer-script` → `anakot-desktop-app-update` | [101514755236](https://github.com/ethernet8023/anakot-agent/actions/runs/34043635705/job/101514755236) |
-| `installer-script+desktop` → `anakot-desktop-app-update` | [101514760893](https://github.com/ethernet8023/anakot-agent/actions/runs/34043635705/job/101514760893) |
+| `installer-script` → `hermes-desktop-app-update` | [101514755236](https://github.com/ethernet8023/anakot-agent/actions/runs/34043635705/job/101514755236) |
+| `installer-script+desktop` → `hermes-desktop-app-update` | [101514760893](https://github.com/ethernet8023/anakot-agent/actions/runs/34043635705/job/101514760893) |
 | `installer-script+desktop` → `open-app-update` | [101514756508](https://github.com/ethernet8023/anakot-agent/actions/runs/34043635705/job/101514756508) |
 
 These script installs have no staged updater. The released Electron code (`apps/desktop/electron/main.cjs:2212-2214`) logs `no staged updater; surfacing manual` and returns `{ ok: true, manual: true, command }`. It does not start an update. Each job's `logs/desktop.log` records that branch followed by `[updates] manual: anakot update`; no target checkout/result signal appears.
@@ -45,7 +45,7 @@ Starting release: `v2026.7.30` (v0.19.1), commit `cc4cab2f592e60a197e796506de916
 
 | Install → update | Verified failing job |
 |---|---|
-| `desktop-installer@latest` → `anakot-desktop-app-update` | [125232826636](https://github.com/NousResearch/hermes-agent/actions/runs/41431962361/job/125232826636) |
+| `desktop-installer@latest` → `hermes-desktop-app-update` | [125232826636](https://github.com/NousResearch/hermes-agent/actions/runs/41431962361/job/125232826636) |
 | `desktop-installer@latest` → `open-app-update` | [125232827364](https://github.com/NousResearch/hermes-agent/actions/runs/41431962361/job/125232827364) |
 
 `desktop-installer@latest` is the published `Anakot-Setup.dmg` (June 2026 build). It copies itself to `ANAKOT_HOME/anakot-setup`; the v0.19.1 app's Update now spawns that copy with `--update` and exits. The June binary writes the update marker with its own PID, then runs the old checkout's `anakot update`. v2026.7.30's `update_lock.py` recognises its orchestrator only through `ANAKOT_UPDATE_HANDOFF_PID`, which the June binary predates (the ancestor-PID fallback landed a day after the tag). The pre-pull CLI therefore exits 2 within a second with `✗ Another Anakot update is already running (PID <anakot-setup>)`, and anakot-setup shows "UPDATE DID NOT FINISH". Nothing fetches and no completion receipt is written. The refusal runs in v0.19.1 code, so the update target cannot repair it. The same DMG legs from v0.22.5 and HEAD → NEXT pass, as do the installer-script v2026.7.30 legs.

@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from typing import Mapping, NoReturn, Sequence
 
@@ -39,7 +40,6 @@ __all__ = [
     "windows_detach_flags_without_breakaway",
     "windows_detach_popen_kwargs",
     "windows_hide_flags",
-    "windows_job_forbids_breakaway",
 ]
 
 # Flags that neutralize *attribute-scoped* diff drivers on any diff-rendering git command. A
@@ -214,74 +214,6 @@ def windows_detach_flags_without_breakaway() -> int:
     return _CREATE_NEW_PROCESS_GROUP | _CREATE_NO_WINDOW
 
 
-_JOB_OBJECT_EXTENDED_LIMIT_INFORMATION = 9
-_JOB_OBJECT_LIMIT_BREAKAWAY_OK = 0x00000800
-_JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK = 0x00001000
-
-
-def windows_job_forbids_breakaway() -> bool:
-    """Return True when inside a Win32 Job Object that disallows ``CREATE_BREAKAWAY_FROM_JOB``."""
-    if not IS_WINDOWS:
-        return False
-    import ctypes
-    from ctypes import wintypes
-
-    class _JobBasicLimitInfo(ctypes.Structure):
-        _fields_ = [
-            ("PerProcessUserTimeLimit", ctypes.c_int64),
-            ("PerJobUserTimeLimit", ctypes.c_int64),
-            ("LimitFlags", wintypes.DWORD),
-            ("MinimumWorkingSetSize", ctypes.c_size_t),
-            ("MaximumWorkingSetSize", ctypes.c_size_t),
-            ("ActiveProcessLimit", wintypes.DWORD),
-            ("Affinity", ctypes.c_size_t),
-            ("PriorityClass", wintypes.DWORD),
-            ("SchedulingClass", wintypes.DWORD),
-        ]
-
-    class _IoCounters(ctypes.Structure):
-        _fields_ = [
-            ("ReadOperationCount", ctypes.c_uint64),
-            ("WriteOperationCount", ctypes.c_uint64),
-            ("OtherOperationCount", ctypes.c_uint64),
-            ("ReadTransferCount", ctypes.c_uint64),
-            ("WriteTransferCount", ctypes.c_uint64),
-            ("OtherTransferCount", ctypes.c_uint64),
-        ]
-
-    class _JobExtendedLimitInfo(ctypes.Structure):
-        _fields_ = [
-            ("BasicLimitInformation", _JobBasicLimitInfo),
-            ("IoInfo", _IoCounters),
-            ("ProcessMemoryLimit", ctypes.c_size_t),
-            ("JobMemoryLimit", ctypes.c_size_t),
-            ("PeakProcessMemoryUsed", ctypes.c_size_t),
-            ("PeakJobMemoryUsed", ctypes.c_size_t),
-        ]
-
-    try:
-        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
-        kernel32.IsProcessInJob.argtypes = [wintypes.HANDLE, wintypes.HANDLE, ctypes.POINTER(wintypes.BOOL)]
-        kernel32.IsProcessInJob.restype = wintypes.BOOL
-        kernel32.QueryInformationJobObject.argtypes = [
-            wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD),
-        ]
-        kernel32.QueryInformationJobObject.restype = wintypes.BOOL
-        in_job = wintypes.BOOL()
-        if not kernel32.IsProcessInJob(kernel32.GetCurrentProcess(), None, ctypes.byref(in_job)) or not in_job.value:
-            return False
-        info = _JobExtendedLimitInfo()
-        if not kernel32.QueryInformationJobObject(
-            None, _JOB_OBJECT_EXTENDED_LIMIT_INFORMATION, ctypes.byref(info), ctypes.sizeof(info), None,
-        ):
-            return False
-        flags = info.BasicLimitInformation.LimitFlags
-        return not bool(flags & (_JOB_OBJECT_LIMIT_BREAKAWAY_OK | _JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK))
-    except (OSError, AttributeError, ValueError, ctypes.ArgumentError):
-        return False
-
-
 def windows_hide_flags() -> int:
     """Win32 creationflags hiding the child's console without detaching it; 0 elsewhere.
 
@@ -367,6 +299,22 @@ def popen_detached(argv, **popen_kwargs) -> subprocess.Popen:
         if not IS_WINDOWS or getattr(exc, "winerror", None) != _ERROR_ACCESS_DENIED:
             raise
         return subprocess.Popen(argv, **popen_kwargs, creationflags=windows_detach_flags_without_breakaway())
+
+
+def reap_in_background(proc: subprocess.Popen) -> None:
+    """Reap a detached, fire-and-forget child once it exits; returns at once, never raises.
+
+    A child nobody waits for stays a zombie (STAT=Z) under a long-lived parent: CPython only polls
+    abandoned ``Popen`` objects when the same process starts another one, and a process that spawns
+    one helper and nothing else (a plugin host, an idle dashboard) never does. A daemon thread
+    blocked in ``wait()`` holds that one responsibility and ends with the child; it dies with a
+    short-lived parent, whose exit already hands the child to init.
+    """
+    try:
+        # health: allow HX012 -- the thread only wait()s on one child; it reads no profile scope
+        threading.Thread(target=proc.wait, name=f"reap-child-{proc.pid}", daemon=True).start()
+    except RuntimeError:  # "can't start new thread": the child stays unreaped until its parent exits
+        pass
 
 
 # Read-only probes must never lazy-fetch. In a partial (blobless/treeless) clone a missing object makes

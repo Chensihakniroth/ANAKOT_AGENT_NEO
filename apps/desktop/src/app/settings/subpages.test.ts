@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { TRANSLATIONS } from '@/i18n'
@@ -56,7 +57,7 @@ describe('settings subpage routing', () => {
       expect(resolveSettingsSubpage('gateway', new URLSearchParams({ page: 'devices' }))).toBeUndefined()
       expect(settingSearchTargets(TRANSLATIONS.en).filter(target => target.view === 'gateway')).toEqual([])
     } finally {
-      window.document.documentElement.removeAttribute('data-anakot-desktop-host')
+      window.document.documentElement.removeAttribute('data-hermes-desktop-host')
     }
 
     expect(settingsSubpages('gateway')).toHaveLength(nativeChildren)

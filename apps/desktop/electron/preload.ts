@@ -334,14 +334,16 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
   oauthLoginConnectionConfig: (remoteUrl, options) =>
     ipcRenderer.invoke('anakot:connection-config:oauth-login', remoteUrl, options),
   oauthLogoutConnectionConfig: remoteUrl => ipcRenderer.invoke('anakot:connection-config:oauth-logout', remoteUrl),
-  // Anakot Cloud: one portal login powers discovery + silent per-agent sign-in
-  // (cloud-auto-discovery Phase 3).
+  // Anakot Cloud: one system-browser sign-in powers discovery + silent
+  // per-agent sign-in (portal token exchange).
   cloud: {
     status: () => ipcRenderer.invoke('anakot:cloud:status'),
     login: () => ipcRenderer.invoke('anakot:cloud:login'),
+    cancelLogin: () => ipcRenderer.invoke('anakot:cloud:login-cancel'),
+    loginUrl: () => ipcRenderer.invoke('anakot:cloud:login-url'),
     logout: () => ipcRenderer.invoke('anakot:cloud:logout'),
-    discover: org => ipcRenderer.invoke('anakot:cloud:discover', org),
-    agentSignIn: dashboardUrl => ipcRenderer.invoke('anakot:cloud:agent-sign-in', dashboardUrl)
+    discover: () => ipcRenderer.invoke('anakot:cloud:discover'),
+    agentSignIn: (dashboardUrl, agentId) => ipcRenderer.invoke('anakot:cloud:agent-sign-in', dashboardUrl, agentId)
   },
   profile: {
     getDefault: () => ipcRenderer.invoke('anakot:profile:default:get'),

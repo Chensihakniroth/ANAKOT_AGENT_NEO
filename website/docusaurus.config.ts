@@ -8,7 +8,7 @@ const config: Config = {
   tagline: 'The self-improving AI agent',
   favicon: 'img/favicon.ico',
 
-  url: 'https://hermes-agent.nousresearch.com',
+  url: 'https://anakotagent.com',
   baseUrl: '/docs/',
 
   organizationName: 'NousResearch',
@@ -80,8 +80,8 @@ const config: Config = {
             to: '/user-guide/skills/optional/software-development/software-development-anakot-agent-skill-authoring',
           },
           {
-            from: '/user-guide/skills/bundled/software-development/software-development-inspecting-anakot-desktop-dom',
-            to: '/user-guide/skills/optional/software-development/software-development-inspecting-anakot-desktop-dom',
+            from: '/user-guide/skills/bundled/software-development/software-development-inspecting-hermes-desktop-dom',
+            to: '/user-guide/skills/optional/software-development/software-development-inspecting-hermes-desktop-dom',
           },
           {
             from: '/user-guide/skills/bundled/software-development/software-development-node-inspect-debugger',
@@ -184,12 +184,12 @@ const config: Config = {
           label: 'Docs',
         },
         {
-          href: 'https://hermes-agent.nousresearch.com/marketplace',
+          href: 'https://anakotagent.com/marketplace',
           label: 'Marketplace',
           position: 'left',
         },
         {
-          href: 'https://hermes-agent.nousresearch.com/',
+          href: 'https://anakotagent.com/',
           label: 'Download',
           position: 'left',
         },
@@ -198,7 +198,7 @@ const config: Config = {
           position: 'right',
         },
         {
-          href: 'https://hermes-agent.nousresearch.com',
+          href: 'https://anakotagent.com',
           label: 'Home',
           position: 'right',
         },
@@ -237,8 +237,8 @@ const config: Config = {
         {
           title: 'More',
           items: [
-            { label: 'Desktop Download', href: 'https://hermes-agent.nousresearch.com/' },
-            { label: 'Compare Anakot Agent', href: 'https://hermes-agent.nousresearch.com/compare' },
+            { label: 'Desktop Download', href: 'https://anakotagent.com/' },
+            { label: 'Compare Anakot Agent', href: 'https://anakotagent.com/compare' },
             { label: 'GitHub', href: 'https://github.com/NousResearch/hermes-agent' },
             { label: 'Nous Research', href: 'https://nousresearch.com' },
           ],

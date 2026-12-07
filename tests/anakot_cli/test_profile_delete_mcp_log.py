@@ -8,7 +8,7 @@ import pytest
 from anakot_cli import profiles
 from anakot_cli.mcp_config import _probe_single_server
 from anakot_constants import reset_anakot_home_override, set_anakot_home_override
-from tools.mcp import config as mcp_tool_config
+from tools.mcp import transport as mcp_tool_config
 
 
 @pytest.mark.platforms("windows")

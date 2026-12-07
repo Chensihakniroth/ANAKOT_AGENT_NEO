@@ -4,6 +4,7 @@ import { type ReactElement, type ReactNode, useState } from 'react'
 import { BrandMark } from '@/components/brand-mark'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
+import { LogView } from '@/components/ui/log-view'
 import type { DesktopUpdateStatus, DesktopVersionInfo } from '@/global'
 import { type Translations, useI18n } from '@/i18n'
 import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, RefreshCw } from '@/lib/icons'
@@ -25,11 +26,8 @@ import {
   type UpdateTarget
 } from '@/store/updates'
 
-/** This fork's own repo. The updater feed is separate (config `updates.desktop_feed_base_url`);
- *  these two are the user-facing "get the app" destinations and must stay on our origin. */
-const REPO_URL = 'https://github.com/Chensihakniroth/ANAKOT_AGENT_NEO'
-const RELEASE_NOTES_URL = `${REPO_URL}/releases`
-const INSTALLER_URL = REPO_URL
+const RELEASE_NOTES_URL = 'https://github.com/NousResearch/hermes-agent/releases'
+const INSTALLER_URL = 'https://hermes-agent.nousresearch.com/'
 
 export type UpdateStatusTone = 'idle' | 'available' | 'error' | 'unsupported'
 
@@ -37,6 +35,8 @@ export interface UpdateStatusView {
   line: string
   tone: UpdateStatusTone
   error?: string
+  /** `error` is raw check output (a traceback, say), not notice prose: show it as a log. */
+  errorIsLog?: boolean
   updateAvailable: boolean
   readyToRestart: boolean
   prestaging: boolean
@@ -153,6 +153,7 @@ function ordinaryUpdateStatus({
     return {
       applying,
       error: [status.message, status.error].filter(l => !!l).join('\n'),
+      errorIsLog: true,
       line: u.cantReach,
       prestaging: false,
       readyToRestart: false,
@@ -215,6 +216,51 @@ function ordinaryUpdateStatus({
   }
 }
 
+function channelDisplayLabel(channel: string, u: Translations['updates']): string {
+  return Object.entries(u.channels).find(([name]: [string, string]): boolean => name === channel)?.[1] ?? channel
+}
+
+function backendTrackLabel(
+  status: DesktopUpdateStatus,
+  u: Translations['updates'],
+  includeVersion: boolean
+): string | null {
+  const channel = status.channel?.trim()
+  const branch = status.branch?.trim()
+  const rawVersion = includeVersion ? status.sourceVersion?.trim().replace(/^v/, '') : ''
+  const version = rawVersion ? `v${rawVersion}` : null
+
+  if (channel) {
+    const label = channelDisplayLabel(channel, u)
+
+    if (version) {
+      return `${label} ${version}`
+    }
+
+    return branch && branch !== channel ? `${label}, ${branch}` : label
+  }
+
+  if (branch) {
+    return branch
+  }
+
+  return version
+}
+
+function backendCurrentLine(status: DesktopUpdateStatus, u: Translations['updates']): string {
+  if (status.aheadOfRelease === true) {
+    const track = backendTrackLabel(status, u, true)
+
+    if (track) {
+      return u.latestBodyBackendAhead(track)
+    }
+  }
+
+  const track = backendTrackLabel(status, u, status.aheadOfRelease === false)
+
+  return track ? u.latestBodyBackendTrack(track) : u.latestBodyBackend
+}
+
 /** The line for an install with nothing to apply: a held release, the pinned stable release, or "latest". */
 function currentLine(
   status: DesktopUpdateStatus,
@@ -228,7 +274,7 @@ function currentLine(
   }
 
   if (target === 'backend') {
-    return u.latestBodyBackend
+    return backendCurrentLine(status, u)
   }
 
   // Stable pins to a release; name it. A checkout ahead of it (forward-only) is newer
@@ -294,9 +340,7 @@ export function VersionHero({
         )}
         <p className="mt-1 text-xs text-muted-foreground">
           {version?.appVersion ? u.version(shortVersion(version.appVersion)) : u.versionUnavailable}
-          {version?.channel
-            ? ` · ${Object.entries(u.channels).find(([name]: [string, string]): boolean => name === version.channel)?.[1] ?? version.channel}`
-            : ''}
+          {version?.channel ? ` · ${channelDisplayLabel(version.channel, u)}` : ''}
         </p>
       </div>
       <VersionBundleNotice version={version} />
@@ -472,7 +516,13 @@ function UpdateStatusCardBody({
         )}
         <div className="min-w-0">
           <p className="font-medium">{view.line}</p>
-          {view.error && <p className="mt-1 text-xs text-muted-foreground">{view.error}</p>}
+          {/* A check error can be a long traceback: it scrolls in place and can be copied. */}
+          {view.error &&
+            (view.errorIsLog ? (
+              <LogView className="mt-1 max-h-40">{view.error}</LogView>
+            ) : (
+              <p className="mt-1 text-xs text-muted-foreground">{view.error}</p>
+            ))}
           {view.tone !== 'unsupported' && (
             <p className="mt-1 text-xs text-muted-foreground">
               {u.lastChecked(relativeTime(status?.fetchedAt, u))}

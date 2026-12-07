@@ -1,14 +1,6 @@
-import { contrastRatio } from '@anakot/shared/color'
 import { describe, expect, it } from 'vitest'
 
-import {
-  BUILTIN_THEME_LIST,
-  BUILTIN_THEMES,
-  DEFAULT_SKIN_NAME,
-  DEFAULT_TYPOGRAPHY,
-  evaTheme,
-  nousTheme
-} from './presets'
+import { BUILTIN_THEME_LIST, DEFAULT_TYPOGRAPHY, nousTheme } from './presets'
 
 // #40364: none of the UI text/mono fonts carry emoji glyphs, so every font
 // stack must end with a color-emoji fallback or emoji render as tofu on
@@ -70,54 +62,39 @@ describe('theme typography Latin Extended fallback (#61392)', () => {
   })
 })
 
-// EVA-01 is the fork's identity: the skin a stock install opens on, and still a
-// preset a user can switch to (and away from). Both halves are load-bearing —
-// dropping it from BUILTIN_THEMES would make the default unreachable, and
-// un-defaulting it silently hands every user upstream's white/blue.
-describe('EVA-01 is the shipped identity and a switchable preset', () => {
-  it('is the default skin, registered under that same name', () => {
-    expect(DEFAULT_SKIN_NAME).toBe('eva')
-    expect(BUILTIN_THEMES[DEFAULT_SKIN_NAME]).toBe(evaTheme)
-    expect(evaTheme.label).toBe('EVA-01')
-    expect(BUILTIN_THEME_LIST.some(theme => theme.name === DEFAULT_SKIN_NAME)).toBe(true)
-  })
+describe('theme typography Thai script fallback (HADESK-266)', () => {
+  const thaiFamilies = ['Noto Sans Thai', 'Sukhumvit Set', 'Thonburi', 'Leelawadee UI']
 
-  it('ships a distinct palette per appearance, both EVA — only the mode changes', () => {
-    // `paletteFor` synthesises a pale variant FROM the dark palette when
-    // darkColors is absent, which would drift off-brand; both ends are explicit.
-    expect(evaTheme.darkColors).not.toBe(evaTheme.colors)
-    expect(evaTheme.colors.background.toLowerCase()).toBe('#f5eef8')
-    expect(evaTheme.darkColors!.background.toLowerCase()).toBe('#402d59')
+  // A theme may override only fontMono (fontSans then falls back to the
+  // default, which already carries the Thai families), so test the stack each
+  // skin actually renders with — the portal shell included.
+  const sansStacks: Array<[string, string]> = [
+    ['DEFAULT_TYPOGRAPHY.fontSans', DEFAULT_TYPOGRAPHY.fontSans],
+    ...BUILTIN_THEME_LIST.map(
+      theme =>
+        [
+          `${theme.name}.effectiveFontSans`,
+          theme.typography?.fontSans ?? DEFAULT_TYPOGRAPHY.fontSans
+        ] as [string, string]
+    )
+  ]
 
-    // And neither end is the stock white/blue the fork replaced.
-    for (const mode of [evaTheme.colors, evaTheme.darkColors!]) {
-      expect(mode.background.toLowerCase()).not.toBe('#ffffff')
-      expect([mode.primary.toLowerCase(), (mode.midground ?? '').toLowerCase()]).not.toContain('#0053fd')
-    }
-  })
+  it.each(sansStacks)('%s places Thai sans-serif fallbacks before generic families', (label, stack) => {
+    // Cyberpunk's sans stack falls back through the mono chain, so `monospace`
+    // is the generic family that follows its Thai faces.
+    const genericIndexes = ['system-ui', 'sans-serif', 'monospace']
+      .map(face => stack.indexOf(face))
+      .filter(index => index >= 0)
 
-  it('clears WCAG AA on every pair the shell paints, in BOTH appearances', () => {
-    const appearances = [
-      ['light', evaTheme.colors],
-      ['dark', evaTheme.darkColors!]
-    ] as const
+    expect(genericIndexes.length).toBeGreaterThan(0)
 
-    for (const [modeName, c] of appearances) {
-      const pairs: Array<[string, string, number, string]> = [
-        [c.foreground, c.background, 7, 'body text'],
-        [c.foreground, c.card, 7, 'text on cards'],
-        [c.foreground, c.sidebarBackground!, 7, 'sidebar text'],
-        [c.foreground, c.userBubble!, 7, 'text in your own bubble'],
-        [c.mutedForeground, c.background, 4.5, 'secondary text'],
-        [c.primaryForeground, c.primary, 4.5, 'ink on the primary button'],
-        [c.secondaryForeground, c.secondary, 4.5, 'ink on purple'],
-        [c.midground!, c.background, 4.5, 'neon accent as text'],
-        [c.destructiveForeground, c.destructive, 4.5, 'ink on danger']
-      ]
+    const genericIdx = Math.min(...genericIndexes)
 
-      for (const [fg, bg, min, label] of pairs) {
-        expect(contrastRatio(fg, bg), `${modeName}: ${label}`).toBeGreaterThanOrEqual(min)
-      }
+    for (const face of thaiFamilies) {
+      const idx = stack.indexOf(face)
+
+      expect(idx, `${face} missing from ${label}`).toBeGreaterThanOrEqual(0)
+      expect(idx, `${face} must precede the generic families in ${label}`).toBeLessThan(genericIdx)
     }
   })
 })

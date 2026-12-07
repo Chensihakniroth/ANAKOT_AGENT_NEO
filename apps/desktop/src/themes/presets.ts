@@ -593,6 +593,7 @@ export const evaTheme: DesktopTheme = {
 
 export const BUILTIN_THEMES: Record<string, DesktopTheme> = {
   eva: evaTheme,
+  portal: portalTheme,
   nous: nousTheme,
   github: githubTheme,
   catppuccin: catppuccinTheme,

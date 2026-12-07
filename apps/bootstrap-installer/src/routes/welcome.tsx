@@ -1,15 +1,12 @@
 import { HackeryButton } from '../components/hackery-button'
-import { type CSSProperties } from 'react'
+import { Wing } from '../components/wing'
 import { startInstall } from '../store'
 
 /*
  * Welcome screen.
  *
  * Mirrors the desktop's chat intro (apps/desktop/src/components/chat/intro.tsx):
- *   - ANAKOT AGENT wordmark rendered in the Rostex display face (`.wordmark`,
- *     the same treatment the desktop's empty-chat intro uses)
- *   - mix-blend-plus-lighter so the type "glows" on the canvas
- *   - fit-text utility so the wordmark sizes itself to the column
+ * the brand wing in the surface's ink, over one line of copy.
  *
  * No install-path footer. The default install location is correct for
  * 99% of users; the rest will use the CLI installer with a -AnakotHome
@@ -20,21 +17,7 @@ export default function Welcome() {
     <div className="anakot-fade-in flex h-full flex-col items-center justify-center gap-10 px-12 py-10">
       {/* Hero — same recipe the desktop's chat/intro.tsx uses */}
       <div className="w-full max-w-2xl min-w-0 text-center">
-        <p
-          className="wordmark fit-text mx-auto mb-4 w-full text-midground mix-blend-plus-lighter dark:text-foreground/90"
-          style={
-            {
-              '--fit-text-line-height': '0.9',
-              '--fit-text-max': '6rem',
-              '--fit-text-min': '2.5rem'
-            } as CSSProperties
-          }
-        >
-          <span>
-            <span>ANAKOT AGENT</span>
-          </span>
-          <span aria-hidden="true">ANAKOT AGENT</span>
-        </p>
+        <Wing className="mb-6" />
 
         <p className="m-0 text-center text-base leading-normal tracking-tight text-muted-foreground">
           The agent that grows with you. We&rsquo;ll set things up in the

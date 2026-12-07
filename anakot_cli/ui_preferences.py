@@ -39,7 +39,7 @@ from typing import Callable, Iterator, Mapping, Optional
 from utils import atomic_json_write
 
 STORE_NAME = "ui-preferences.json"
-KEY_PREFIXES = ("anakot.desktop.", "anakot-desktop-", "anakot-onboarding-")
+KEY_PREFIXES = ("anakot.desktop.", "hermes-desktop-", "anakot-onboarding-")
 MAX_KEY_CHARS = 256
 MAX_VALUE_CHARS = 256 * 1024
 MAX_KEYS = 512

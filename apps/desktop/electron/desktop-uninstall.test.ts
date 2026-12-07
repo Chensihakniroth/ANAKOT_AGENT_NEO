@@ -139,8 +139,8 @@ test('resolveRemovableAppPath finds the install dir on Windows', () => {
     'C:\\Users\\x\\AppData\\Local\\Programs\\Anakot'
   )
   assert.equal(
-    resolveRemovableAppPath('C:\\Users\\x\\AppData\\Local\\anakot-desktop\\Anakot.exe', 'win32'),
-    'C:\\Users\\x\\AppData\\Local\\anakot-desktop'
+    resolveRemovableAppPath('C:\\Users\\x\\AppData\\Local\\hermes-desktop\\Anakot.exe', 'win32'),
+    'C:\\Users\\x\\AppData\\Local\\hermes-desktop'
   )
 })
 

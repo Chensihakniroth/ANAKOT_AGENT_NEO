@@ -95,7 +95,7 @@ export interface UpdaterApplyResultWire {
   command?: string
   anakotRoot?: string
   handedOff?: boolean
-  updater?: string
+  updater?: string | null
   [key: string]: unknown
 }
 

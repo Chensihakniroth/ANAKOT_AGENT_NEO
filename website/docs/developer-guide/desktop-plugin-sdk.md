@@ -116,9 +116,9 @@ Contracts that do not change with the shell:
 - `host.state.viewport.narrow` is true below 640px in both.
 - `ctx.runAction` runs the same handlers; an action with nothing to act on in this
   shell (the status-bar toggle in the redesign) answers `{ ok: false, reason: 'unavailable' }`.
-- **Capabilities → Plugins**: one switch turns a package on or off whole — its
+- **Anakot Market → Plugins** (redesign; e.g., **Agents** for Bot Mode) / **Capabilities → Plugins** (classic; **Bots** for Bot Mode): one switch turns a package on or off whole — its
   desktop half and its agent half for the selected agent (and Kanban's agent
-  tools with its panel) — in both shells. In the redesign an agent's own
+  tools with its panel). In the redesign an agent's own
   settings page can switch the agent half for that agent alone.
 - Your plugin's own strings can carry a [redesign wording layer](#plugin-strings).
 
@@ -1628,7 +1628,7 @@ not dismissed or hidden, its zone un-minimized, and holding its zone's active
 tab slot (a lone pane in its own zone counts). The id is the
 contribution-scoped pane id, `<pluginId>:<paneId>`. Atoms are memoized per id,
 so calling it in render is safe. Use it to register companion UI only while
-your pane is visible — Bot Mode's Cronjobs pane is the reference consumer: it
+your pane is visible — in the classic shell, Bot Mode's Cronjobs pane is the reference consumer: it
 registers while the Bots pane holds the sidebar tab and unregisters when the
 user tabs back to Sessions. Feature-detect on older desktops
 (`typeof host.paneVisibility === 'function'`) and fall back to
@@ -2655,10 +2655,10 @@ pipeline as a trust boundary.
 
 The canonical, always-current export list is `apps/desktop/src/sdk/index.ts`.
 
-### Agents: the `anakot-desktop-plugins` skill
+### Agents: the `hermes-desktop-plugins` skill
 
 When an agent writes a desktop plugin, it should load the bundled
-**`anakot-desktop-plugins`** skill — it carries the same contract as this page in
+**`hermes-desktop-plugins`** skill — it carries the same contract as this page in
 agent-facing form, with a ready-to-copy `templates/plugin.js`. This page is the
 human/developer reference; the skill is the working checklist.
 
@@ -2670,9 +2670,7 @@ export `id`. Run ⌘K → **Reload desktop plugins**. Check the app for an error
 toast naming the failure, and tail `anakot logs gui -f`.
 
 **"unsupported import" on load.** A disk plugin may only import
-`@anakot/plugin-sdk`, `react`, and `react/jsx-runtime`. The old
-`@hermes/plugin-sdk` name is accepted as an alias so Hermes-era plugins load
-unmodified; every other import is removed/refused.
+`@hermes/plugin-sdk`, `react`, and `react/jsx-runtime`. Remove any other import.
 
 **A `jsx` element renders nothing / throws `ReferenceError`.** An identifier used
 in a `jsx()` call isn't imported. Add it to the import line.

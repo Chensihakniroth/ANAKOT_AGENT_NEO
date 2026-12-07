@@ -2,7 +2,7 @@
 name = "anakot-bootstrap"
 version = "0.0.0"
 description = "Anakot Setup — signed installer that drives scripts/install.ps1"
-authors = ["Chensihakniroth (OASIS)"]
+authors = ["Nous Research <info@nousresearch.com>"]
 edition = "2021"
 rust-version = "1.77"
 

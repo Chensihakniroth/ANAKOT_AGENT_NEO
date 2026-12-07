@@ -18,7 +18,7 @@ interface HostGlobals {
 const win = window as unknown as HostGlobals
 
 function reset() {
-  document.documentElement.removeAttribute('data-anakot-desktop-host')
+  document.documentElement.removeAttribute('data-hermes-desktop-host')
   delete win.__HERMES_AUTH_REQUIRED__
   delete win.__HERMES_UI_SURFACE__
   delete win.anakotDesktop

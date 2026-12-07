@@ -1,0 +1,262 @@
+/* The rotating artwork (Prod - Desktop › Brand 16291:10506, frame 16292:10764: one row per artwork).
+   artwork.ts picks one per launch and names it on <html data-artwork-dark/-light>; everything here
+   is keyed on those, so only the launch's image is ever fetched and a theme switch is a class flip.
+
+   Figma lays the art on the window's Background frame (1270×870 inside the 5px "Blue Screen" bezel)
+   and veils it with the panels above (portal-shell.css, tokens/color.css). The art is one layer stack,
+   --artwork-paint, that every painter repeats on its own box with `background-attachment: fixed`:
+   the canvas (rails, titlebar band, page bands) bare, the stage, page bodies, page navs and the
+   docked composer's floor under their veil. Each painter is opaque, so nested surfaces and covers
+   never compound the veil, and every copy lands on the same window pixels.
+
+   Geometry is Figma's, in frame pixels, with the frame's centre on the window's and one frame pixel
+   to one window pixel in Figma's 1280×880 window (the frame sits 5px inside it, as in Figma). Other
+   windows scale it to cover that window as `background-size: cover` would: a wider window crops the
+   top and bottom, a taller one the sides, a larger one scales it all up. A wide window shifts the
+   figure artworks right by Figma's docked-sidebar amount (03 · Workspace/Session). */
+:root[data-shell='portal'] {
+  --artwork-unit: max(calc(100vw / 1280), calc(100vh / 880));
+  --artwork-docked: 0;
+  --artwork-sidebar-docked: 0;
+  --artwork-shift: 0;
+  --artwork-over: linear-gradient(transparent);
+  --artwork-over-blend: normal;
+  --artwork-image-blend: normal;
+  --artwork-repeat: no-repeat;
+  --artwork-paint:
+    var(--artwork-over),
+    var(--artwork-image)
+      calc(50vw + (var(--artwork-x) + var(--artwork-shift) * var(--artwork-docked) - 635) * var(--artwork-unit))
+      calc(50vh + (var(--artwork-y) - 435) * var(--artwork-unit)) / calc(var(--artwork-w) * var(--artwork-unit))
+      calc(var(--artwork-h) * var(--artwork-unit)) var(--artwork-repeat) fixed,
+    linear-gradient(var(--portal-surface-canvas), var(--portal-surface-canvas));
+  /* The ground is the stack's own last layer, not the painter's background-color: Window Glass
+     clears the shell's colour (styles.css), and an artwork blended against nothing paints its
+     blend colour over the whole canvas (light Ascend turned solid blue). */
+  --artwork-blend: var(--artwork-over-blend), var(--artwork-image-blend), normal;
+  /* The veil a stage painter lays over the art: a conversation's unless its zone holds a new chat. */
+  --artwork-veil: var(--portal-surface-stage-veil-conversation);
+  /* Figma's NOISE on the panels: the sidebar kind's in both themes, the stage's in light only. */
+  --artwork-panel-noise: url('../../assets/portal-noise-dark.png') 0 0 / 128px repeat;
+  --artwork-stage-noise: linear-gradient(transparent);
+}
+
+:root[data-shell='portal']:not(.dark) {
+  --artwork-panel-noise: url('../../assets/portal-noise-light.png') 0 0 / 128px repeat;
+  --artwork-stage-noise: url('../../assets/portal-noise-light-stage.png') 0 0 / 128px repeat;
+}
+
+/* Wide (breakpoints.ts): the figure sits where Figma puts it beside a docked sidebar
+   (03 · Workspace/Session) on EVERY screen, panel or not. Following the panel moved the picture
+   150px each time a page with a nav followed one without, or the sidebar folded. Only the veil
+   still follows the chat sidebar. */
+@media (min-width: 1024px) {
+  :root[data-shell='portal'] {
+    --artwork-docked: 1;
+  }
+
+  :root[data-shell='portal'][data-sessions-docked]:not([data-route-covered]) {
+    --artwork-sidebar-docked: 1;
+  }
+}
+
+/* ── The artworks ─────────────────────────────────────────────────────────────────────────── */
+
+/* None (Settings › Appearance, the artwork switched off): each theme's Vanilla ground with no image
+   on it. The panels keep their grain (--artwork-panel-noise), so the window is its colour and that
+   texture. A custom skin paints no artwork at all: its theme's surfaces are the canvas. */
+:root[data-shell='portal']:is(
+  [data-custom-skin],
+  .dark[data-artwork-dark='none'],
+  :not(.dark)[data-artwork-light='none']
+) {
+  --artwork-image: linear-gradient(transparent);
+  --artwork-x: 0;
+  --artwork-y: 0;
+  --artwork-w: 1280;
+  --artwork-h: 880;
+}
+
+/* Custom skins own their surfaces: drop Portal's blue-gray Figma grain PNGs so pure-neutral and third-party skins stay true to their palette. */
+:root[data-shell='portal'][data-custom-skin] {
+  --artwork-panel-noise: linear-gradient(transparent);
+  --artwork-stage-noise: linear-gradient(transparent);
+}
+
+:root.dark[data-shell='portal']:not([data-custom-skin])[data-artwork-dark='none'] {
+  --portal-surface-canvas: var(--portal-artwork-ground-vanilla);
+}
+
+/* The fork's eclipse set: generated Japanese character-art landscapes (manga ink rendered as
+   kana/kanji glyphs), drawn full-frame — the 1280×880 frame grown 5px past the bezel on every
+   side, sources pre-cropped to that aspect so nothing stretches. */
+:root.dark[data-shell='portal']:not([data-custom-skin])[data-artwork-dark='eclipse'] {
+  --portal-surface-canvas: var(--portal-artwork-ground-photo);
+  --artwork-image: url('../../assets/artwork-eclipse.webp');
+  /* token-exempt: fork placement, frame grown past the bezel */
+  --artwork-x: -5;
+  --artwork-y: -5;
+  --artwork-w: 1290;
+  --artwork-h: 890;
+}
+
+:root.dark[data-shell='portal']:not([data-custom-skin])[data-artwork-dark='gravefield'] {
+  --portal-surface-canvas: var(--portal-artwork-ground-photo);
+  --artwork-image: url('../../assets/artwork-gravefield.webp');
+  --artwork-x: -5;
+  --artwork-y: -5;
+  --artwork-w: 1290;
+  --artwork-h: 890;
+}
+
+:root.dark[data-shell='portal']:not([data-custom-skin])[data-artwork-dark='blackspire'] {
+  --portal-surface-canvas: var(--portal-artwork-ground-photo);
+  --artwork-image: url('../../assets/artwork-blackspire.webp');
+  --artwork-x: -5;
+  --artwork-y: -5;
+  --artwork-w: 1290;
+  --artwork-h: 890;
+}
+
+:root.dark[data-shell='portal']:not([data-custom-skin])[data-artwork-dark='corona'] {
+  --portal-surface-canvas: var(--portal-artwork-ground-photo);
+  --artwork-image: url('../../assets/artwork-corona.webp');
+  --artwork-x: -5;
+  --artwork-y: -5;
+  --artwork-w: 1290;
+  --artwork-h: 890;
+}
+
+:root.dark[data-shell='portal']:not([data-custom-skin])[data-artwork-dark='ashen'] {
+  --portal-surface-canvas: var(--portal-artwork-ground-photo);
+  --artwork-image: url('../../assets/artwork-ashen.webp');
+  --artwork-x: -5;
+  --artwork-y: -5;
+  --artwork-w: 1290;
+  --artwork-h: 890;
+}
+
+:root.dark[data-shell='portal']:not([data-custom-skin])[data-artwork-dark='watchtower'] {
+  --portal-surface-canvas: var(--portal-artwork-ground-photo);
+  --artwork-image: url('../../assets/artwork-watchtower.webp');
+  --artwork-x: -5;
+  --artwork-y: -5;
+  --artwork-w: 1290;
+  --artwork-h: 890;
+}
+
+:root[data-shell='portal']:not(.dark):not([data-custom-skin])[data-artwork-light='none'] {
+  --portal-surface-canvas: var(--portal-artwork-ground-light);
+}
+
+/* Light set: the pale-paper versions of Eclipse and Corona, same full-frame placement. */
+:root[data-shell='portal']:not(.dark):not([data-custom-skin])[data-artwork-light='eclipse'] {
+  --portal-surface-canvas: var(--portal-artwork-ground-light);
+  --artwork-image: url('../../assets/artwork-eclipse-light.webp');
+  --artwork-x: -5;
+  --artwork-y: -5;
+  --artwork-w: 1290;
+  --artwork-h: 890;
+}
+
+:root[data-shell='portal']:not(.dark):not([data-custom-skin])[data-artwork-light='corona'] {
+  --portal-surface-canvas: var(--portal-artwork-ground-light);
+  --artwork-image: url('../../assets/artwork-corona-light.webp');
+  --artwork-x: -5;
+  --artwork-y: -5;
+  --artwork-w: 1290;
+  --artwork-h: 890;
+}
+
+/* ── Thumbnails ("Make it yours" 18695:18095) ─────────────────────────────────────────────── */
+
+/* Each artwork's card in the first-time splash's picker (app/discovery/make-it-yours.tsx):
+   2x-retina thumbnails (400px short side) covering the 135x200 card so opening the picker decodes
+   ~7 MB instead of ~68 MB of full-canvas bitmaps. Light draws its two the way its canvas does. */
+:root[data-shell='portal'] .discovery-artwork[data-artwork='eclipse'] {
+  --discovery-artwork-image: url('../../assets/artwork-eclipse-thumb.webp');
+}
+
+:root[data-shell='portal'] .discovery-artwork[data-artwork='gravefield'] {
+  --discovery-artwork-image: url('../../assets/artwork-gravefield-thumb.webp');
+}
+
+:root[data-shell='portal'] .discovery-artwork[data-artwork='blackspire'] {
+  --discovery-artwork-image: url('../../assets/artwork-blackspire-thumb.webp');
+}
+
+:root[data-shell='portal'] .discovery-artwork[data-artwork='corona'] {
+  --discovery-artwork-image: url('../../assets/artwork-corona-thumb.webp');
+}
+
+:root[data-shell='portal'] .discovery-artwork[data-artwork='ashen'] {
+  --discovery-artwork-image: url('../../assets/artwork-ashen-thumb.webp');
+}
+
+:root[data-shell='portal'] .discovery-artwork[data-artwork='watchtower'] {
+  --discovery-artwork-image: url('../../assets/artwork-watchtower-thumb.webp');
+}
+
+:root[data-shell='portal']:not(.dark) .discovery-artwork[data-artwork='eclipse'] {
+  --discovery-artwork-image: url('../../assets/artwork-eclipse-light-thumb.webp');
+}
+
+:root[data-shell='portal']:not(.dark) .discovery-artwork[data-artwork='corona'] {
+  --discovery-artwork-image: url('../../assets/artwork-corona-light-thumb.webp');
+}
+
+/* ── Painters ─────────────────────────────────────────────────────────────────────────────── */
+
+/* The canvas: the shell root spans the window and never scrolls. The art is a picture on its own
+   ground, so under Glass the canvas stays that picture; the native material does not show through. A route overlay page covers the chat, so it
+   and its band repaint the canvas; a workspace page's band is the zone's own, transparent onto it. */
+:root[data-shell='portal'] [data-contrib-shell],
+:root[data-shell='portal'] [data-overlay-surface][data-page-surface],
+:root[data-shell='portal'] [data-slot='page-toolbar'] {
+  background: var(--artwork-paint);
+  background-color: var(--portal-surface-canvas);
+  background-blend-mode: var(--artwork-blend);
+}
+
+/* A new chat's stage and a page body take the lighter veil (02 · Composer, 06 · Settings/Account). */
+:root[data-shell='portal']
+  [data-tree-group]:not([data-pane-host], [data-composer-owner]):is([data-zone-page], :has([data-chat-landing='true'])),
+:root[data-shell='portal'] [data-chat-surface][data-chat-landing='true'],
+:root[data-shell='portal'] [data-overlay-surface][data-page-surface] {
+  --artwork-veil: var(--portal-surface-stage-veil);
+}
+
+/* Side tool panes (Files, Review, Preview) use the sidebar's translucent veil over [data-contrib-shell]'s art. */
+:root[data-shell='portal']
+  [data-tree-group]:not([data-pane-host], [data-composer-owner]):is(
+    [data-zone-pane='files'],
+    [data-zone-pane='review'],
+    [data-zone-pane^='preview-tile']
+  ) {
+  background: var(--artwork-panel-noise), linear-gradient(var(--portal-sidebar-panel-background));
+}
+
+/* Page bodies, the docked composer's floor, and the sticky prompt fade carry the veiled artwork. */
+:root[data-shell='portal'] [data-overlay-surface][data-page-surface] [data-glass-raised],
+:root[data-shell='portal'] [data-slot='composer-dock'][data-redesigned-composer]:not([data-popped-out])::before,
+:root[data-shell='portal'] [data-slot='aui_sticky-prompt-edge'] {
+  background: var(--artwork-stage-noise), linear-gradient(var(--artwork-veil)), var(--artwork-paint);
+  background-color: var(--portal-surface-canvas);
+  background-blend-mode: normal, normal, var(--artwork-blend);
+}
+
+/* A page's non-scrolling nav panel (Settings 16292:19818) uses the sidebar's veil over full-strength art. */
+:root[data-shell='portal'] [data-page-surface] .page-sidebar-panel {
+  background: var(--artwork-panel-noise), linear-gradient(var(--portal-sidebar-panel-background)), var(--artwork-paint);
+  background-color: var(--portal-surface-canvas);
+  background-blend-mode: normal, normal, var(--artwork-blend);
+}
+
+/* Overlay nav scrolls directly (overflow-y-auto): paint flattened opaque sidebar fill so it composite-scrolls. */
+:root[data-shell='portal'] [data-page-surface] [data-tour='overlay-nav'] {
+  background: var(--artwork-panel-noise), var(--portal-sidebar-background);
+}
+/* The stage's own layers leave the panel's paint showing. */
+:root[data-shell='portal'] [data-tree-group] :is([data-chat-surface], [data-slot='composer-bounds']) {
+  background-color: transparent;
+}

@@ -355,14 +355,14 @@ describe('the first-time splash in the shell', () => {
     fireEvent.click(within(spacing).getByRole('radio', { name: 'Comfortable' }))
 
     const artworks = screen.getByRole('group', { name: copy.splash.theme.artwork.title })
-    expect(within(artworks).getAllByRole('radio')).toHaveLength(11)
+    expect(within(artworks).getAllByRole('radio')).toHaveLength(7)
     fireEvent.click(within(artworks).getByRole('radio', { name: 'No background' }))
     expect($artworkChoice.get()).toBe('none')
 
-    fireEvent.click(within(artworks).getByRole('radio', { name: copy.splash.theme.artwork.names.karborn }))
-    expect($artworkChoice.get()).toBe('karborn')
+    fireEvent.click(within(artworks).getByRole('radio', { name: copy.splash.theme.artwork.names.gravefield }))
+    expect($artworkChoice.get()).toBe('gravefield')
     expect(
-      (within(artworks).getByRole('radio', { name: copy.splash.theme.artwork.names.karborn }) as HTMLInputElement)
+      (within(artworks).getByRole('radio', { name: copy.splash.theme.artwork.names.gravefield }) as HTMLInputElement)
         .checked
     ).toBe(true)
     expect(within(artworks).getByText(copy.splash.theme.artwork.selected)).toBeTruthy()

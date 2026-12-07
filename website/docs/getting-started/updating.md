@@ -480,7 +480,7 @@ The same inventory is embedded in every real update's receipt (`~/.anakot/logs/u
 
 ### Update receipts and the fleet version check
 
-Every `anakot update` run writes a machine-readable receipt to `~/.anakot/logs/update_receipts/` (last 20 kept, `latest.json` always points at the most recent): the pre-update fleet plan, each step taken, anything skipped and why, the gateway restart outcome, and the final fleet version matrix. The SQLite runtime repair is one of those steps (`sqlite_runtime_repair`): a failed repair records the actual reason (for example the `uv sync` error) and the SQLite version pair, a deferred or not-applicable repair lands in the skips with its reason. After the restart phase the updater compares each live gateway's running code against the freshly updated checkout and prints a per-profile matrix — a gateway still serving pre-update code is reported loudly with the exact restart command and recorded as a `gateway_restart` follow-up in the receipt; the code is already in place, so the update still exits 0, and every later command warns until the fleet serves the new code, so a mixed-version fleet is never silently healthy. Both `--plan` and the fleet check ask each running gateway directly over its local control socket (`gateway.sock` in the profile's data directory, a named pipe on Windows) when available, so version and supervisor information comes from the gateway itself; gateways from older versions are still discovered through their state files as before.
+Every `anakot update` run writes a machine-readable receipt to `~/.anakot/logs/update_receipts/` (last 20 kept; `latest-update.json` always points at the most recent update, while `latest.json` names the newest receipt of any kind, a PM sync included): the pre-update fleet plan, each step taken, anything skipped and why, the gateway restart outcome, and the final fleet version matrix. The SQLite runtime repair is one of those steps (`sqlite_runtime_repair`): a failed repair records the actual reason (for example the `uv sync` error) and the SQLite version pair, a deferred or not-applicable repair lands in the skips with its reason. After the restart phase the updater compares each live gateway's running code against the freshly updated checkout and prints a per-profile matrix — a gateway still serving pre-update code is reported loudly with the exact restart command and recorded as a `gateway_restart` follow-up in the receipt; the code is already in place, so the update still exits 0, and every later command warns until the fleet serves the new code, so a mixed-version fleet is never silently healthy. Both `--plan` and the fleet check ask each running gateway directly over its local control socket (`gateway.sock` in the profile's data directory, a named pipe on Windows) when available, so version and supervisor information comes from the gateway itself; gateways from older versions are still discovered through their state files as before.
 
 A multiplexed default gateway is one process serving several profiles, so it appears once in the matrix and vouches for every profile in its `served_profiles` record. The same coverage clears the "A previous `anakot update` pulled new code but did not restart running gateways" hint: once that gateway (or, after a manual `git pull`, every gateway an update restarted) runs the current code, `anakot gateway restart` is enough — the hint no longer waits for the next `anakot update` to write a fresh receipt. The same is true of the restart obligation left by an update that died before recording which gateways it owed (or by an older updater that never recorded them): once every live gateway runs the current checkout, the obligation is retired and the hint stops. On a host that runs no gateway at all (the Desktop app alone), it is retired once no profile has a gateway that went away without a clean stop and every running backend is restarted by its own supervisor or has its own reminder. That obligation is recorded once per HOST, in the cross-profile rendezvous directory (`$ANAKOT_GATEWAY_LOCK_DIR`, else `$XDG_STATE_HOME/anakot/gateway-locks`) as `host-update-restart-<install key>.json` (one per installation, so a second Anakot checkout for the same user keeps its own; an older release's unkeyed `host-update-restart.json` is honoured and cleared only by an installation that has no record of its own, so another checkout still on that release keeps its debt), so every profile's CLI sees the same one: `anakot -p coder update` and `anakot -p writer update` restart the shared multiplexed gateway once between them, not once each. An obligation left behind by an older per-profile updater (`fleet_restart_pending` in one profile's Anakot home) is still read and cleared. An update whose pre-update plan found no gateway at all owes nothing and leaves no breadcrumb. A backend supervised by Desktop, systemd or launchd is restarted by its supervisor and never blocks this settlement; only a manual backend whose reminder could not be saved keeps the obligation open.
 
@@ -700,18 +700,19 @@ The default removal can preserve configuration and user data. `--full` also
 removes data. `--data` removes user data without deleting package-owned code.
 These modes are destructive; make a backup first.
 
-If you installed with the `Anakot-Setup` bootstrap installer on Windows, the same
-executable removes the installation:
-
-```powershell
-.\Anakot-Setup.exe --uninstall          # removes the install, keeps your data
-.\Anakot-Setup.exe --uninstall --full   # also removes configuration and data
-```
-
-It drives the same removal as `anakot uninstall --yes [--full]` — stopping the
-gateway, restoring `PATH`, and leaving profiles alone unless `--full` — and shows
-progress in its own window. Removal is never the default: a bare launch of
-`Anakot-Setup.exe` sets up or updates, never removes.
+Every mode checks `ANAKOT_HOME` before it removes anything, and exits non-zero
+with the reason (nothing removed) when the directory is a filesystem root, your
+home folder or a folder above it, inside the installation directory, not a
+directory at all, or holds no Anakot state: a `config.yaml` Anakot wrote (or one
+with only keys Anakot reads; a project's own `config.yaml` does not count), a
+`state.db` database, an `auth.json` credential store, or the installer's
+`anakot-agent` checkout. `--data` leaves a small
+`.anakot-data-removed` file behind so a later `--full` or default uninstall still
+recognises the home it cleaned. `--full` also refuses a `ANAKOT_HOME`
+that is itself a symlink; point `ANAKOT_HOME` at the real directory instead. A
+full uninstall from the default profile keeps `profiles/` unless you agree to
+remove the named profiles, and `--yes --full` never removes them. If the home
+cannot be fully removed, the uninstall exits non-zero and says what is left.
 
 For MSIX/Store, use Windows Settings → Apps → Installed apps. For macOS,
 quit Anakot and move the app for your channel to Trash: `Anakot Agent.app`

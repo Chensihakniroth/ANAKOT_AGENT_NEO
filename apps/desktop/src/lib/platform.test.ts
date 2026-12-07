@@ -11,7 +11,7 @@ type HostWindow = Window & {
 
 describe('isBrowserHostedDesktop', () => {
   beforeEach(() => {
-    document.documentElement.removeAttribute('data-anakot-desktop-host')
+    document.documentElement.removeAttribute('data-hermes-desktop-host')
     const win = window as HostWindow
     delete win.__HERMES_SESSION_TOKEN__
     delete win.__HERMES_AUTH_REQUIRED__

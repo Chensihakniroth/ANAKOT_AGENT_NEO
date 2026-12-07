@@ -1,6 +1,37 @@
+import type { AnakotGateway } from '@/anakot'
 import { translateNow } from '@/i18n'
 
 export type GatewayReconnectSource = 'manual' | 'restart-followthrough'
+
+export interface PrimaryGatewayRecoveryResult {
+  gateway: AnakotGateway | null
+  reauthError: unknown
+}
+
+type PrimaryGatewayRecoveryHandler = () => Promise<PrimaryGatewayRecoveryResult>
+
+const primaryRecoveryHandlers = new WeakMap<AnakotGateway, PrimaryGatewayRecoveryHandler>()
+
+export function registerPrimaryGatewayRecovery(
+  gateway: AnakotGateway,
+  handler: PrimaryGatewayRecoveryHandler
+): () => void {
+  primaryRecoveryHandlers.set(gateway, handler)
+
+  return () => {
+    if (primaryRecoveryHandlers.get(gateway) === handler) {
+      primaryRecoveryHandlers.delete(gateway)
+    }
+  }
+}
+
+export function recoverRegisteredPrimaryGateway(
+  gateway: AnakotGateway
+): Promise<PrimaryGatewayRecoveryResult> | null {
+  const handler = primaryRecoveryHandlers.get(gateway)
+
+  return handler ? handler() : null
+}
 
 export interface GatewayReconnectOptions {
   /**

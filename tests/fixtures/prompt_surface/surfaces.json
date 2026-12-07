@@ -2,38 +2,7 @@
   "cli-code.claude": {
     "prompt_tokens": {
       "context": 134,
-      "stable": 1834,
-      "volatile": 1268
-    },
-    "tool_tokens": 9444,
-    "tools": [
-      "browser_cdp",
-      "browser_dialog",
-      "browser_exec",
-      "clarify",
-      "delegate_task",
-      "execute_code",
-      "memory",
-      "patch",
-      "read_file",
-      "search_files",
-      "skill_manage",
-      "skill_view",
-      "skills_list",
-      "terminal",
-      "tool_call",
-      "tool_describe",
-      "tool_search",
-      "vision_analyze",
-      "web_extract",
-      "web_search",
-      "write_file"
-    ]
-  },
-  "cli.anakot": {
-    "prompt_tokens": {
-      "context": 0,
-      "stable": 1223,
+      "stable": 1836,
       "volatile": 1268
     },
     "tool_tokens": 9444,
@@ -64,7 +33,7 @@
   "cli.claude": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1223,
+      "stable": 1225,
       "volatile": 1268
     },
     "tool_tokens": 9444,
@@ -95,7 +64,7 @@
   "cli.gemini": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1644,
+      "stable": 1646,
       "volatile": 1266
     },
     "tool_tokens": 9444,
@@ -126,7 +95,7 @@
   "cli.gpt": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 2418,
+      "stable": 2420,
       "volatile": 1264
     },
     "tool_tokens": 9524,
@@ -154,10 +123,41 @@
       "write_file"
     ]
   },
+  "cli.anakot": {
+    "prompt_tokens": {
+      "context": 0,
+      "stable": 1225,
+      "volatile": 1268
+    },
+    "tool_tokens": 9444,
+    "tools": [
+      "browser_cdp",
+      "browser_dialog",
+      "browser_exec",
+      "clarify",
+      "delegate_task",
+      "execute_code",
+      "memory",
+      "patch",
+      "read_file",
+      "search_files",
+      "skill_manage",
+      "skill_view",
+      "skills_list",
+      "terminal",
+      "tool_call",
+      "tool_describe",
+      "tool_search",
+      "vision_analyze",
+      "web_extract",
+      "web_search",
+      "write_file"
+    ]
+  },
   "cron.claude": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1016,
+      "stable": 1018,
       "volatile": 1268
     },
     "tool_tokens": 9444,
@@ -188,7 +188,7 @@
   "desktop.claude": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1550,
+      "stable": 1552,
       "volatile": 1269
     },
     "tool_tokens": 10100,
@@ -220,7 +220,7 @@
   "discord.claude": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1242,
+      "stable": 1244,
       "volatile": 1269
     },
     "tool_tokens": 9444,
@@ -251,7 +251,7 @@
   "telegram.claude": {
     "prompt_tokens": {
       "context": 0,
-      "stable": 1328,
+      "stable": 1330,
       "volatile": 1269
     },
     "tool_tokens": 9444,

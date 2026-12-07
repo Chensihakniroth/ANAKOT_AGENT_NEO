@@ -43,7 +43,7 @@ Each entry is a *connection*:
 |---|---|---|
 | **Local** | "The Anakot runtime managed by this app." | automatic |
 | **Remote gateway** | "A Anakot gateway reachable over HTTP(S) — LAN, Tailscale, or the internet." | session token or sign-in |
-| **SSH** | "A Anakot install reached over SSH." The app opens the tunnel and starts the dashboard for you | SSH key + adopted token |
+| **SSH** | "A Anakot install reached over SSH." The app opens the tunnel and attaches to the host's gateway (starting it if needed) | SSH key + per-request gateway tickets |
 | **Anakot Cloud** | "A hosted instance discovered through your Anakot Cloud account." | portal sign-in |
 
 Rules worth knowing:
@@ -142,8 +142,10 @@ authentication; manage sign-in from the registered connection controls.
          The form itself never has username/password fields.
    - *SSH only:*
      - **SSH host** — one composite field in `user@host:22` form (user and
-       port optional). Your SSH key is used; the app adopts a dashboard
-       token over the tunnel. Remote probes run under the account's login
+       port optional). Your SSH key is used. Over the tunnel the app gets
+       per-request tickets from the host's gateway, or, on a host that keeps
+       the private `serve --isolated` path (see below), adopts that
+       dashboard's token. Remote probes run under the account's login
        shell; on a `zsh` login shell the probe watchdog cannot kill the whole
        process group, so a hung probe's grandchildren may linger on the remote
        (bash/sh remotes reap them).
@@ -153,6 +155,22 @@ authentication; manage sign-in from the registered connection controls.
        have `anakot` on its `PATH` and **Test** reports *"Anakot is not
        installed on the remote host"*; clearing the field restores
        auto-detection.
+
+     On a Linux or macOS host whose Anakot has `anakot gateway tickets`, the
+     app attaches to that host's own gateway (`anakot gateway attach --start`)
+     instead of starting a private `anakot serve --isolated` there. Chats then
+     run in the host's gateway: they keep running when you quit Desktop or the
+     SSH link drops, and Desktop picks them up again when it reconnects. An
+     older Anakot without that command, and every Windows host, keeps the
+     private `serve --isolated` path. On an attached host, each named profile
+     you open gets its own SSH connection attached as that profile, so its
+     chats and settings are that profile's. If the host does not answer
+     whether it supports attaching (for example a probe that hangs), or its
+     gateway refuses the attach or does not come up in time, the connection
+     fails instead of falling back: the startup screen and **Settings →
+     Gateways** show the gateway's own reason, followed by the way out. To keep
+     every SSH connection on the private `serve --isolated` path, launch
+     Desktop with `--no-ssh-gateway-attach`.
 5. Click **Save connection** (or **Cancel**).
 6. Click **Test** on the new row and wait for *"Reachable"*.
 
@@ -163,8 +181,9 @@ instance itself is not touched — you can add it again any time."*
 :::info The remote backend is a running `anakot serve` process
 Nothing here works unless the backend is actually up and reachable on the
 other machine. The desktop app attaches to it; it does not start it for you
-(except for SSH connections, where the app opens the tunnel and starts the
-dashboard when Desktop launches, since every gateway stays connected). See
+(except for SSH connections, where the app opens the tunnel and attaches to
+the host's gateway, or starts a private dashboard on hosts that cannot attach,
+when Desktop launches, since every gateway stays connected). See
 [Connecting to a remote backend](./desktop.md#connecting-to-a-remote-backend)
 for backend-side setup — auth providers, binding to a non-loopback address,
 and Tailscale guidance.
@@ -323,7 +342,10 @@ connection in parallel:
 - **Local** updates through the app's own update pipeline (the same flow as
   Settings → Updates).
 - **Remote and SSH** connections are told to update themselves via their own
-  backend — the update runs on *that* machine.
+  backend — the update runs on *that* machine. An SSH connection attached to
+  the host's gateway is skipped with a note: Desktop does not stop or restart
+  that gateway, so run `anakot update` on the host and Desktop reconnects when
+  its gateway is back.
 - **Anakot Cloud** instances are skipped with a *"Managed by Anakot Cloud"*
   note: the platform manages their versions.
 

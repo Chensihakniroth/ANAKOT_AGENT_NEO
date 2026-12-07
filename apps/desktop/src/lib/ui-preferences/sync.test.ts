@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { persistentAtom } from '../persisted'
@@ -55,7 +56,7 @@ function memoryStore(initial: null | Record<string, string>) {
 }
 
 const DENSITY = 'anakot.desktop.sessionListDensity'
-const MODE = 'anakot-desktop-mode-v1'
+const MODE = 'hermes-desktop-mode-v1'
 const DRAFT = 'anakot.desktop.composerQueue.v1'
 
 describe('machine UI preferences sync', () => {

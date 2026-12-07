@@ -200,7 +200,7 @@ describe('Linux runtime --no-sandbox relaunch', () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'anakot-appimage-relaunch-'))
       const report = path.join(dir, 'report')
       const image = path.join(dir, 'Anakot.AppImage')
-      const shortDir = '/run/user/1000/anakot-desktop'
+      const shortDir = '/run/user/1000/hermes-desktop'
       const events: string[] = []
 
       fs.writeFileSync(

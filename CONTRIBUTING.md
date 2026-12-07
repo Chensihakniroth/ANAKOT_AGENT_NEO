@@ -27,7 +27,7 @@ A quick search before you build saves your time and keeps the PR queue clean —
   gh search issues --repo NousResearch/hermes-agent "<your terms>"
   gh search prs --repo NousResearch/hermes-agent --state all "<your terms>"
   ```
-  Or use the web UI: [issues](https://github.com/Chensihakniroth/ANAKOT_AGENT_NEO/issues?q=) · [PRs (all states)](https://github.com/Chensihakniroth/ANAKOT_AGENT_NEO/pulls?q=is%3Apr).
+  Or use the web UI: [issues](https://github.com/NousResearch/hermes-agent/issues?q=) · [PRs (all states)](https://github.com/NousResearch/hermes-agent/pulls?q=is%3Apr).
 - **The issue tracker can lag the code.** Many requested features are already implemented in-tree, so also search the source (`search_files`, or your editor's grep) for the capability before proposing it.
 - **If an open PR already addresses it**, consider reviewing or improving that one instead of opening a competing duplicate.
 - **For larger work**, comment on the issue to signal you're working on it, so others don't start the same thing.
@@ -186,6 +186,18 @@ script or tool in this repository, so the commands below also work without
 Recipes that run Python go through `scripts/run-in-anakot-env`, so they work in
 a shell that was never activated. A new developer command is a script under
 `scripts/` plus a recipe that calls it; the recipe holds no logic.
+
+`vitest run` on a workstation takes worker slots from one pool per machine and
+user: one slot per hardware thread, one worker per slot, locked with `flock` in
+`/run/user/<uid>/anakot-worker-slots` (or a per-host directory under
+`~/.cache`, `~/Library/Caches` on macOS). The package `vitest.config.ts` files
+call `scripts/worker_slots.py` through `scripts/vitest-worker-slots.mjs`.
+A run with the pool to itself takes vitest's usual size (one worker fewer than
+the machine has threads); a run that starts while others hold slots takes what
+is free, up to half the pool; a run waits while every slot is taken, and names
+the runs holding them. A run keeps its slots until it exits, so slots freed
+mid-run do not grow it. The pool is skipped in CI (`CI` set), for watch mode,
+and when `VITEST_MAX_WORKERS` or `--maxWorkers` chooses the size.
 
 ### Manual development and test environment
 
@@ -1072,7 +1084,7 @@ test(tools): add unit tests for file_operations
 
 ## Reporting Issues
 
-- Use [GitHub Issues](https://github.com/Chensihakniroth/ANAKOT_AGENT_NEO/issues)
+- Use [GitHub Issues](https://github.com/NousResearch/hermes-agent/issues)
 - Include: OS, Python version, Anakot version (`anakot --version`), full error traceback
 - Include steps to reproduce
 - Check existing issues before creating duplicates

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -20,7 +21,7 @@ afterEach(() => {
   window.localStorage.clear()
   clearWebappSession()
   Reflect.deleteProperty(window, 'anakotDesktop')
-  document.documentElement.removeAttribute('data-anakot-desktop-host')
+  document.documentElement.removeAttribute('data-hermes-desktop-host')
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()

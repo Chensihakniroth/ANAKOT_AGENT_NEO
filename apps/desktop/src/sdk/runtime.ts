@@ -60,8 +60,8 @@ let cached: Record<string, string> | null = null
 /** Specifier -> shim URL map for the runtime loader (longest keys first). */
 export function sdkImportMap(): Record<string, string> {
   cached ??= (() => {
-    // The official plugin catalogue predates the rename, so Hermes-era plugins
-    // (and plugins installed from a Hermes source) still import the old package
+    // The official plugin catalogue predates the rename, so plugins from an older
+    // catalogue (and plugins installed from an older source) still import the old
     // name. Map it to the SAME live shim: this map is both the loader's
     // allowlist and its rewrite table, so one entry lets those plugins load
     // unmodified — every future install included, with no hand-editing.

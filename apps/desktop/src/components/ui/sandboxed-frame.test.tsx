@@ -7,7 +7,7 @@ import { SANDBOXED_FRAME_DEFAULT_SANDBOX, SandboxedFrame, sanitizeFrameSandbox }
 
 afterEach(() => {
   cleanup()
-  window.document.documentElement.removeAttribute('data-anakot-desktop-host')
+  window.document.documentElement.removeAttribute('data-hermes-desktop-host')
   vi.unstubAllGlobals()
 })
 

@@ -23,7 +23,7 @@ function makeFakeDesktop(version) {
     path.join(dir, 'product-identity.cjs'),
     "module.exports = { store: false, light: false, displayName: 'Anakot', appId: 'com.nousresearch.anakot-bundled', channel: 'latest', artifactNamePascal: 'AnakotBundled', msixAppIdWithOrg: 'NousResearch.AnakotBundled' }\n"
   )
-  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'anakot-desktop', version }))
+  fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'hermes-desktop', version }))
   return dir
 }
 

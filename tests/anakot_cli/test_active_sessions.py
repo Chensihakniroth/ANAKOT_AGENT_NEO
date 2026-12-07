@@ -479,7 +479,6 @@ def test_liveness_guard_rejects_unknown_pid_state(tmp_path, monkeypatch):
     assert "unknown-owner" in state_path.read_text(encoding="utf-8")
 
 
-@pytest.mark.platforms("posix")  # pid 1 always exists on POSIX; on Windows it does not, so the 'exists but unreadable start' premise cannot hold
 def test_unknown_sibling_liveness_only_fences_its_own_session(tmp_path, monkeypatch):
     """A desktop (liveness-tracked) claim, release and transfer survive an unrelated
     sibling whose owner pid exists but whose start time cannot be read (LXC /proc after
@@ -514,7 +513,6 @@ def test_unknown_sibling_liveness_only_fences_its_own_session(tmp_path, monkeypa
     assert [e["lease_id"] for e in remaining] == ["stale-sibling"]
 
 
-@pytest.mark.platforms("posix")  # same pid-1 premise
 def test_unknown_sibling_does_not_block_guarded_release_or_orphan_sweep(tmp_path, monkeypatch):
     """Desktop automatic cleanup (orphan reap, disconnect, idle timeout) releases its
     lease through ``release_active_session_liveness_guard``; that path and the

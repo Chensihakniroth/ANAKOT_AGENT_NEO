@@ -126,7 +126,10 @@ module.exports = {
   directories: {
     output: 'release'
   },
-  files: ['dist/**', 'assets/**', 'public/**', 'package.json'],
+  // Vite copies public/** into dist/** during the renderer build, extraResources
+  // ships assets/icon.ico to resources/icon.ico, and all other assets/ files
+  // are read from the source tree at packaging time, never from app.asar.
+  files: ['dist/**', 'package.json'],
   beforeBuild: channelRequest ? async () => {
     await require(path.join(__dirname, 'scripts/before-build.mjs')).default()
     stageChannelManifest(__dirname, channelRequest)
@@ -147,7 +150,7 @@ module.exports = {
       from: 'build/install-stamp.json',
       to: 'install-stamp.json'
     },
-    ...(['bundled', 'desktop', 'store'].includes(process.env.ANAKOT_DESKTOP_VARIANT || '')
+    ...(['bundled', 'store'].includes(process.env.ANAKOT_DESKTOP_VARIANT || '')
       ? [{ from: 'build/agent-payload', to: 'agent-payload' }]
       : []),
     {
@@ -272,7 +275,7 @@ module.exports = {
     applicationId: appNamePascal,
     displayName,
     publisher: store ? mustStoreMsix(storeMsixWhenStore).publisher : OUT_OF_STORE_PUBLISHER,
-    publisherDisplayName: store ? mustStoreMsix(storeMsixWhenStore).publisherDisplayName : 'Chensihakniroth (OASIS)',
+    publisherDisplayName: store ? mustStoreMsix(storeMsixWhenStore).publisherDisplayName : 'Nous Research',
     // The native quad is the build time (scripts/msix-shared.mjs::nativeQuad),
     // baked into the manifest template, so the builder's own build-number
     // override would stamp a second, conflicting version.
@@ -302,7 +305,7 @@ module.exports = {
   },
   linux: {
     category: 'Development',
-    maintainer: 'Chensihakniroth (OASIS)',
+    maintainer: 'Nous Research <support@nousresearch.com>',
     synopsis: light
       ? 'Remote-only desktop client for Anakot Agent.'
       : 'Native desktop shell for Anakot Agent.',
@@ -372,6 +375,7 @@ function isMachO(file) {
   return MACHO_MAGICS.has(buf.readUInt32BE(0))
 }
 
+/** @returns {Pick<import("app-builder-lib").WindowsConfiguration, 'sign'>} */
 function windowsSigning() {
   if (!process.env.AZURE_SIGN_ENDPOINT || !process.env.AZURE_CLIENT_ID) {
     return {}

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -17,7 +18,7 @@ import type { UiPreferencesBridge } from './sync'
 // (#145536 re-review round 3), against the real native writer on a real file:
 // a removal elsewhere, an edit carried over a reload or a takeover, a tab
 // whose unsent edit another tab already took over.
-const MODE = 'anakot-desktop-mode-v1'
+const MODE = 'hermes-desktop-mode-v1'
 const FAVORITES = 'anakot.desktop.favorite-models'
 
 const dirs: string[] = []

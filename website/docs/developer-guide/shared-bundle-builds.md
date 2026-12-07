@@ -56,21 +56,13 @@ python -m scripts.bundles.desktop --tag=vX.Y.Z
 
 Without `--prepared`, `desktop.py` requires exactly one of `--tag` or `--commit`. Commit builds
 require the full commit SHA and matching checkout HEAD. `--variant` accepts
-`bundled`, `desktop`, `store`, or `light`, with `bundled` as the default. `--repo` selects
+`bundled`, `store`, or `light`, with `bundled` as the default. `--repo` selects
 the checkout. Arguments after `--` go to the prepared Electron Builder wrapper;
 they cannot replace the admitted target, tools, output or packaging configuration.
 
-`desktop` is the GUI-only bundle: the same application and release feed as
-`bundled` (it stamps as `bundled`, sharing `userData`, the MSIX identity and the
-App Installer feed), but its payload is assembled with **no frontends** — the TUI
-and browser-dashboard products are neither built nor planted, so
-`anakot_cli/tui_dist` and `anakot_cli/web_dist` never enter the app. The Desktop
-serves its own dashboard from its Electron renderer dist, so it reads neither.
-
 The driver first prepares the complete dependency set: managed tools, the locked
 Node workspace union, icon environment, Electron-native bindings, packaging
-utilities, and (except for light and desktop) the TUI and web frontend workspaces,
-plus (except for light) the application and independent PM environments.
+utilities, and (except for light) the application and independent PM environments.
 Only then does it compile products, assemble the payload, and package Electron.
 MSIX metadata, signing, notarization, and package formats remain adapter work.
 
@@ -251,7 +243,7 @@ admission, generation selection, and transaction state. Both paths use
 | Nix TUI | TUI | `$out/lib/anakot-tui/{dist/entry.js,package.json}` |
 | Nix web | Web | `$out/index.html` and assets |
 | Nix agent | Agent with TUI/web references | `$out/bin`, `$out/share/anakot-agent`, `$out/ui-tui`, `manifest.json`, and `command-map.json` |
-| Nix desktop | Icons and desktop UI, with the Nix agent | `$out/share/anakot-desktop` and `$out/bin/anakot-desktop` |
+| Nix desktop | Icons and desktop UI, with the Nix agent | `$out/share/hermes-desktop` and `$out/bin/hermes-desktop` |
 | Termux | TUI and agent | `OUT/anakot-agent_<version>_aarch64.deb`, installed at `$PREFIX/lib/anakot-agent/` |
 
 Native payloads contain `anakot-agent`, `tools`, `venv`, `pm-runtime`, `bin`,
@@ -260,10 +252,12 @@ Native payloads contain `anakot-agent`, `tools`, `venv`, `pm-runtime`, `bin`,
 desktop bundles also carry the Webapp at `anakot-agent/apps/desktop/dist-webapp/`,
 which `anakot webapp` serves as shipped and never rebuilds.
 The TUI asset directory contains `entry.js` and module-mode package metadata.
-The `tools` store ships a user install's pinned PM tools, except Chromium on
-macOS: the browser tool installs it into the writable store on first use. It is left out
-because Squirrel.Mac before Electron 44.7 cannot download an update ZIP of 1 GiB
-or more, and v0.22.0 ships Electron 40.
+The `tools` store ships a user install's pinned PM tools, except Chromium:
+desktop bundles on macOS, Windows, and Linux leave Chromium out so the browser
+tool installs it into the writable store on first use. Omitting it trims every
+desktop payload by ~200 MiB per architecture (~420 MiB on the Windows universal
+`.msixbundle`) and keeps the macOS update ZIP below Squirrel.Mac's pre-Electron
+44.7 1 GiB limit (v0.22.0 ships Electron 40).
 
 Docker keeps its existing TUI product at `/opt/anakot/ui-tui` and web output
 at `/opt/anakot/anakot_cli/web_dist`. The assembler also plants its shared TUI

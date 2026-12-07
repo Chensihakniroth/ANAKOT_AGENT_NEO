@@ -73,7 +73,7 @@ def _server_presence(decl: Any, liveness_raw: Any, title: str) -> Presence:
     from anakot_platform.resolver.app import AppResolver
     from anakot_platform.resolver.availability import availability
     from anakot_platform.resolver.base import Effort
-    from tools.mcp.liveness import parse_liveness
+    from tools.mcp.errors import parse_liveness
 
     available = availability(decl)
     if available.state == "no_requirements":

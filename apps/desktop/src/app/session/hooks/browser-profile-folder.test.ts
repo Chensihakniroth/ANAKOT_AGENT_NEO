@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -114,7 +115,7 @@ afterEach(() => {
   delete host.__HERMES_BASE_PATH__
   delete host.__HERMES_DASHBOARD_PROFILE__
   clearWebappSession()
-  document.documentElement.removeAttribute('data-anakot-desktop-host')
+  document.documentElement.removeAttribute('data-hermes-desktop-host')
   window.localStorage.clear()
   window.history.replaceState(null, '', '/')
   applyConfiguredDefaultProjectDir(null)

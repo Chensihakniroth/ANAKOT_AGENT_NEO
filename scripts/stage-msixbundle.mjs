@@ -55,19 +55,6 @@ function stageFile(src, dst) {
   } catch {
     fs.copyFileSync(src, dst)
   }
-  process.env.ANAKOT_BUILD_COMMIT = commitBuild
-  process.env.ANAKOT_PAYLOAD_VERSION = commitVersion
-} else if (!tag && !channelRequest) {
-  console.error('[stage-msixbundle] --tag=<vX.Y.Z> is required')
-  process.exit(1)
-}
-if (!['bundled', 'desktop', 'light'].includes(variant)) {
-  console.error(`[stage-msixbundle] --variant must be 'bundled', 'desktop', or 'light', got '${variant}'`)
-  process.exit(1)
-}
-if (process.platform !== 'win32') {
-  console.error('[stage-msixbundle] this job must run on a Windows runner (makeappx + signtool)')
-  process.exit(1)
 }
 
 function signBundle({ bundle, signtool, dlib, metaPath, signEnv, execFile }) {

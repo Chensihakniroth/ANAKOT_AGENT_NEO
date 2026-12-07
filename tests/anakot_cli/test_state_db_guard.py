@@ -92,7 +92,6 @@ class TestPreUpdateBackupIntegrityGuard:
     @pytest.fixture()
     def anakot_home(self, tmp_path, monkeypatch):
         from pathlib import Path
-        import sys
 
         root = tmp_path / ".anakot"
         root.mkdir()
@@ -104,9 +103,6 @@ class TestPreUpdateBackupIntegrityGuard:
         conn.close()
         monkeypatch.setenv("ANAKOT_HOME", str(root))
         monkeypatch.setattr(Path, "home", lambda: tmp_path)
-        for mod in list(sys.modules.keys()):
-            if mod.startswith("anakot_cli.config") or mod == "anakot_constants":
-                del sys.modules[mod]
         return root
 
     def test_healthy_db_stays_quiet(self, anakot_home, capsys):

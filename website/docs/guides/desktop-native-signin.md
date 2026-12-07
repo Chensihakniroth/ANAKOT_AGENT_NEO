@@ -1,7 +1,7 @@
 ---
 sidebar_position: 18
 title: "Desktop Native Sign-In (RFC 8252)"
-description: "How the Anakot Desktop app signs in to a gated gateway using your system browser and PKCE — no embedded webview, no session cookies"
+description: "How the Anakot Desktop app signs in to a gated gateway using your system browser and PKCE, and how Anakot Cloud accounts and machines are signed in"
 ---
 
 # Desktop Native Sign-In (RFC 8252)
@@ -99,6 +99,58 @@ sign-in click opens at most one window.
 - **Sign out**: clears both the stored native tokens and any legacy session
   cookie for that gateway.
 
+## Anakot Cloud
+
+Anakot Cloud machines live on **Settings → Machines → Anakot Cloud**. That page
+looks and works the same in the Desktop app and in the
+[Webapp](../user-guide/features/web-dashboard.md) (the same app served by a
+Anakot gateway to a browser on another computer), because the Nous account is
+held by **Anakot itself**, not by the app window:
+
+- In the Desktop app, it is the Nous sign-in of this computer's Anakot (the
+  local gateway), which must already be running: the page never starts one and
+  never asks another connection's Anakot. When it does not answer, the page
+  says so.
+- In the Webapp, it is the Nous sign-in of the Anakot serving the page.
+
+### Your account
+
+- **This Anakot's own Nous sign-in.** When Anakot is signed in to Nous in any
+  way (`anakot auth login nous`, the setup wizard, or the Providers page), every
+  machine on that account is listed without any extra step. Signing out is
+  `anakot auth logout nous`. To open and start machines, that login needs the
+  `cloud_agents:manage` permission, which Anakot asks for when you sign in (the
+  Nous Connect screen names it). A login made before that permission existed
+  shows **Sign in again** on its account: sign in to Nous again (the Providers
+  page, or `anakot auth login nous`). Anakot running **on** a Anakot Cloud
+  machine never asks for it, so a Cloud machine does not reach its teammates'
+  machines by default.
+- Signing this Anakot out of Nous, or into another account, removes the
+  connections Anakot saved automatically for the previous account; connections
+  you saved by hand stay, and a machine the next account can see is linked to
+  it again.
+
+### Machines
+
+- **Saved automatically.** Every machine on the account that has a dashboard is
+  saved as a connection, so its agents appear in the sidebar. A machine that is
+  no longer listed is shown as missing, never deleted for you.
+- **Sleeping machines** look and work like any connection: they show as
+  available in the sidebar, and opening one, sending it a message or choosing
+  **Use machine** wakes it (the first answer can take a little longer). Only
+  background contact is held back: Anakot does not poll a sleeping machine's
+  agents, and shows the last agents it knew. The Machines page labels it
+  **Sleeping** for information. A **stopped** machine is started from the
+  Portal.
+- **Signing in to Nous lists the machines straight away,** without opening the
+  Machines page.
+- **This device.** When the Webapp is served by a Anakot Cloud machine, that
+  machine is shown as **This device** and is never saved as a second connection
+  to itself.
+- **Connecting needs no second sign-in.** Anakot trades the account's sign-in
+  for a short-lived pass scoped to that one machine and renews it as needed, so
+  the machine never shows its own login page.
+
 ## For gateway operators
 
 Native sign-in is available automatically on any gated gateway with an
@@ -133,3 +185,5 @@ The relevant endpoints (all public, pre-auth bootstrap, same as the existing
 - [OAuth over SSH / Remote Hosts](./oauth-over-ssh.md) — the loopback-callback
   pattern for provider/MCP OAuth on remote machines.
 - [Run Anakot with Nous Portal](./run-anakot-with-nous-portal.md)
+- [Anakot Desktop](../user-guide/desktop.md) — connection modes, including
+  Anakot Cloud.

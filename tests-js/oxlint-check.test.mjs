@@ -110,6 +110,25 @@ describe('oxlint-check.mjs diff-scoped warning ratchet', () => {
     })
   }
 
+  test('passes when every target is a file the workspace ignores', () => {
+    const dir = initFixtureRepo('export const a = 1\n')
+    writeFileSync(
+      path.join(dir, '.oxlintrc.json'),
+      JSON.stringify({ ignorePatterns: ['**/*.generated.js'], rules: { 'no-debugger': 'error' } })
+    )
+    writeFileSync(path.join(dir, 'contract.generated.js'), 'debugger\n')
+    git(dir, 'add', '.')
+    git(dir, 'commit', '-q', '-m', 'generated contract')
+
+    const res = spawnSync(process.execPath, [CHECK_SCRIPT, 'contract.generated.js'], {
+      cwd: dir,
+      encoding: 'utf8',
+      env: { ...process.env, OXLINT_WARN_BASE: '' }
+    })
+    expect(res.stderr).not.toContain('without valid JSON')
+    expect(res.status).toBe(0)
+  }, SPAWN_TIMEOUT_MS)
+
   test('passes when warnings exist only on untouched lines and fails when a warning is introduced in the diff', () => {
     const dir = initFixtureRepo('console.log("pre-existing")\nexport const a = 1\n')
 
@@ -400,7 +419,7 @@ describe('web React Hooks error rules', () => {
 })
 
 describe('apps/desktop custom Oxlint plugin rules', () => {
-  test('fires all three anakot-desktop custom rules on invalid fixtures', () => {
+  test('fires all three hermes-desktop custom rules on invalid fixtures', () => {
     const dir = makeTempDir('desktop-rules-')
     const pluginPath = path.join(
       REPO_ROOT,
@@ -415,9 +434,9 @@ describe('apps/desktop custom Oxlint plugin rules', () => {
         categories: { correctness: 'off' },
         jsPlugins: [pluginPath],
         rules: {
-          'anakot-desktop/no-portal-arbitrary': 'error',
-          'anakot-desktop/no-atom-mirrored-ref': 'error',
-          'anakot-desktop/no-inline-render': 'error'
+          'hermes-desktop/no-portal-arbitrary': 'error',
+          'hermes-desktop/no-atom-mirrored-ref': 'error',
+          'hermes-desktop/no-inline-render': 'error'
         }
       })
     )
@@ -447,8 +466,8 @@ describe('apps/desktop custom Oxlint plugin rules', () => {
     const errorCodes = parsed.diagnostics
       .filter(d => d.severity === 'error')
       .map(d => d.code)
-    expect(errorCodes).toContain('anakot-desktop(no-portal-arbitrary)')
-    expect(errorCodes).toContain('anakot-desktop(no-atom-mirrored-ref)')
-    expect(errorCodes).toContain('anakot-desktop(no-inline-render)')
+    expect(errorCodes).toContain('hermes-desktop(no-portal-arbitrary)')
+    expect(errorCodes).toContain('hermes-desktop(no-atom-mirrored-ref)')
+    expect(errorCodes).toContain('hermes-desktop(no-inline-render)')
   }, SPAWN_TIMEOUT_MS)
 })

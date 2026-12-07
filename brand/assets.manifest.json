@@ -1,5 +1,5 @@
 {
-  "count": 174,
+  "count": 193,
   "files": {
     "apps/bootstrap-installer/public/nous-girl.png": {
       "bytes": 32428,
@@ -400,6 +400,82 @@
     "apps/desktop/public/nous-girl.png": {
       "bytes": 32428,
       "sha256": "5fcba2252621facc"
+    },
+    "apps/desktop/src/app/discovery/first-time.test.tsx": {
+      "bytes": 31219,
+      "sha256": "977d7a3bcdbb9b21"
+    },
+    "apps/desktop/src/app/redesign/artwork.test.ts": {
+      "bytes": 9050,
+      "sha256": "86d8fa334f5a0d32"
+    },
+    "apps/desktop/src/app/redesign/portal-artwork.css": {
+      "bytes": 12884,
+      "sha256": "12efa43ba0e2b422"
+    },
+    "apps/desktop/src/assets/artwork-ashen-thumb.webp": {
+      "bytes": 26002,
+      "sha256": "5f3f6db30b644a59"
+    },
+    "apps/desktop/src/assets/artwork-ashen.webp": {
+      "bytes": 1299972,
+      "sha256": "44a49e440f4d072a"
+    },
+    "apps/desktop/src/assets/artwork-blackspire-thumb.webp": {
+      "bytes": 28042,
+      "sha256": "ca11066010f1ec8e"
+    },
+    "apps/desktop/src/assets/artwork-blackspire.webp": {
+      "bytes": 1328182,
+      "sha256": "9304868e1129e3bb"
+    },
+    "apps/desktop/src/assets/artwork-corona-light-thumb.webp": {
+      "bytes": 35496,
+      "sha256": "8c8c38f34711cdb2"
+    },
+    "apps/desktop/src/assets/artwork-corona-light.webp": {
+      "bytes": 952968,
+      "sha256": "331d7f9605070b1b"
+    },
+    "apps/desktop/src/assets/artwork-corona-thumb.webp": {
+      "bytes": 26962,
+      "sha256": "17ad6bb7415322f6"
+    },
+    "apps/desktop/src/assets/artwork-corona.webp": {
+      "bytes": 1268548,
+      "sha256": "54f374bc9070916b"
+    },
+    "apps/desktop/src/assets/artwork-eclipse-light-thumb.webp": {
+      "bytes": 35602,
+      "sha256": "0c0ae07587e6b817"
+    },
+    "apps/desktop/src/assets/artwork-eclipse-light.webp": {
+      "bytes": 963056,
+      "sha256": "721e8bdbcf8c6781"
+    },
+    "apps/desktop/src/assets/artwork-eclipse-thumb.webp": {
+      "bytes": 25032,
+      "sha256": "7ff29f064de3b7e0"
+    },
+    "apps/desktop/src/assets/artwork-eclipse.webp": {
+      "bytes": 1244050,
+      "sha256": "2bc8c78ae3c168f3"
+    },
+    "apps/desktop/src/assets/artwork-gravefield-thumb.webp": {
+      "bytes": 23806,
+      "sha256": "97005be74c33c427"
+    },
+    "apps/desktop/src/assets/artwork-gravefield.webp": {
+      "bytes": 1226138,
+      "sha256": "6658e70741221bf6"
+    },
+    "apps/desktop/src/assets/artwork-watchtower-thumb.webp": {
+      "bytes": 26540,
+      "sha256": "164353b2a67c30e9"
+    },
+    "apps/desktop/src/assets/artwork-watchtower.webp": {
+      "bytes": 1275812,
+      "sha256": "d802468f1116d51f"
     },
     "apps/desktop/src/assets/catalog-wing-retro.svg": {
       "bytes": 256846,

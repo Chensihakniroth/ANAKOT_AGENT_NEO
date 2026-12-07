@@ -26,7 +26,7 @@ narrower routes (`anakot_cli/gateway_chat_commands.py`).
 setting to this local session (its next turn and `config.get`), saving config.yaml only where the
 handler does; `client-local (cli_only)` commands are terminal/UI features of a client.
 
-90 registry commands: 26 control, 18 read, 46 refused.
+91 registry commands: 26 control, 18 read, 47 refused.
 
 | Command | Gateway (`slash.exec`) | Classic CLI | Ink | Desktop | ACP | Notes |
 |---|---|---|---|---|---|---|
@@ -68,6 +68,7 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/learn` | control | AnakotCLI._handle_learn_command | slash.exec | slash.exec | slash.exec |  |
 | `/login` | control | AnakotCLI._handle_login_command | slash.exec | unavailable: settings | slash.exec |  |
 | `/loop` | control | AnakotCLI._handle_loop_command | slash.exec | slash.exec | slash.exec |  |
+| `/mcp` | refused | AnakotCLI._cmd_mcp | slash.exec: refused | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/memory` | read (bare / `pending`) | AnakotCLI._handle_memory_command | slash.exec | slash.exec | slash.exec |  |
 | `/moa` | control | AnakotCLI._cmd_moa | slash.exec | slash.exec | slash.exec |  |
 | `/model` | refused | AnakotCLI._handle_model_switch | canonical route | picker: model | session.mutate model |  |

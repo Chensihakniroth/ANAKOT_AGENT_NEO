@@ -78,7 +78,6 @@ def test_a_specific_ip_backend_is_probed_where_it_listens_and_verified_on_ip_and
     assert manifest["dial"]["verify_hosts"] == ["192.168.7.20", "127.0.0.1"]
     after_stop = host.probes[host.probes.index(("192.168.7.20", 9119)) + 1:]
     assert ("127.0.0.1", 9119) in after_stop  # the loopback companion was verified too
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 def test_never_prints_a_secret_and_carries_credentials_into_a_private_env(home, capsys):
@@ -96,7 +95,6 @@ def test_never_prints_a_secret_and_carries_credentials_into_a_private_env(home, 
     assert _PASSWORD in env and _SECRET in env
     assert stat.S_IMODE((home / ".env").stat().st_mode) == 0o600
     assert "ANAKOT_DASHBOARD_BASIC_AUTH_PASSWORD" in out.out  # the NAME is reported
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 def test_manifest_exists_before_the_first_change(home):
@@ -162,7 +160,6 @@ def test_the_plan_lists_the_steps_the_manifest_and_status_report(home, capsys):
 
 
 # --- round 4: what cannot be read blocks (exit 3), nothing is guessed
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 def test_the_engines_own_steps_pin_a_anakot_root_that_is_not_the_standard_one(home, capsys, monkeypatch):
@@ -696,7 +693,6 @@ def test_an_unreadable_manifest_is_never_mistaken_for_no_migration(home, capsys,
     assert engine.manifest_path(home).read_text(encoding="utf-8") == content
     assert "move" in capsys.readouterr().out
     assert engine.status_payload(host)["state"] == "failed"
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 def test_secret_files_are_private_from_creation(home, monkeypatch):
@@ -713,7 +709,6 @@ def test_secret_files_are_private_from_creation(home, monkeypatch):
     for path in (manifest["backups"]["config"], manifest["backups"]["env"], engine.manifest_path(home)):
         assert stat.S_IMODE(os.stat(path).st_mode) == 0o600, path
     assert manifest["backups"]["env_mode"] == 0o640
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 def test_a_rollback_puts_env_back_with_its_own_mode(home):
@@ -739,7 +734,6 @@ def test_a_background_run_that_landed_inside_the_old_unit_refuses(home):
 
     assert host.calls == [] and not engine.manifest_path(home).exists()
     assert engine.status_payload(host)["state"] == "failed"  # the refusal is readable
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 def test_a_run_inside_the_gateway_unit_is_refused_before_any_change(home, capsys):
@@ -1040,7 +1034,6 @@ def test_a_restarted_hand_started_backend_names_this_profile(tmp_path, monkeypat
     assert argv[-2:] == ["--auth-token", "tok-raw"]  # started from the raw command line, never the redacted one
     with pytest.raises(RuntimeError, match="start it again by hand"):
         SystemHost(root)._respawn_manual(rec, {"PATH": "/usr/bin"}, None)
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 @pytest.mark.parametrize("name", [".env", "config.yaml"])
@@ -1901,7 +1894,6 @@ class _RestartHost(FakeHost):
 
     def pid_listens_on(self, pid, port):
         return pid in (_GATEWAY_PID, _NEW_GATEWAY_PID) and self._webapp_on_9119()
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 def test_verify_waits_for_the_replacement_process_instead_of_the_draining_old_one(home, monkeypatch):
@@ -1914,7 +1906,6 @@ def test_verify_waits_for_the_replacement_process_instead_of_the_draining_old_on
     # that was still draining (its /api/status is a 503 until it exits).
     assert host.order[:3] == ["pid", "pid", "pid"] and "status" not in host.order[:3]
     assert engine.status_payload(host)["state"] == "done"
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 def test_a_hand_off_that_never_lands_still_verifies_and_says_so(home, capsys):
@@ -1923,7 +1914,6 @@ def test_a_hand_off_that_never_lands_still_verifies_and_says_so(home, capsys):
     assert engine.cmd_apply(host, _args()) == engine.EXIT_OK
 
     assert f"gateway PID {_GATEWAY_PID} did not hand over" in capsys.readouterr().out
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 def test_a_degraded_gateway_passes_verification_because_the_webapp_still_serves(home, monkeypatch):

@@ -5,7 +5,7 @@ const sidebars: SidebarsConfig = {
     'user-stories',
     // The Marketplace lives in the navbar. On mobile Docusaurus opens the drawer on the doc sidebar,
     // with the navbar a "Back to main menu" tap away, so without this link it is undiscoverable on a phone.
-    {type: 'link', label: 'Browse the Marketplace', href: 'https://hermes-agent.nousresearch.com/marketplace'},
+    {type: 'link', label: 'Browse the Marketplace', href: 'https://anakotagent.com/marketplace'},
     {
       type: 'category',
       label: 'Getting Started',
@@ -606,7 +606,7 @@ const sidebars: SidebarsConfig = {
                     'user-guide/skills/optional/software-development/software-development-code-wiki',
                     'user-guide/skills/optional/software-development/software-development-grill-me',
                     'user-guide/skills/optional/software-development/software-development-anakot-agent-skill-authoring',
-                    'user-guide/skills/optional/software-development/software-development-inspecting-anakot-desktop-dom',
+                    'user-guide/skills/optional/software-development/software-development-inspecting-hermes-desktop-dom',
                     'user-guide/skills/optional/software-development/software-development-node-inspect-debugger',
                     'user-guide/skills/optional/software-development/software-development-pr-lens',
                     'user-guide/skills/optional/software-development/software-development-python-debugpy',
@@ -892,7 +892,7 @@ const sidebars: SidebarsConfig = {
     {
       type: 'link',
       label: 'Compare Anakot Agent',
-      href: 'https://hermes-agent.nousresearch.com/compare',
+      href: 'https://anakotagent.com/compare',
     },
   ],
 };

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, expect, it, vi } from 'vitest'
 
 const KEY = 'anakot.desktop.chat-text-scale.v1'

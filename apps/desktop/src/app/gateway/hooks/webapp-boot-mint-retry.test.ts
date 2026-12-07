@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { GatewayReauthRequiredError } from '@anakot/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -19,7 +20,7 @@ import {
 } from './webapp-boot-mint-retry'
 
 afterEach(() => {
-  document.documentElement.removeAttribute('data-anakot-desktop-host')
+  document.documentElement.removeAttribute('data-hermes-desktop-host')
   delete (window as Window & { __HERMES_AUTH_REQUIRED__?: boolean; __HERMES_UI_SURFACE__?: string })
     .__HERMES_AUTH_REQUIRED__
   delete (window as Window & { __HERMES_UI_SURFACE__?: string }).__HERMES_UI_SURFACE__

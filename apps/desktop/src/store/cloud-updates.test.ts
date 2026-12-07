@@ -12,7 +12,7 @@ const remote = (baseUrl: string, remoteKind?: AnakotConnection['remoteKind']): A
 afterEach(() => {
   $connection.set(null)
   vi.unstubAllGlobals()
-  document.documentElement.removeAttribute('data-anakot-desktop-host')
+  document.documentElement.removeAttribute('data-hermes-desktop-host')
 })
 
 describe('Anakot Cloud owns updates', () => {

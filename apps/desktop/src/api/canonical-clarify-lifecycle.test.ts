@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { JsonRpcGatewayClient, type ServerRequest } from '@anakot/shared'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 

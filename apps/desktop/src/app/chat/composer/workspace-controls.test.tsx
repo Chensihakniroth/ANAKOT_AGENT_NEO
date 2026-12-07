@@ -9,6 +9,7 @@ const openProjectRename = vi.hoisted(() => vi.fn())
 const openProjectAddFolder = vi.hoisted(() => vi.fn())
 const setActiveProject = vi.hoisted(() => vi.fn(async () => {}))
 const refreshProjectTree = vi.hoisted(() => vi.fn(async () => {}))
+const scanAndRecordRepos = vi.hoisted(() => vi.fn(async () => {}))
 
 vi.mock('@/store/approval-mode', async importOriginal => {
   const actual = await importOriginal<Record<string, unknown>>()
@@ -27,6 +28,7 @@ vi.mock('@/store/projects', async importOriginal => {
     openProjectAddFolder,
     openProjectRename,
     refreshProjectTree,
+    scanAndRecordRepos,
     setActiveProject
   }
 })
@@ -40,14 +42,15 @@ describe('ComposerWorkspaceControls', () => {
     openProjectAddFolder.mockClear()
     setActiveProject.mockClear()
     refreshProjectTree.mockClear()
-    $currentCwd.set('/home/user/anakot-desktop')
+    scanAndRecordRepos.mockClear()
+    $currentCwd.set('/home/user/hermes-desktop')
     $gatewayState.set('open')
     $approvalModes.set({ default: 'smart' })
     $projectTree.set([
       {
         id: 'proj-1',
         label: 'Anakot Desktop',
-        path: '/home/user/anakot-desktop',
+        path: '/home/user/hermes-desktop',
         repos: [],
         sessionCount: 3
       },
@@ -74,7 +77,7 @@ describe('ComposerWorkspaceControls', () => {
     render(
       <ComposerWorkspaceControls
         busy={false}
-        cwd="/home/user/anakot-desktop"
+        cwd="/home/user/hermes-desktop"
         disabled={false}
         onChangeCwd={onChangeCwd}
         profile="default"
@@ -93,10 +96,11 @@ describe('ComposerWorkspaceControls', () => {
 
   it('shows current approval mode and changes it for the active profile', async () => {
     $approvalModes.set({ ops: 'manual' })
-    render(<ComposerWorkspaceControls busy={false} cwd="/home/user/anakot-desktop" disabled={false} profile="ops" />)
+    render(<ComposerWorkspaceControls busy={false} cwd="/home/user/hermes-desktop" disabled={false} profile="ops" />)
 
     const trigger = screen.getByTestId('composer-approval-pill')
     expect(trigger.textContent).toContain('Manual')
+    expect(trigger.querySelector('[data-pixel-icon="shield"], .tabler-icon-shield')).not.toBeNull()
 
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false })
     fireEvent.click(await screen.findByRole('menuitemradio', { name: /Smart/i }))
@@ -105,7 +109,7 @@ describe('ComposerWorkspaceControls', () => {
   })
 
   it('offers Rename and Add folder for the active explicit project', async () => {
-    render(<ComposerWorkspaceControls busy={false} cwd="/home/user/anakot-desktop" disabled={false} />)
+    render(<ComposerWorkspaceControls busy={false} cwd="/home/user/hermes-desktop" disabled={false} />)
 
     fireEvent.pointerDown(screen.getByTestId('composer-project-pill'), { button: 0, ctrlKey: false })
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Rename…' }))
@@ -116,11 +120,12 @@ describe('ComposerWorkspaceControls', () => {
     expect(openProjectAddFolder).toHaveBeenCalledWith({ id: 'proj-1', name: 'Anakot Desktop' })
   })
 
-  it('lazily refreshes the project tree on open when empty', () => {
+  it('lazily refreshes the project tree and triggers repo discovery on open when empty', async () => {
     $projectTree.set([])
-    render(<ComposerWorkspaceControls busy={false} cwd="/home/user/anakot-desktop" disabled={false} />)
+    render(<ComposerWorkspaceControls busy={false} cwd="/home/user/hermes-desktop" disabled={false} />)
 
     fireEvent.pointerDown(screen.getByTestId('composer-project-pill'), { button: 0, ctrlKey: false })
     expect(refreshProjectTree).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(scanAndRecordRepos).toHaveBeenCalledTimes(1))
   })
 })

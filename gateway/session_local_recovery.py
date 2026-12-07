@@ -145,6 +145,8 @@ def _checked_entry(authority, receipt, source, route):
     # Older local receipts omitted the served profile from the origin. The receipt's
     # route already matched this authority; fill only that absent field,
     # never accept an explicitly different profile or change the durable route.
+    if entry.origin is None:
+        raise ValueError('entry mismatch')
     if 'profile' not in receipt['entry']['origin']:
         entry.origin.profile = source.profile
     if (entry.session_key != route
@@ -171,19 +173,6 @@ def owned_receipt(authority, sid):
     source = local_source(authority, chat_id, receipt['principal_id'])
     route = authority.runner.session_store._generate_session_key(source)
     return receipt, source, route, _checked_entry(authority, receipt, source, route)
-
-
-def local_owner_ref(authority, ref):
-    """*ref* resolved to the conversation its stored local receipt owns.
-
-    A compression or reset advances a local conversation's physical transcript, and the history picker
-    and the Desktop address it by that physical tip (``list_sessions`` projects the lineage onto it,
-    #139306), but only the creation receipt's logical owner is an id a turn, an admission or a
-    restore may name: the receipt is stored under the owner, so the tip itself is refused
-    ``storage_unavailable``. A ref that is not a segment of a held receipt -- the owner itself, a
-    messaging row, or an unknown id -- is returned unchanged."""
-    owner = authority_persistence(authority).bindings.lineage_owner(ref.session_id)
-    return ref if owner == ref.session_id else SessionRef(ref.profile_id, owner)
 
 
 def restorable_receipt(authority, sid):
@@ -328,6 +317,13 @@ def transcript_target(authority, ref):
     live = authority.sessions[ref.session_id]
     if live.source is not None and live.source.platform == Platform.LOCAL:
         restore_local_session(authority, ref.session_id)
+    return stored_transcript_target(authority, ref, live)
+
+
+def stored_transcript_target(authority, ref, live):
+    """``transcript_target`` of an already restored *live* session: storage reads only, so a worker may
+    call it."""
+    if live.source is not None and live.source.platform == Platform.LOCAL:
         return authority_persistence(authority).bindings.receipt(ref.session_id).current_target
     return authority.physical_target(ref)
 
@@ -423,7 +419,7 @@ def _merge_live_in_stored_order(display, live):
     return rows + pending
 
 
-def local_history(authority, ref, prepared=None):
+def local_history(authority, ref, prepared=None, *, target=None):
     """Display history of logical *ref*: every stored row the user saw, in display order.
 
     A row outside the current physical transcript's active set (summarized away by a compression)
@@ -437,10 +433,11 @@ def local_history(authority, ref, prepared=None):
     addresses its ``target_message_id`` by it, so a snapshot without it leaves no way to undo/retry.
     *prepared* (``prepare_history``) is kept while every row it read as live still is; a rewind or
     compaction since then re-reads the lineage here. When the byte budget left older archived rows out
-    (``display_rows``), the first row carries ``archived_truncated: true``.
+    (``display_rows``), the first row carries ``archived_truncated: true``. *target*: the physical
+    transcript the caller already resolved (a worker's ``stored_transcript_target``).
     """
     store = authority_persistence(authority)
-    target = transcript_target(authority, ref)
+    target = transcript_target(authority, ref) if target is None else target
     read_live, display, truncated = (prepared[1] if prepared is not None and prepared[0] == target
                                      else display_rows(store, target))
     live = _live_rows(store, target)
@@ -502,13 +499,10 @@ def restore_completion_route(runner, session_key):
     from gateway.run import _parse_session_key
     from gateway.session_authorities import active_authority
     authority, parsed = active_authority(runner), _parse_session_key(session_key) or {}
-    if authority is None or parsed.get('platform') != Platform.LOCAL.value:
+    if authority is None or parsed.get('platform') != Platform.LOCAL.value or parsed['chat_id'] in authority.sessions:
         return
-    ref = local_owner_ref(authority, SessionRef(authority.profile_id, parsed['chat_id']))
-    if ref.session_id in authority.sessions:
-        return
-    with contextlib.suppress(RuntimeStoreError):
-        restore_local_session(authority, ref.session_id)
+    with contextlib.suppress(AuthorityRefusal):
+        restore_local_session(authority, parsed['chat_id'])
 
 
 def _messaging_lanes():
@@ -559,12 +553,8 @@ def recover_local_sessions(authority, *, schedule=False):
             logging.getLogger(__name__).warning('Local session %s paused: %s', sid, _refused_check(exc))
     if schedule:
         # A last-viewer close the previous owner stopped before completing (#134889 LC-6b).
-        from gateway.session_viewer_close import rearm_persisted_closes, settle_viewer_close
-        from gateway.session_runtime_workers import track_mutation
+        from gateway.session_viewer_close import rearm_persisted_closes, resume_stored_close
         for sid in rearm_persisted_closes(authority):
-            authority._schedule(SessionRef(authority.profile_id, sid))
-            if any(row.status == 'unknown' for row in authority_persistence(authority).admissions.list(session_id=sid)):
-                # A hard-killed owner's turn: the drain pauses on it, so the close resolves it.
-                track_mutation(authority, settle_viewer_close(authority, sid))
+            resume_stored_close(authority, sid, authority_persistence(authority).admissions.list(session_id=sid))
         from gateway.session_viewer_close import arm_startup_orphan_closes
         arm_startup_orphan_closes(authority, orphans)

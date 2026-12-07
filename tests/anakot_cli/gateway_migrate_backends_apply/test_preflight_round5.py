@@ -154,7 +154,6 @@ def test_a_launch_that_needs_its_working_directory_is_refused_when_it_cannot_be_
     assert "old_stop" not in host.calls and host.old["active"] is True
     assert code == engine.EXIT_BLOCKED, out
     assert "working directory could not be read" in out
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 def test_a_anakot_model_flag_is_not_python_module_mode(home):
@@ -177,7 +176,6 @@ def _installed_launcher_argv(tmp_path) -> list:
     words = shlex.split(target.read_text(encoding="utf-8").split("\n", 1)[1])  # after the shebang
     assert words[0] == "exec" and words[-1] == "$@" and "-c" in words
     return [*words[1:-1], *_TAIL]
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 @pytest.mark.parametrize("extra", [[], ["-X", "dev"], ["-W", "error"]])
@@ -190,7 +188,6 @@ def test_the_installed_launcher_and_value_options_are_not_a_relative_script(home
     host.process_cwd = lambda pid: None
 
     assert engine.cmd_apply(host, _args()) == engine.EXIT_OK
-@pytest.mark.platforms("posix")  # POSIX file modes (S_IMODE 0o600), the pwd module, and POSIX-shell ANAKOT_HOME= steps; Windows honours none of these
 
 
 def test_a_relative_script_after_a_value_option_is_still_refused(home, capsys):

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { GatewayEvent } from '@anakot/shared'
 import { afterEach, expect, it, vi } from 'vitest'
 

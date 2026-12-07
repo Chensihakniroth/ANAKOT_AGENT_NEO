@@ -133,14 +133,14 @@ test('a client’s localStorage import only adds the keys a store lacks', async 
   const root = scratchHome()
   const file = uiPreferencesPath(root)
 
-  await writeUiPreferences(file, { values: { 'anakot-desktop-mode-v1': 'dark' } })
+  await writeUiPreferences(file, { values: { 'hermes-desktop-mode-v1': 'dark' } })
 
   const seeded = await writeUiPreferences(file, {
     seed: true,
-    values: { 'anakot-desktop-mode-v1': 'light', 'anakot-desktop-theme-v2': 'nous' }
+    values: { 'hermes-desktop-mode-v1': 'light', 'hermes-desktop-theme-v2': 'nous' }
   })
 
-  assert.deepEqual(seeded.values, { 'anakot-desktop-mode-v1': 'dark', 'anakot-desktop-theme-v2': 'nous' })
+  assert.deepEqual(seeded.values, { 'hermes-desktop-mode-v1': 'dark', 'hermes-desktop-theme-v2': 'nous' })
   assert.deepEqual(readUiPreferences(file).values, seeded.values)
 })
 
@@ -151,16 +151,16 @@ test.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
   async () => {
     const home = scratchHome()
     const file = uiPreferencesPath(home)
-    await writeUiPreferences(file, { values: { 'anakot-desktop-theme-v2': 'nous', 'anakot.desktop.keybinds': '{}' } })
+    await writeUiPreferences(file, { values: { 'hermes-desktop-theme-v2': 'nous', 'anakot.desktop.keybinds': '{}' } })
     const before = fs.readFileSync(file, 'utf8')
     fs.chmodSync(file, 0)
 
     try {
-      await assert.rejects(writeUiPreferences(file, { values: { 'anakot-desktop-mode-v1': 'dark' } }), /unreadable/)
+      await assert.rejects(writeUiPreferences(file, { values: { 'hermes-desktop-mode-v1': 'dark' } }), /unreadable/)
 
       const pythonWrite = promisify(execFile)(
         python,
-        ['-c', 'from anakot_cli.ui_preferences import write_preferences as w; w({"anakot-desktop-mode-v1": "dark"})'],
+        ['-c', 'from anakot_cli.ui_preferences import write_preferences as w; w({"hermes-desktop-mode-v1": "dark"})'],
         { cwd: repo, env: pythonEnv(home, home) }
       )
 

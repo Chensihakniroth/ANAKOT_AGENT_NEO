@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
 
 import { setApiRequestConnection, setApiRequestProfile } from '@/api/client'
@@ -233,7 +234,7 @@ const win = window
 afterEach(() => {
   clearWebappSession()
   Reflect.deleteProperty(win, 'anakotDesktop')
-  document.documentElement.removeAttribute('data-anakot-desktop-host')
+  document.documentElement.removeAttribute('data-hermes-desktop-host')
   window.history.replaceState(null, '', '/#/')
   setApiRequestConnection(null)
   setApiRequestProfile(null)

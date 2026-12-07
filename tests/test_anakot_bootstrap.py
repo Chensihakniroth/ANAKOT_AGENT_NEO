@@ -44,7 +44,7 @@ def _fresh_import():
     runs again and the platform check re-evaluates.
     """
     sys.modules.pop("anakot_bootstrap", None)
-    import anakot_bootstrap  # noqa: WPS433
+    import anakot_bootstrap
     return anakot_bootstrap
 
 

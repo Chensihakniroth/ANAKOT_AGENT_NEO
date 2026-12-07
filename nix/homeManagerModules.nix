@@ -112,8 +112,8 @@
           ANAKOT_DESKTOP_REMOTE_TOKEN="$(tr -d '\r\n' < "$_token_file")"
           export ANAKOT_DESKTOP_REMOTE_TOKEN
         else
-          echo "anakot-desktop: cannot read the session token at $_token_file." >&2
-          echo "anakot-desktop: the application starts its own backend instead of the one of the service." >&2
+          echo "hermes-desktop: cannot read the session token at $_token_file." >&2
+          echo "hermes-desktop: the application starts its own backend instead of the one of the service." >&2
         fi
       '';
 
@@ -233,7 +233,7 @@
           enable = lib.mkEnableOption ''
             the Anakot Desktop application (Electron).
 
-            This adds `anakot-desktop` to home.packages, with an XDG
+            This adds `hermes-desktop` to home.packages, with an XDG
             launcher entry on Linux. The launcher starts the same Anakot
             runtime that `package` gives, and reads the ANAKOT_HOME of
             `services.anakot-agent`. Thus the application, the interactive
@@ -250,7 +250,7 @@
             default = cfgPrograms.package.anakotDesktop;
             defaultText = lib.literalExpression "config.programs.anakot-agent.package.anakotDesktop";
             description = ''
-              The anakot-desktop package to use.
+              The hermes-desktop package to use.
 
               The default follows `package`, and thus also
               `services.anakot-agent.extraPythonPackages` and
