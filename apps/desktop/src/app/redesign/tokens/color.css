@@ -535,6 +535,7 @@
   --portal-orb-mask-yellow: #989898;
   --portal-orb-mask-green: #a6a6a6;
   --portal-orb-mask-cyan: #b4b4b4;
+  --portal-raw-floating-dark: #1f1f1f;
 }
 
 :root.dark[data-shell='portal']:not([data-custom-skin]) {

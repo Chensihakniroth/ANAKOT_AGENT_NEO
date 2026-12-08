@@ -634,6 +634,7 @@ FORK_TREE_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
             '  --portal-orb-mask-yellow: #989898;\n'
             '  --portal-orb-mask-green: #a6a6a6;\n'
             '  --portal-orb-mask-cyan: #b4b4b4;\n'
+            '  --portal-raw-floating-dark: #1f1f1f;\n'
             '}\n'
             '\n'
             ":root.dark[data-shell='portal']:not([data-custom-skin]) {\n"
@@ -647,6 +648,67 @@ FORK_TREE_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
         (
             '__all__ = ["INSTALL_RECIPES", "detect_status", "hermes_lsp_bin_dir", "try_install"]\n',
             '__all__ = ["INSTALL_RECIPES", "anakot_lsp_bin_dir", "detect_status", "try_install"]\n',
+        ),
+    ),
+    # Matte agent cards: upstream mixes raw blue into the sidebar agent-card
+    # fills/rules and count fills; Portal takes the custom-skin neutral
+    # treatment (card fill, 8% ink open fill, stroke rules) in both modes.
+    "apps/desktop/src/app/redesign/tokens/sidebar.css": (
+        (
+            '  /* Agent cards (16292:15592): radius 9, 6px leading pad (12 to the name past the 32px tile), 16px\n'
+            '     trailing, 12px over and under, a soft drop shadow. The open agent is the brand slab, white .10 /\n'
+            '     black .40 / blue (#2E2EA8); the others white .10 / black .60 / blue .30 (16292:15630). Both carry\n'
+            '     the CRT texture at 5% colour-dodge. Light draws both as blue .10 on white .80 under a 1px brand\n'
+            '     rule, the open one solid brand, the others brand .10 (16292:25188, 16292:25226), the texture at 90%. */\n',
+            '  /* Agent cards (16292:15592): radius 9, 6px leading pad (12 to the name past the 32px tile), 16px\n'
+            "     trailing, 12px over and under, a soft drop shadow. The fork's Portal is matte monochrome, so\n"
+            '     the open agent is a neutral ink-tinted card with a control rule (the custom-skin treatment\n'
+            '     below) instead of the brand slab; the others sit on the plain card fill. Both carry the CRT\n'
+            '     texture at 5% colour-dodge; light draws both the same neutral way, the texture at 90%. */\n',
+        ),
+        (
+            '  --portal-sidebar-agent-fill: color-mix(\n'
+            '    in srgb,\n'
+            '    var(--portal-raw-pure-white) 10%,\n'
+            '    color-mix(in srgb, var(--portal-raw-black) 60%, color-mix(in srgb, var(--portal-raw-blue) 30%, transparent))\n'
+            '  );\n'
+            '  --portal-sidebar-agent-fill-open: color-mix(\n'
+            '    in srgb,\n'
+            '    var(--portal-raw-pure-white) 10%,\n'
+            '    color-mix(in srgb, var(--portal-raw-black) 40%, var(--portal-raw-blue))\n'
+            '  );\n'
+            '  --portal-sidebar-agent-rule: transparent;\n'
+            '  --portal-sidebar-agent-rule-open: transparent;\n',
+            '  --portal-sidebar-agent-fill: var(--ui-bg-card);\n'
+            '  --portal-sidebar-agent-fill-open: color-mix(in srgb, var(--ui-base) 8%, var(--ui-bg-card));\n'
+            '  --portal-sidebar-agent-rule: transparent;\n'
+            '  --portal-sidebar-agent-rule-open: var(--portal-stroke-control);\n',
+        ),
+        (
+            '  --portal-sidebar-popover-radius: 10px;\n'
+            '  --portal-sidebar-count-fill: var(--portal-raw-brand-25);\n',
+            '  --portal-sidebar-popover-radius: 10px;\n'
+            '  --portal-sidebar-count-fill: var(--portal-raw-ink-10);\n',
+        ),
+        (
+            '  --portal-sidebar-agent-fill: color-mix(\n'
+            '    in srgb,\n'
+            '    var(--portal-raw-blue) 10%,\n'
+            '    color-mix(in srgb, var(--portal-raw-pure-white) 80%, transparent)\n'
+            '  );\n'
+            '  --portal-sidebar-agent-fill-open: var(--portal-sidebar-agent-fill);\n'
+            '  --portal-sidebar-agent-rule: color-mix(in srgb, var(--portal-raw-blue) 10%, transparent);\n'
+            '  --portal-sidebar-agent-rule-open: var(--portal-raw-blue);\n',
+            '  --portal-sidebar-agent-fill: var(--ui-bg-card);\n'
+            '  --portal-sidebar-agent-fill-open: color-mix(in srgb, var(--ui-base) 8%, var(--ui-bg-card));\n'
+            '  --portal-sidebar-agent-rule: var(--portal-stroke-hairline);\n'
+            '  --portal-sidebar-agent-rule-open: var(--portal-stroke-control);\n',
+        ),
+        (
+            '  --portal-sidebar-agent-subtitle-open: var(--ui-text-quaternary);\n'
+            '  --portal-sidebar-count-fill: var(--portal-raw-brand-10);\n',
+            '  --portal-sidebar-agent-subtitle-open: var(--ui-text-quaternary);\n'
+            '  --portal-sidebar-count-fill: var(--portal-raw-ink-10);\n',
         ),
     ),
 }
