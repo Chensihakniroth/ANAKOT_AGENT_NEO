@@ -586,7 +586,8 @@ FORK_TREE_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
     ),
     # The fork's Portal shell tokens go matte monochrome with the palette: the
     # surface tint mixed into every dark surface becomes black (neutral mixes),
-    # and the brand role becomes the theme ink. Scoped to the Portal skin via
+    # the brand role and the raw accent itself become the theme ink, and the
+    # eight orb masks collapse to a gray ramp. Scoped to the Portal skin via
     # :not([data-custom-skin]), so custom skins/EVA keep their own colors.
     "apps/desktop/src/app/redesign/tokens/color.css": (
         (
@@ -608,7 +609,10 @@ FORK_TREE_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
             "/* The fork's Portal is matte monochrome (themes/portal.ts): no hue in the shell either. The tint\n"
             "   mixed into every dark surface goes black, so the palette's matte grays stay neutral, and the\n"
             '   brand role becomes the theme ink itself — ink-filled buttons with canvas ink, ink links, neutral\n'
-            '   selection. Scoped to the Portal skin; custom skins keep their own seeds and the brand accent. */\n'
+            '   selection. The raw accent itself goes ink so every derivation (brand washes, brand text) is\n'
+            '   neutral at the source, and the eight orb masks collapse to a gray ramp — agents stay\n'
+            '   distinguishable by lightness, hue-free like the rest of Portal. Scoped to the Portal skin;\n'
+            '   custom skins keep their own seeds and the brand accent. */\n'
             ":root[data-shell='portal']:not([data-custom-skin]) {\n"
             '  --portal-surface-brand: var(--ui-base);\n'
             '  --portal-text-on-brand: var(--portal-surface-canvas);\n'
@@ -618,6 +622,18 @@ FORK_TREE_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
             '  --portal-surface-brand-card: var(--portal-raw-ink-10);\n'
             '  --msg-chip-brand-fill: var(--portal-raw-ink-10);\n'
             '  --msg-chip-brand-ink: var(--portal-text-primary);\n'
+            '  --portal-raw-accent: var(--portal-text-primary);\n'
+            '  --portal-raw-accent-on: var(--portal-surface-canvas);\n'
+            '  --portal-raw-accent-ink-light: var(--portal-text-primary);\n'
+            '  --portal-raw-accent-ink-dark: var(--portal-text-primary);\n'
+            '  --portal-orb-mask-blue: #606060;\n'
+            '  --portal-orb-mask-violet: #6a6a6a;\n'
+            '  --portal-orb-mask-pink: #747474;\n'
+            '  --portal-orb-mask-red: #7f7f7f;\n'
+            '  --portal-orb-mask-orange: #8a8a8a;\n'
+            '  --portal-orb-mask-yellow: #989898;\n'
+            '  --portal-orb-mask-green: #a6a6a6;\n'
+            '  --portal-orb-mask-cyan: #b4b4b4;\n'
             '}\n'
             '\n'
             ":root.dark[data-shell='portal']:not([data-custom-skin]) {\n"
