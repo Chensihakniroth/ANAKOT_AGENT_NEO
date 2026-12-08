@@ -3,6 +3,7 @@ import type { GatewayGroupRoom } from './canonical-group-registry'
 import { botActivitySession } from './data'
 import { botRosterKey, filterBots, preferReachableSameNameRows } from './data'
 import type { $groupChats } from './group-chat'
+import { gatewayGroupEngine } from './group-engine'
 import { groupChatMemberBots, groupChatNames, groupLastActivity } from './group-membership'
 import { sortGroupRosterRows } from './group-order'
 import { isBotPinned } from './hidden-bots'
@@ -123,6 +124,9 @@ export function deriveRosterRows(input: RosterRowsInput) {
   )
 
   const groupNames = groupChatNames(allMeta, groupRooms)
+  // A listed gateway room keeps only its gateway row; its durable stub's
+  // classic row stands in only while the room's own store is not listed.
+  const gatewayRoomIds = new Set(gatewayRooms.map(room => room.room.room_id))
 
   const groupRows = groupNames
     .map(name => ({
@@ -143,6 +147,8 @@ export function deriveRosterRows(input: RosterRowsInput) {
         ) || row.members.some(member => activeRosterKeys.has(botRosterKey(member)))
     }))
     .filter(row => rowKindFilter !== 'bots' && rosterActivityMatches(row, activityFilter))
+    .filter(row => !gatewayRoomIds.has(groupRooms[row.name]?.roomId ||
+      gatewayGroupEngine(groupRooms[row.name]).engine?.roomId || ''))
     .concat(gatewayGroupRows(input))
 
   const botRows =
@@ -166,7 +172,8 @@ export function deriveRosterRows(input: RosterRowsInput) {
     hiddenBots,
     visibleRoster,
     filteredHiddenBots,
-    groupNames: [...groupNames, ...gatewayRooms.map(room => room.name)],
+    groupNames: [...groupNames.filter(name => !gatewayRoomIds.has(groupRooms[name]?.roomId ||
+      gatewayGroupEngine(groupRooms[name]).engine?.roomId || '')), ...gatewayRooms.map(room => room.name)],
     rosterRows,
     sortedGroupRows,
     gatewaySections,

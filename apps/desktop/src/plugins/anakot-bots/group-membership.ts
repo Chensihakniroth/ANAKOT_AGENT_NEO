@@ -6,6 +6,7 @@
 
 import { $botMeta, botFriendlyNames, botHandle, botMetaKey, botRosterKey } from './data'
 import { $groupChats, groupChatRoomKey } from './group-chat'
+import { gatewayGroupEngine } from './group-engine'
 import { botConnectionRoute, botRosterMeta, resolveBotConnectionRoute } from './routing'
 import type { BotMeta, GroupChat, GroupMember, GroupMessageAuthor, RosterRow } from './types'
 
@@ -272,7 +273,12 @@ export function groupDisbandMetadataPlan(
 
 /** Group chats that should hold a roster row: every group named in bot meta
  *  (local members) plus every room record that still has stored members or
- *  log — cross-connection rooms whose members can't ride bot-meta. */
+ *  log — cross-connection rooms whose members can't ride bot-meta. A gateway
+ *  room's durable record is only an owner stub (engine + roomId, no log or
+ *  members of its own): it still holds its row, because opening by name
+ *  resolves through the stub's engine route even while another agent is the
+ *  active profile. A disbanded room's stub is deleted with its tombstone, so
+ *  a stub here is a live room; callers listing gateway rooms dedupe by roomId. */
 export function groupChatNames(metaByName: Record<string, BotMeta>, rooms: Record<string, GroupChat>) {
   const names = new Set(knownGroups(metaByName))
 
@@ -281,7 +287,8 @@ export function groupChatNames(metaByName: Record<string, BotMeta>, rooms: Recor
       continue
     }
 
-    if ((Array.isArray(room?.members) && room.members.length) || (Array.isArray(room?.log) && room.log.length)) {
+    if ((Array.isArray(room?.members) && room.members.length) || (Array.isArray(room?.log) && room.log.length) ||
+      gatewayGroupEngine(room).engine) {
       names.add(name)
     }
   }

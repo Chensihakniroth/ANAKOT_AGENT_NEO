@@ -9,6 +9,7 @@ import { liveGroupChatNames } from './group-membership'
 import { closeGroupChatMainTab } from './group-panes'
 import { rpcMethodMissing } from './rpc-errors'
 import { ID } from './shared'
+import type { GroupMember } from './types'
 
 export const $canonicalGroupBindings = atom<Record<string, CanonicalGroupBinding>>({})
 // Bumped when this window creates or disbands a room, so the roster re-reads `groups.list` now.
@@ -45,6 +46,17 @@ export function canonicalGroupKey(route: CanonicalGroupRoute, roomId: string): s
   return `canonical:${encodeURIComponent(route.connectionId)}:${encodeURIComponent(route.profile)}:${roomId}`
 }
 
+/** A gateway room's members as stored descriptors for its durable stub, so a
+ *  stub-only row seats the right bots without a gateway read. Local seats key
+ *  on (connectionId, profile); a peer seat carries only its handle, the same
+ *  degraded shape peer descriptors elsewhere persist with. */
+function stubMembers(route: CanonicalGroupRoute, room: CanonicalRoom): GroupMember[] {
+  return (room.members ?? []).map(member => member.target?.kind === 'peer'
+    ? { name: member.handle, handle: member.handle, ...(member.display_name ? { display_name: member.display_name } : {}) }
+    : { name: member.profile, handle: member.handle, connectionId: route.connectionId,
+      ...(member.display_name ? { display_name: member.display_name } : {}) })
+}
+
 export function registerCanonicalGroup(route: CanonicalGroupRoute, room: CanonicalRoom, { created = false } = {}): string {
   // A native Rename (or a rename seen on refresh) moves our durable owner record too.
   const records = $groupChats.get()
@@ -60,14 +72,19 @@ export function registerCanonicalGroup(route: CanonicalGroupRoute, room: Canonic
   if (created && !previous) {
     const name = uniqueGroupChatName(room.name, new Set(liveGroupChatNames()))
     updateGroupChat(name, record => ({ ...record, roomId: room.room_id,
-      engine: { kind: 'gateway', connectionId: route.connectionId, profile: route.profile, roomId: room.room_id } }), { sync: false })
+      engine: { kind: 'gateway', connectionId: route.connectionId, profile: route.profile, roomId: room.room_id },
+      ...(room.members?.length ? { members: stubMembers(route, room) } : {}) }), { sync: false })
   }
 
   if (previous && previous[0] !== room.name && !records[room.name]) {
     const renamed = { ...records, [room.name]: previous[1] }
     delete renamed[previous[0]]
     $groupChats.set(renamed)
-    updateGroupChat(room.name, record => record, { sync: false })
+    updateGroupChat(room.name, record => ({ ...record,
+      ...(room.members?.length ? { members: stubMembers(route, room) } : {}) }), { sync: false })
+  } else if (previous && room.members?.length) {
+    // Heal a hollow stub (or a roster edit seen on refresh) with the room's seats.
+    updateGroupChat(previous[0], record => ({ ...record, members: stubMembers(route, room) }), { sync: false })
   }
 
   const key = canonicalGroupKey(route, room.room_id)

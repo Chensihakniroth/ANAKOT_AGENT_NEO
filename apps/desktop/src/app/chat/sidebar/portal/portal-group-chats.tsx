@@ -38,6 +38,7 @@ import { CreateGroupChatDialog } from '@/plugins/anakot-bots/create-dialog'
 import { $botMeta, $lastRoster } from '@/plugins/anakot-bots/data'
 import { $groupChats, $groupChatWorkspace } from '@/plugins/anakot-bots/group-chat'
 import { disbandGroupChat, openGroupChat } from '@/plugins/anakot-bots/group-chat-view'
+import { gatewayGroupEngine } from '@/plugins/anakot-bots/group-engine'
 import { groupChatMemberBots, groupChatNames } from '@/plugins/anakot-bots/group-membership'
 import { useBots } from '@/plugins/anakot-bots/i18n'
 import type { RosterRow } from '@/plugins/anakot-bots/types'
@@ -96,10 +97,15 @@ export function useGroupChatMatches(query: string): GroupChatMatches {
   const rooms = useStore($groupChats)
   const gatewayRooms = useSeenGatewayRooms()
   const needle = query.trim().toLocaleLowerCase()
+  // A gateway room the gateway list already shows must not also hold its
+  // durable stub's classic row; the stub row stands in only while its own
+  // agent's store is not the one being listed.
+  const listedRoomIds = new Set(gatewayRooms.map(room => room.room.room_id))
 
   return {
     rooms: gatewayRooms.filter(room => room.name.toLocaleLowerCase().includes(needle)),
-    names: groupChatNames(meta, rooms).filter(name => name.toLocaleLowerCase().includes(needle))
+    names: groupChatNames(meta, rooms).filter(name => name.toLocaleLowerCase().includes(needle) &&
+      !listedRoomIds.has(rooms[name]?.roomId || gatewayGroupEngine(rooms[name]).engine?.roomId || ''))
   }
 }
 

@@ -66,6 +66,23 @@ it('opens same-named rooms using their exact gateway authority and retains deskt
   expect(screen.getByRole('button', { name: 'New group chat' })).toBeTruthy()
 })
 
+it('lists a gateway stub while its own agent store is not listed, and not twice when it is', () => {
+  $groupChats.set({ 'RPG GAME': { log: [], watermarks: {}, roomId: 'r-stub', members: [],
+    engine: { kind: 'gateway', connectionId: 'local', profile: 'casca', roomId: 'r-stub' } } })
+  vi.mocked(useGatewayGroupRooms).mockReturnValue([])
+  render(<RootTooltipProvider><GroupChats /></RootTooltipProvider>)
+  expect(screen.getByRole('button', { name: /RPG GAME/ })).toBeTruthy()
+  cleanup()
+
+  vi.mocked(useGatewayGroupRooms).mockReturnValue([{
+    binding: { connectionId: 'local', profile: 'casca', roomId: 'r-stub', roomName: 'RPG GAME' },
+    key: 'canonical:local:casca:r-stub', name: 'RPG GAME', members: [], updatedAt: 0,
+    room: { room_id: 'r-stub', name: 'RPG GAME', members: [] }
+  }])
+  render(<RootTooltipProvider><GroupChats /></RootTooltipProvider>)
+  expect(screen.getAllByRole('button', { name: /RPG GAME/ })).toHaveLength(1)
+})
+
 it('counts members from the published roster', () => {
   $lastRoster.set(['one', 'two'].map(name => ({ name, connectionId: 'local' })))
   $groupChats.set({ Pair: { log: [], watermarks: {}, roomId: 'pair', engine: 'desktop', members: [

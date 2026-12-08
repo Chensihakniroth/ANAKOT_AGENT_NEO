@@ -117,6 +117,10 @@ describe('room listing', () => {
     const known = rooms({
       Chatty: { log: [{ at: 5, from: { kind: 'user', name: 'You' }, id: '1', text: 'hi' }] },
       Empty: { members: [] }, // nothing behind it — no row
+      // A live gateway room's durable stub: identity only, no log/members of
+      // its own, still row-worthy (opening resolves through its engine route).
+      GatewayStub: { engine: { kind: 'gateway', connectionId: 'local', profile: 'casca', roomId: 'r-stub' } },
+      GatewayGone: { engine: { kind: 'gateway', connectionId: 'local', profile: 'casca', roomId: 'r-gone' }, tombstone: true },
       Remote: { members: [{ name: 'spark', remoteSource: true }] },
       Research: { members: [] } // already known via meta
     })
@@ -124,6 +128,7 @@ describe('room listing', () => {
     expect([...modules.membership.groupChatNames(meta, known)].sort()).toEqual([
       'Chatty',
       'External',
+      'GatewayStub',
       'Ops',
       'Remote',
       'Research'

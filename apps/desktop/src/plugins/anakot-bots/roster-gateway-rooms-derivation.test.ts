@@ -53,6 +53,21 @@ describe('gateway Group Chats in the roster', () => {
     expect(blocks.find(block => block.id === null)!.rows).toEqual([gateway])
   })
 
+  it('a listed gateway room does not also hold its stub classic row; unlisted, the stub stands in', () => {
+    const groupRooms = { Team: { log: [], watermarks: {}, roomId: 'room-1', members: [],
+      engine: { kind: 'gateway', connectionId: 'local', profile: 'default', roomId: 'room-1' } } } as never
+
+    const listed = derive({ groupRooms }).sortedGroupRows.filter(row => row.name === 'Team')
+
+    expect(listed).toHaveLength(1)
+    expect(listed[0].gateway).toBeTruthy()
+
+    const stubOnly = derive({ groupRooms, gatewayRooms: [] })
+
+    expect(stubOnly.sortedGroupRows.map(row => row.name)).toEqual(['Team'])
+    expect(stubOnly.sortedGroupRows[0].gateway).toBeUndefined()
+  })
+
   it('stays Active while an open view reports it working, past the recency window', () => {
     const live = { [canonicalRoomLiveKey(binding, 'room-1')]: { working: true, failed: false, needsYou: false } }
 
