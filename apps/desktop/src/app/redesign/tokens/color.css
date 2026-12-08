@@ -512,7 +512,8 @@
    brand role becomes the theme ink itself — ink-filled buttons with canvas ink, ink links, neutral
    selection. The raw accent itself goes ink so every derivation (brand washes, brand text) is
    neutral at the source, and the eight orb masks collapse to a gray ramp — agents stay
-   distinguishable by lightness, hue-free like the rest of Portal. Scoped to the Portal skin;
+   distinguishable by lightness, hue-free like the rest of Portal. Floating surfaces (menus,
+   popovers, dialogs) take the matte gray elevated tone instead of the navy raw. Scoped to the Portal skin;
    custom skins keep their own seeds and the brand accent. */
 :root[data-shell='portal']:not([data-custom-skin]) {
   --portal-surface-brand: var(--ui-base);
@@ -536,6 +537,7 @@
   --portal-orb-mask-green: #a6a6a6;
   --portal-orb-mask-cyan: #b4b4b4;
   --portal-raw-floating-dark: #1f1f1f;
+  --portal-raw-elevated-dark: #202020;
 }
 
 :root.dark[data-shell='portal']:not([data-custom-skin]) {

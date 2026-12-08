@@ -611,7 +611,8 @@ FORK_TREE_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
             '   brand role becomes the theme ink itself — ink-filled buttons with canvas ink, ink links, neutral\n'
             '   selection. The raw accent itself goes ink so every derivation (brand washes, brand text) is\n'
             '   neutral at the source, and the eight orb masks collapse to a gray ramp — agents stay\n'
-            '   distinguishable by lightness, hue-free like the rest of Portal. Scoped to the Portal skin;\n'
+            '   distinguishable by lightness, hue-free like the rest of Portal. Floating surfaces (menus,\n'
+            '   popovers, dialogs) take the matte gray elevated tone instead of the navy raw. Scoped to the Portal skin;\n'
             '   custom skins keep their own seeds and the brand accent. */\n'
             ":root[data-shell='portal']:not([data-custom-skin]) {\n"
             '  --portal-surface-brand: var(--ui-base);\n'
@@ -635,6 +636,7 @@ FORK_TREE_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
             '  --portal-orb-mask-green: #a6a6a6;\n'
             '  --portal-orb-mask-cyan: #b4b4b4;\n'
             '  --portal-raw-floating-dark: #1f1f1f;\n'
+            '  --portal-raw-elevated-dark: #202020;\n'
             '}\n'
             '\n'
             ":root.dark[data-shell='portal']:not([data-custom-skin]) {\n"
