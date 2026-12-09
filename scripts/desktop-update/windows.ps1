@@ -308,10 +308,14 @@ function Get-DefaultBrowserExe {
     # The OS default browser, read from the ProgId that the Windows Settings
     # app writes (https first, http as fallback). Windows 11 25H2 writes only
     # UserChoiceLatest\ProgId and leaves the legacy UserChoice key stale or
-    # without a value, so the newer key is read first. Only
-    # Chromium-family browsers (ChromeHTML / MSEdgeHTM) support the
-    # --app + --user-data-dir combo the shim relies on; any other
-    # default browser returns $null and degrades to the WinForms card.
+    # without a value, so the newer key is read first.
+    #
+    # The shim needs a Chromium (--app plus a private --user-data-dir profile);
+    # Edge, Chrome, Brave and Chromium all qualify. A default browser OUTSIDE
+    # that family (Firefox, ...) must NOT strand the user on the bare WinForms
+    # card while a Chromium sits installed next to it, so after resolving the
+    # ProgId we fall back to probing the standard install roots for any
+    # Chromium. This is UI-only: returning $null just means the plainer card.
     $progId = $null
     foreach ($proto in @("https", "http")) {
         foreach ($sub in @("UserChoiceLatest\ProgId", "UserChoice")) {
@@ -322,25 +326,41 @@ function Get-DefaultBrowserExe {
         }
         if ($progId) { break }
     }
-    if (-not $progId) { return $null }
+    # Order is preference within the fallback probe only: the resolved ProgId
+    # wins first, then the first Chromium found on disk.
+    $chromiumRels = @(
+        "Microsoft\Edge\Application\msedge.exe",
+        "Google\Chrome\Application\chrome.exe",
+        "BraveSoftware\Brave-Browser\Application\brave.exe",
+        "Chromium\Application\chrome.exe"
+    )
     $family = switch ($progId) {
-        "ChromeHTML" { "Google\Chrome\Application\chrome.exe" }
-        "MSEdgeHTM"  { "Microsoft\Edge\Application\msedge.exe" }
-        default      { $null }
+        "ChromeHTML"   { "Google\Chrome\Application\chrome.exe" }
+        "MSEdgeHTM"    { "Microsoft\Edge\Application\msedge.exe" }
+        "BraveHTML"    { "BraveSoftware\Brave-Browser\Application\brave.exe" }
+        "ChromiumHTML" { "Chromium\Application\chrome.exe" }
+        default        { $null }
     }
-    if (-not $family) { return $null }
-    # Exact path from the ProgId's open command first, then standard roots.
-    try {
-        $cmd = (Get-ItemProperty -Path "Registry::HKEY_CLASSES_ROOT\$progId\shell\open\command" -ErrorAction Stop).'(default)'
-        if ($cmd -and $cmd -match '"([^"]+\.exe)"') {
-            $exe = $Matches[1]
-            if (Test-Path -LiteralPath $exe) { return $exe }
+    $roots = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA) | Where-Object { $_ }
+    if ($family) {
+        # Exact path from the ProgId's open command first, then standard roots.
+        try {
+            $cmd = (Get-ItemProperty -Path "Registry::HKEY_CLASSES_ROOT\$progId\shell\open\command" -ErrorAction Stop).'(default)'
+            if ($cmd -and $cmd -match '"([^"]+\.exe)"') {
+                $exe = $Matches[1]
+                if (Test-Path -LiteralPath $exe) { return $exe }
+            }
+        } catch {}
+        foreach ($root in $roots) {
+            $p = Join-Path $root $family
+            if (Test-Path -LiteralPath $p) { return $p }
         }
-    } catch {}
-    foreach ($root in @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:LOCALAPPDATA)) {
-        if (-not $root) { continue }
-        $p = Join-Path $root $family
-        if (Test-Path -LiteralPath $p) { return $p }
+    }
+    foreach ($rel in $chromiumRels) {
+        foreach ($root in $roots) {
+            $p = Join-Path $root $rel
+            if (Test-Path -LiteralPath $p) { return $p }
+        }
     }
     return $null
 }
@@ -550,6 +570,25 @@ function Get-AppsUseLightTheme {
     } catch { return $true }
 }
 
+function Get-AnakotAssetPath([string]$Leaf) {
+    # The Desktop's own icon/logo, resolved from the checkout this update runs
+    # out of. Purely decorative: a missing file means the card simply draws no
+    # logo -- never an error. $PSScriptRoot is empty when this script's
+    # functions are invoked outside a -File run (embedding hosts, tests), so it
+    # is only consulted when present.
+    $roots = @($InstallRoot)
+    if ($PSScriptRoot) {
+        # <repo>\scripts\desktop-update -> <repo>
+        $roots += (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent)
+    }
+    foreach ($root in $roots) {
+        if (-not $root) { continue }
+        $p = Join-Path $root "apps\desktop\assets\$Leaf"
+        if (Test-Path -LiteralPath $p) { return $p }
+    }
+    return $null
+}
+
 function Show-ProgressWindow {
     if ($NoUi) { return }
 
@@ -599,7 +638,7 @@ function Show-ProgressWindow {
         } else {
             $back = [System.Drawing.ColorTranslator]::FromHtml("#232323")
             $fore = [System.Drawing.ColorTranslator]::FromHtml("#F5F5F5")
-            $mute = [System.Drawing.ColorTranslator]::FromHtml("#A8A8A8")
+            $mute = [System.Drawing.ColorTranslator]::FromHtml("#B4B4B4")
         }
         $form = New-Object System.Windows.Forms.Form
         $form.Text = "Anakot"
@@ -611,22 +650,51 @@ function Show-ProgressWindow {
         $form.StartPosition = "CenterScreen"
         $form.BackColor = $back
 
+        # Brand the card. Without these it renders as a nameless gray box with
+        # an empty top half and no titlebar glyph. Both assets are optional: a
+        # checkout that predates them just draws the plainer card. The streams
+        # stay open for the form's lifetime (Icon/Image read from them) and are
+        # disposed in Close-ProgressWindow.
+        $iconStream = $null
+        $logoStream = $null
+        $logoImage = $null
+        $iconPath = Get-AnakotAssetPath "icon.ico"
+        if ($iconPath) {
+            try {
+                $iconStream = [System.IO.MemoryStream]::new([System.IO.File]::ReadAllBytes($iconPath), $false)
+                $form.Icon = [System.Drawing.Icon]::new($iconStream)
+            } catch { $form.Icon = $null; $iconStream = $null }
+        }
+        $logoPath = Get-AnakotAssetPath "icon.png"
+        if ($logoPath) {
+            try {
+                $logoStream = [System.IO.MemoryStream]::new([System.IO.File]::ReadAllBytes($logoPath), $false)
+                $logoImage = [System.Drawing.Image]::FromStream($logoStream)
+                $logo = New-Object System.Windows.Forms.PictureBox
+                $logo.SizeMode = "Zoom"
+                $logo.SetBounds(100, 52, 80, 80)
+                $logo.BackColor = $back
+                $logo.Image = $logoImage
+                $form.Controls.Add($logo)
+            } catch { $logoImage = $null; $logoStream = $null }
+        }
+
         $bar = New-Object System.Windows.Forms.ProgressBar
         $bar.Style = "Marquee"
         $bar.MarqueeAnimationSpeed = 30
-        $bar.SetBounds(60, 128, 160, 8)
+        $bar.SetBounds(60, 188, 160, 8)
         $title = New-Object System.Windows.Forms.Label
         $title.Text = "Updating Anakot"
         $title.Font = New-Object System.Drawing.Font("Segoe UI Semibold", 12)
         $title.ForeColor = $fore
         $title.TextAlign = "MiddleCenter"
-        $title.SetBounds(16, 156, 248, 28)
+        $title.SetBounds(16, 152, 248, 28)
         $sub = New-Object System.Windows.Forms.Label
         $sub.Text = Get-UiProgressLine
         $sub.Font = New-Object System.Drawing.Font("Segoe UI", 9)
         $sub.ForeColor = $mute
         $sub.TextAlign = "TopCenter"
-        $sub.SetBounds(24, 190, 232, 48)
+        $sub.SetBounds(24, 204, 232, 60)
         $form.Controls.Add($bar)
         $form.Controls.Add($title)
         $form.Controls.Add($sub)
@@ -640,7 +708,16 @@ function Show-ProgressWindow {
             if ($script:Win32) { [AnakotHandoff.Win32]::SetForegroundWindow($form.Handle) | Out-Null }
         } catch {}
         [System.Windows.Forms.Application]::DoEvents()
-        $script:Ui = [pscustomobject]@{ Form = $form; Bar = $bar; Title = $title; Sub = $sub; Timer = $null }
+        $script:Ui = [pscustomobject]@{
+            Form       = $form
+            Bar        = $bar
+            Title      = $title
+            Sub        = $sub
+            Timer      = $null
+            IconStream = $iconStream
+            LogoStream = $logoStream
+            LogoImage  = $logoImage
+        }
         $timer = New-Object System.Windows.Forms.Timer
         $timer.Interval = 1000
         $timer.Add_Tick({
@@ -677,7 +754,7 @@ function Show-ErrorFinale([string]$Message) {
         $ui.Sub.Text = "Run `"anakot debug share`" in a terminal to send a report."
         $close = New-Object System.Windows.Forms.Button
         $close.Text = "Close"
-        $close.SetBounds(100, 252, 80, 28)
+        $close.SetBounds(100, 268, 80, 28)
         $close.FlatStyle = "Flat"
         $close.ForeColor = $ui.Title.ForeColor
         $script:ErrorDismissed = $false
@@ -719,7 +796,7 @@ function Show-ManualFinale([string]$Message) {
         $ui.Sub.Text = $Message
         $close = New-Object System.Windows.Forms.Button
         $close.Text = "Close"
-        $close.SetBounds(100, 252, 80, 28)
+        $close.SetBounds(100, 268, 80, 28)
         $close.FlatStyle = "Flat"
         $close.ForeColor = $ui.Title.ForeColor
         $script:ErrorDismissed = $false
@@ -753,6 +830,14 @@ function Close-ProgressWindow {
             }
             $script:Ui.Form.Close()
         } catch {}
+        # The card's icon/logo were decoded from bytes we own -- release them
+        # with the form so nothing holds the source files open.
+        foreach ($field in @("LogoImage", "LogoStream", "IconStream")) {
+            try {
+                $value = $script:Ui.$field
+                if ($value) { $value.Dispose() }
+            } catch {}
+        }
         $script:Ui = $null
     }
 }
