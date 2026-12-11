@@ -1986,14 +1986,10 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # CLI refetches on the next /model or `anakot model` once the cache is older. Network
         # failures silently use the stale cache. Legacy `ttl_hours` is honoured if set.
         "ttl_minutes": 20,
-        # Per-provider override URLs for self-hosted curation lists using the same schema, e.g.
-        # providers: {openrouter: {url: https://example.com/my-curation.json}}.
+        # Per-provider override URLs for self-hosted curation lists: {openrouter: {url: ...}}.
         "providers": {},
-        # If true, fetch_openrouter_models bypasses the curated manifest and returns ALL live
-        # OpenRouter models that support tool-calling (not just the curated ∩ live intersection).
-        # This surfaces new models immediately but may include models not yet validated for Anakot.
-        "openrouter_live_only": False,
-        },
+        "openrouter_live_only": False,  # every live tool-calling model, not the curated subset
+    },
     # Per-model metadata overrides. Fields: context_window, supports_tools,
     # supports_vision, supports_reasoning, model_family. <provider>.<model_id> wins over
     # models.dev/OpenRouter/hardcoded defaults for the fields it sets (chain order in

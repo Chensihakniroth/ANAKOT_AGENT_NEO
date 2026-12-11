@@ -15,6 +15,7 @@ from anakot_cli.models import (
     union_with_portal_paid_recommendations,
 )
 import anakot_cli.models as _models_mod
+import anakot_cli.models_openrouter as _openrouter_mod
 from anakot_cli import models_local
 from anakot_cli import models_validate
 
@@ -1480,7 +1481,7 @@ class TestOpenRouterCatalogDiskCache:
         calls = []
         self._install_network(monkeypatch, calls)
         first = fetch_openrouter_models()
-        assert calls and _models_mod._openrouter_catalog_disk_path().is_file()
+        assert calls and _openrouter_mod._openrouter_catalog_disk_path().is_file()
 
         _models_mod._openrouter_catalog_cache = None  # simulate a fresh process
         calls.clear()
@@ -1490,10 +1491,10 @@ class TestOpenRouterCatalogDiskCache:
     def test_expired_or_corrupt_snapshot_falls_through_to_fetch(self, monkeypatch, tmp_path):
         calls = []
         self._install_network(monkeypatch, calls)
-        path = _models_mod._openrouter_catalog_disk_path()
+        path = _openrouter_mod._openrouter_catalog_disk_path()
         path.parent.mkdir(parents=True, exist_ok=True)
 
-        stale = time.time() - _models_mod._openrouter_catalog_disk_ttl() - 1
+        stale = time.time() - _openrouter_mod._openrouter_catalog_disk_ttl() - 1
         path.write_text(json.dumps({"fetched_at": stale, "curated": [["old/model", ""]]}))
         assert fetch_openrouter_models() == [("a/one", "free")]
         assert len(calls) == 1
