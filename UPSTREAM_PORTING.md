@@ -112,7 +112,7 @@ Mark a cluster `PORTED (partial)` when only some surfaces were adapted, and reco
 > **SUPERSEDED — do not triage these rows (2026-12-06, refreshed 2026-12-11).** All 70 rows below are from the
 > `eaac327f..9d94f822` window, which the 2026-12-04 regenerate onto `e9e4349ab6` brought into the tree
 > wholesale (and the 2026-12-07 regenerate onto `353b86cc2c` carried forward). Nothing here is outstanding work. Kept only as history; the live queue is the
-> `353b86cc2c..upstream/main` window recorded in the porting log.
+> `fde88fba71..upstream/main` window recorded in the porting log.
 
 Seeded from the 2026-11-13 scan — the newest commit of each behavioural cluster. Empty `Notes` means
 it has not been triaged yet.
@@ -197,7 +197,7 @@ it has not been triaged yet.
 > **SUPERSEDED — do not triage these rows (2026-12-06, refreshed 2026-12-11).** All 70 rows below are from the
 > `9d94f822..be73ce8e76` window, which the 2026-12-04 regenerate onto `e9e4349ab6` brought into the
 > tree wholesale (and the 2026-12-07 regenerate onto `353b86cc2c` carried forward). Nothing here is outstanding work. Kept only as history; the live queue is the
-> `353b86cc2c..upstream/main` window recorded in the porting log.
+> `fde88fba71..upstream/main` window recorded in the porting log.
 
 Seeded from the 2026-11-16 scan — the newest commit of each behavioural cluster in the
 `9d94f822..be73ce8e76` window. These are **disjoint** from the 2026-11-13 table above (that window was
@@ -329,10 +329,10 @@ The **current** cycle is landed (see the 2026-12-07 entry below); its tree is no
 
 | Item | Value |
 |------|-------|
-| Branch | `update/upstream-2026-12-07` @ `ce7e7470e9` — **landed**, now `main` = `67454ac581` |
-| Worktree | `D:/School/PROJECT/anakot-regen-20261207` (cycle tree; the landed tree checks out in `anakot-agent-v2` too) |
-| Tip | regenerated onto `353b86cc2c` (2026-12-07), rebranded, fork work re-applied |
-| Safety tags | `backup/pre-update-2026-12-04` -> `a6df9ebcd0`; `backup/pre-land-2026-12-05` -> `a6df9ebcd0`; `backup/pre-land-20261207` -> `d385317e62` |
+| Branch | `update/upstream-2026-12-11` @ `dc1593f63c` — **landed**, now `main` = `a1ce21795c` |
+| Worktree | `D:/School/PROJECT/anakot-regen-20261211` (cycle tree; the landed tree checks out in `anakot-agent-v2` too) |
+| Tip | regenerated onto `fde88fba71` (2026-12-11), rebranded, fork work re-applied; docs site moved to upstream's `apps/docs/` |
+| Safety tags | `backup/pre-update-20261211` -> `8ebc8db682`; `backup/pre-land-20261211` -> `6281d5a03d` |
 
 The previous cycle below never finished — its branch was prepared as
 `update/upstream-2026-11-16-squashed` and `main` never took it, continuing instead from
@@ -415,6 +415,22 @@ both trees as a conflict, and `--allow-unrelated-histories` scales the conflict 
   `test_desktop_build_env` green. `tests/anakot_cli/test_config.py` fails the same **2** nodes on
   `main` (`TestEnvWriteDenylist::test_non_exec_near_misses_still_writable[git_config_parameters]`,
   `[ld_preload]`) — pre-existing on this host, not a branch regression.
+- **Landed:** `main` = `a1ce21795c` (single-parent tree transfer, parent `6281d5a03d`), verified
+  tree-identical to the cycle tip and `rebrand.py --verify` PASS re-run on the landed tree.
+  Safety tag `backup/pre-land-20261211` -> `6281d5a03d`.
+- **Pre-land deletion audit + one restore:** main→cycle deletions outside `website/`: 130 paths,
+  129 of which exist in `353b86cc2c` (upstream deletions in the window). The one fork-only path,
+  `plugin-catalog/anakot-kame-provider.yaml`, had been dropped by the provenance filter — its only
+  commits are the snapshot import and regenerates, so it read as upstream-moved, but it is
+  fork-added catalog content and the pair half of the carried `anakot-kame-api-rotation`. Restored
+  and the cycle commit amended (`dfb3075481` → `dc1593f63c`) before landing. Lesson: provenance by
+  commit history misclassifies snapshot-imported fork files — cross-check every cycle's deletion
+  set against the old target.
+- **Fork footprint vs `fde88fba71`** (`fork_delta.py`, post-land): 18,794 changed paths = 4,324
+  renames + 14,250 rename-only + **33 genuine** + **162 added** + **25 deleted** → **220 files**
+  (down from 352 against `353b86cc2c`; the `website/` genuine edits left with the site).
+- **Gap now:** `fde88fba71..upstream/main` (`9c2fd4d5c0`) = **374** non-merge commits. Live queue
+  moves to that window.
 
 ### 2026-12-11 — audit: divergence re-measured against the `353b86cc2c` target
 
