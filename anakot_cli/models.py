@@ -649,7 +649,12 @@ def fetch_openrouter_models(
     timeout: float = 8.0, *, force_refresh: bool = False, cache_only: bool = False) -> list[tuple[str, str]]:
     """Return the curated OpenRouter picker list, refreshed from the live catalog when possible.
 
-    ``cache_only`` never opens a socket: memory, then disk (stale accepted), then the in-repo snapshot."""
+    ``cache_only`` never opens a socket: memory, then disk (stale accepted), then the in-repo snapshot.
+
+    If ``model_catalog.openrouter_live_only`` is true, bypasses the curated manifest and returns
+    ALL live OpenRouter models that support tool-calling (not just the curated ∩ live intersection).
+    This surfaces new models immediately but may include models not yet validated for Anakot.
+    """
     # The curated list is filtered from this profile's manifest (``model_catalog.*`` config, its
     # ``<home>/cache`` copy), so a routed profile keeps its own slot instead of the module one.
     from anakot_cli.models_profile_cache import profile_slot_get, profile_slot_set
@@ -670,18 +675,25 @@ def fetch_openrouter_models(
     if cache_only:
         return list(OPENROUTER_MODELS)
 
+    # Check if live-only mode is enabled
+    from anakot_cli.config import load_config
+    live_only = load_config().get("model_catalog", {}).get("openrouter_live_only", False)
+
     # Remote catalog manifest first, in-repo snapshot when unreachable; the live /v1/models filter
     # (tool support, free pricing) is applied on top either way.
-    try:
-        from anakot_cli.model_catalog import get_curated_openrouter_models
-        remote = get_curated_openrouter_models()
-    except Exception:
-        remote = None
-    fallback = list(remote) if remote else list(OPENROUTER_MODELS)
+    if not live_only:
+        try:
+            from anakot_cli.model_catalog import get_curated_openrouter_models
+            remote = get_curated_openrouter_models()
+        except Exception:
+            remote = None
+        fallback = list(remote) if remote else list(OPENROUTER_MODELS)
+    else:
+        fallback = None  # not used in live-only mode
 
     live = _fetch_live_catalog_index(_OPENROUTER_CATALOG_URL, timeout, _urlopen_model_catalog_request)
     if live is None:
-        return list(cached or fallback)
+        return list(cached or (fallback or OPENROUTER_MODELS))
     live_items, live_by_id = live
 
     # Free warm-up for the reasoning-capability cache: same payload the caps fetch would pull.
@@ -692,22 +704,41 @@ def fetch_openrouter_models(
 
     curated: list[tuple[str, str]] = []
     silent_default = get_preferred_silent_default_model("openrouter")
-    for preferred_id, _ in fallback:
-        live_item = live_by_id.get(preferred_id)
-        # Hide models without tool-calling support — selecting one fails at the first tool call.
-        if live_item is None or not _openrouter_model_supports_tools(live_item):
-            continue
-        # Hide models that don't advertise tool-calling support — anakot-agent requires it and surfacing
-        # them leads to immediate runtime failures when the user selects them. Ported from
-        # Kilo-Org/kilocode#9068.
-        if preferred_id == silent_default:
-            desc = "default"  # keep the silent-default badge through the live refresh
-        else:
-            desc = "free" if _openrouter_model_is_free(live_item.get("pricing")) else ""
-        curated.append((preferred_id, desc))
+
+    if live_only:
+        # Live-only mode: iterate ALL live models that support tool-calling
+        for live_item in live_items:
+            model_id = str(live_item.get("id") or "").strip()
+            if not model_id:
+                continue
+            # Hide models without tool-calling support — selecting one fails at the first tool call.
+            if not _openrouter_model_supports_tools(live_item):
+                continue
+            if model_id == silent_default:
+                desc = "default"
+            else:
+                desc = "free" if _openrouter_model_is_free(live_item.get("pricing")) else ""
+            curated.append((model_id, desc))
+    else:
+        # Curated mode: intersect curated manifest with live data
+        # fallback is guaranteed to be a list here (set above when not live_only)
+        assert fallback is not None
+        for preferred_id, _ in fallback:
+            live_item = live_by_id.get(preferred_id)
+            # Hide models without tool-calling support — selecting one fails at the first tool call.
+            if live_item is None or not _openrouter_model_supports_tools(live_item):
+                continue
+            # Hide models that don't advertise tool-calling support — anakot-agent requires it and surfacing
+            # them leads to immediate runtime failures when the user selects them. Ported from
+            # Kilo-Org/kilocode#9068.
+            if preferred_id == silent_default:
+                desc = "default"  # keep the silent-default badge through the live refresh
+            else:
+                desc = "free" if _openrouter_model_is_free(live_item.get("pricing")) else ""
+            curated.append((preferred_id, desc))
 
     if not curated:
-        return list(cached or fallback)
+        return list(cached or (fallback or OPENROUTER_MODELS))
     if not curated[0][1]:
         curated[0] = (curated[0][0], "recommended")
     profile_slot_set(_me, "_openrouter_catalog_cache", curated)
