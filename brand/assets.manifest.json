@@ -410,72 +410,72 @@
       "sha256": "86d8fa334f5a0d32"
     },
     "apps/desktop/src/app/redesign/portal-artwork.css": {
-      "bytes": 12884,
-      "sha256": "12efa43ba0e2b422"
+      "bytes": 13720,
+      "sha256": "8557b82a84cb927c"
     },
     "apps/desktop/src/assets/artwork-ashen-thumb.webp": {
-      "bytes": 53738,
-      "sha256": "d89ddf000ebcc0ab"
+      "bytes": 2546,
+      "sha256": "0f3dd8632317dcaf"
     },
     "apps/desktop/src/assets/artwork-ashen.webp": {
-      "bytes": 380964,
-      "sha256": "c5e06dca79c8138d"
+      "bytes": 256270,
+      "sha256": "956793e7561f158b"
     },
     "apps/desktop/src/assets/artwork-blackspire-thumb.webp": {
-      "bytes": 57248,
-      "sha256": "562117152172bc76"
+      "bytes": 2750,
+      "sha256": "892c71d7b1281ab5"
     },
     "apps/desktop/src/assets/artwork-blackspire.webp": {
-      "bytes": 384048,
-      "sha256": "769e608fabc722c1"
+      "bytes": 269714,
+      "sha256": "875e6142e72e2151"
     },
     "apps/desktop/src/assets/artwork-corona-light-thumb.webp": {
-      "bytes": 77110,
-      "sha256": "a5edee963992dfaa"
+      "bytes": 5690,
+      "sha256": "d0599d444fa58fe0"
     },
     "apps/desktop/src/assets/artwork-corona-light.webp": {
-      "bytes": 313310,
-      "sha256": "2e5f05b6ef17a296"
+      "bytes": 200102,
+      "sha256": "81a918e2ac3662c5"
     },
     "apps/desktop/src/assets/artwork-corona-thumb.webp": {
-      "bytes": 56778,
-      "sha256": "2107ff57f9bc96fe"
+      "bytes": 2884,
+      "sha256": "109c9afe33e4d158"
     },
     "apps/desktop/src/assets/artwork-corona.webp": {
-      "bytes": 345804,
-      "sha256": "79d57ab467a44b59"
+      "bytes": 267494,
+      "sha256": "e729cee927de865d"
     },
     "apps/desktop/src/assets/artwork-eclipse-light-thumb.webp": {
-      "bytes": 79758,
-      "sha256": "cced9e195405c18a"
+      "bytes": 5482,
+      "sha256": "aa7eecc2877f9fcb"
     },
     "apps/desktop/src/assets/artwork-eclipse-light.webp": {
-      "bytes": 310474,
-      "sha256": "71a4028f836d074e"
+      "bytes": 195700,
+      "sha256": "e1eadc3ae35d2a01"
     },
     "apps/desktop/src/assets/artwork-eclipse-thumb.webp": {
-      "bytes": 52354,
-      "sha256": "1dfc73a3cc7d4d7f"
+      "bytes": 2672,
+      "sha256": "1f59fc4d59be27c2"
     },
     "apps/desktop/src/assets/artwork-eclipse.webp": {
-      "bytes": 343210,
-      "sha256": "b7e1b05cdc09d8e2"
+      "bytes": 261106,
+      "sha256": "08cd0aac648c5cf3"
     },
     "apps/desktop/src/assets/artwork-gravefield-thumb.webp": {
-      "bytes": 52248,
-      "sha256": "27cf3ad8c0405465"
+      "bytes": 2234,
+      "sha256": "b4568929b76217ff"
     },
     "apps/desktop/src/assets/artwork-gravefield.webp": {
-      "bytes": 324726,
-      "sha256": "24d85ecaad36d9ed"
+      "bytes": 231220,
+      "sha256": "4663ba6a09032d7c"
     },
     "apps/desktop/src/assets/artwork-watchtower-thumb.webp": {
-      "bytes": 55162,
-      "sha256": "18ab4b3f563766a3"
+      "bytes": 2702,
+      "sha256": "3a42a61074a107a8"
     },
     "apps/desktop/src/assets/artwork-watchtower.webp": {
-      "bytes": 377248,
-      "sha256": "cf5ce425edfc447c"
+      "bytes": 265758,
+      "sha256": "7cacf1708f60c0a1"
     },
     "apps/desktop/src/assets/catalog-wing-retro.svg": {
       "bytes": 256846,
