@@ -41,6 +41,11 @@ docker/entrypoint.sh text eol=lf
 *.svg   text eol=lf
 *.ps1   text eol=crlf
 
+# .gitattributes has no extension, so `* text=auto` alone leaves it to core.eol (`native`, i.e.
+# CRLF on Windows). generate_shims.py writes it with LF and `check --only shims` compares bytes,
+# so a CRLF checkout fails that check on every Windows clone.
+.gitattributes text eol=lf
+
 # scripts/ci/prompt_surface.py renders this snapshot with LF on every host and compares bytes.
 tests/fixtures/prompt_surface/** text eol=lf
 
