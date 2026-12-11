@@ -41,4 +41,5 @@ apps/desktop/src/assets/tiers/feature-memory.webp
 apps/desktop/src/assets/tiers/feature-sandbox.webp
 apps/desktop/src/components/pet/pet-egg-sheet.png
 apps/desktop/packaging/nous-dmg-2b.tiff
+website/static/img/anakot-agent-banner.png
 tools/bot_desktop/wallpaper.png

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -22,7 +23,7 @@ import { FadeScroll } from '@/components/ui/fade-scroll'
 import { RowButton } from '@/components/ui/row-button'
 import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
-import { MessageSquarePlus, MoreHorizontal, Plus } from '@/lib/icons'
+import { MessageSquarePlus, MoreVertical, Plus } from '@/lib/icons'
 import { botOnConnection } from '@/plugins/anakot-bots/canonical-group-capabilities'
 import { useCanonicalGroupLabels } from '@/plugins/anakot-bots/canonical-group-labels'
 import {
@@ -42,7 +43,6 @@ import { groupChatMemberBots, groupChatNames } from '@/plugins/anakot-bots/group
 import { useBots } from '@/plugins/anakot-bots/i18n'
 import type { RosterRow } from '@/plugins/anakot-bots/types'
 import { $portalGroupChatsSectionOpen } from '@/store/agent-sidebar-preferences'
-import { confirm } from '@/store/confirm'
 import { $activeGatewayProfile } from '@/store/profile'
 import { $seenGroupRooms } from '@/store/seen-group-rooms'
 
@@ -182,7 +182,7 @@ function GroupChatRowActions({ label, onDisband, onOpen }: GroupChatRowActionsPr
           size="icon-xs"
           variant="ghost"
         >
-          <MoreHorizontal aria-hidden />
+          <MoreVertical aria-hidden />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
@@ -220,9 +220,7 @@ function LegacyGroupChatRow({ active, group, label, members, onDisband, onOpen }
           >
             <Codicon className="portal-group-icon" name="organization" />
             <span className="portal-session-title">{group}</span>
-            <span className="portal-session-meta" data-slot="group-chat-meta">
-              {b.group.memberCount(members.length)}
-            </span>
+            <span className="portal-session-meta">{b.group.memberCount(members.length)}</span>
           </RowButton>
           <GroupChatRowActions label={label} onDisband={onDisband} onOpen={onOpen} />
         </div>
@@ -253,41 +251,27 @@ export function PortalGroupChats({ matches }: { matches: GroupChatMatches }) {
   const meta = useStore($botMeta)
   const active = useStore($groupChatWorkspace)
   const open = useStore($portalGroupChatsSectionOpen)
+  const [disband, setDisband] = useState<GroupChatDisbandTarget | null>(null)
   const { names, rooms: visibleGatewayRooms } = matches
 
   if (visibleGatewayRooms.length + names.length === 0) {
     return null
   }
 
-  // The shell-level confirm() host owns the question: this section lives in the
-  // sidebar, which unmounts at the narrow breakpoint, and a locally-mounted
-  // dialog would vanish mid-resize.
-  const requestDisband = (target: GroupChatDisbandTarget) => {
-    const name = target.kind === 'canonical' ? target.room.name : target.name
-    const memberCount = target.kind === 'canonical' ? target.room.members.length : target.members.length
+  const disbandName = disband?.kind === 'canonical' ? disband.room.name : disband?.name
+  const disbandMemberCount = disband?.kind === 'canonical' ? disband.room.members.length : disband?.members.length ?? 0
 
-    void confirm({
-      busyLabel: labels.disbanding,
-      confirmLabel: labels.disband,
-      description: (
-        <span>
-          {labels.disbandDescPrefix}
-          <span className="font-medium text-foreground">{name}</span>
-          {labels.disbandDescSuffix(memberCount)}
-        </span>
-      ),
-      destructive: true,
-      doneLabel: labels.disbandDone,
-      onConfirm: async () => {
-        if (target.kind === 'canonical') {
-          await disbandGatewayGroupRoom(target.room, labels.disbanded(target.room.name), labels)
-        } else {
-          await disbandGroupChat(target.name, target.members)
-          host.notify({ kind: 'success', message: labels.disbanded(target.name) })
-        }
-      },
-      title: labels.disbandTitle
-    })
+  const confirmDisband = async () => {
+    if (!disband) {
+      return
+    }
+
+    if (disband.kind === 'canonical') {
+      await disbandGatewayGroupRoom(disband.room, labels.disbanded(disband.room.name), labels)
+    } else {
+      await disbandGroupChat(disband.name, disband.members)
+      host.notify({ kind: 'success', message: labels.disbanded(disband.name) })
+    }
   }
 
   return (
@@ -309,7 +293,7 @@ export function PortalGroupChats({ matches }: { matches: GroupChatMatches }) {
               />
               <GroupChatRowActions
                 label={t.sidebar.row.sessionActions}
-                onDisband={() => requestDisband({ kind: 'canonical', room })}
+                onDisband={() => setDisband({ kind: 'canonical', room })}
                 onOpen={() => openGroupChat(bindGatewayGroupRoom(room), 'key')}
               />
             </div>
@@ -324,12 +308,31 @@ export function PortalGroupChats({ matches }: { matches: GroupChatMatches }) {
                 key={name}
                 label={t.sidebar.row.sessionActions}
                 members={members}
-                onDisband={() => requestDisband({ kind: 'legacy', members, name })}
+                onDisband={() => setDisband({ kind: 'legacy', members, name })}
                 onOpen={() => openGroupChat(name, 'name')}
               />
             )
           })}
         </FadeScroll>
+      )}
+      {disband && (
+        <ConfirmDialog
+          busyLabel={labels.disbanding}
+          confirmLabel={labels.disband}
+          description={
+            <span>
+              {labels.disbandDescPrefix}
+              <span className="font-medium text-foreground">{disbandName}</span>
+              {labels.disbandDescSuffix(disbandMemberCount)}
+            </span>
+          }
+          destructive
+          doneLabel={labels.disbandDone}
+          onClose={() => setDisband(null)}
+          onConfirm={confirmDisband}
+          open
+          title={labels.disbandTitle}
+        />
       )}
     </section>
   )

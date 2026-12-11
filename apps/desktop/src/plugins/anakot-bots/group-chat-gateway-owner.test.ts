@@ -141,6 +141,33 @@ it('round trips the gateway owner through real writes, hydration, membership edi
   setPluginCtx(null)
 })
 
+it('stamps the gateway room seats onto its durable stub at create and on re-register', () => {
+  const values = new Map<string, unknown>()
+
+  setGroupChatSyncDisposed(true)
+  setPluginCtx(hydrationContext(values) as never)
+  $groupChats.set({})
+  registerCanonicalGroup(engine, { room_id: 'r-stamp', name: 'Stamped', members: [
+    { member_id: 'casca', profile: 'casca', handle: 'casca' },
+    { member_id: 'default', profile: 'default', handle: 'anakot' },
+    { member_id: 'peer-1', profile: 'default', handle: 'anakot-mac', target: { kind: 'peer' } }
+  ] }, { created: true })
+  expect($groupChats.get().Stamped.members).toEqual([
+    { name: 'casca', handle: 'casca', connectionId: 'owner' },
+    { name: 'default', handle: 'anakot', connectionId: 'owner' },
+    { name: 'anakot-mac', handle: 'anakot-mac' }
+  ])
+  // Re-registering (open/refresh) with an edited roster re-stamps the seats,
+  // healing a stub persisted without them.
+  registerCanonicalGroup(engine, { room_id: 'r-stamp', name: 'Stamped', members: [
+    { member_id: 'casca', profile: 'casca', handle: 'casca' }
+  ] })
+  expect($groupChats.get().Stamped.members).toEqual([
+    { name: 'casca', handle: 'casca', connectionId: 'owner' }
+  ])
+  setPluginCtx(null)
+})
+
 it.each([false, true])("keeps another Desktop's same-name room separate from the saved gateway owner (rename: %s)", renamed => {
   const local = { Team: { roomId: engine.roomId, engine, log: [], watermarks: {} } }
 
