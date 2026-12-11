@@ -8,8 +8,16 @@ lefthook: "sh -c 'if test -f scripts/run-lefthook; then exec sh scripts/run-left
 # commit no job matches never sets up an environment. Absolute: `root:` jobs run in a subdir.
 # `env -u GIT_DIR`: git exports GIT_DIR to hooks in a linked worktree, and with it set
 # `--show-toplevel` answers the job's cwd (apps/desktop/), not the checkout.
+#
+# UNQUOTED on purpose, and it must stay that way. On Windows lefthook hands the run string to
+# `sh -c "<run>"`; a double quote in the value closes that wrapper early, so the `$(` is left
+# unterminated and EVERY matching job dies with "unexpected EOF while looking for matching `)'".
+# Escaping (`\"`) survives Windows by adding a parse layer, but POSIX sh then reads the quotes
+# literally and looks for a file named `".../hook-just"` -- so there is no form that quotes the
+# path and works on both. Same class of fix, same call, as the `lefthook:` value above: a
+# checkout path containing a space is not supported by the hook templates.
 templates:
-  just: sh "$(env -u GIT_DIR git rev-parse --show-toplevel)/scripts/hook-just"
+  just: sh $(env -u GIT_DIR git rev-parse --show-toplevel)/scripts/hook-just
 
 pre-commit:
   jobs:
