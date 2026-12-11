@@ -1050,7 +1050,7 @@ def fix_lock_identity(apply: bool) -> list[str]:
     fixed = []
     for rel in _lock_files():
         full = os.path.join(REPO, rel.replace("/", os.sep))
-        with open(full, encoding="utf-8") as fh:
+        with open(full, encoding="utf-8-sig") as fh:
             text = fh.read()
         new_text = _LOCK_IDENTITY.sub(r'"anakot-\1"', text)
         if new_text != text:
