@@ -414,6 +414,12 @@ def test_module_cli_builds_the_requested_products(source_products, desktop, monk
     root, acquired = source_products
     monkeypatch.setattr(sys, "argv", ["source_build", "--source", str(root)] + (["--desktop"] if desktop else []))
     # run_module exercises __main__ while substituting only tool acquisition.
+    import anakot_cli
+    import anakot_cli.source_build
+
+    # --desktop re-imports the module by name, which rebinds the package attribute too:
+    # restore it, or later files patch a copy that `from anakot_cli.source_build import` never sees.
+    monkeypatch.setattr(anakot_cli, "source_build", anakot_cli.source_build)
     monkeypatch.delitem(sys.modules, "anakot_cli.source_build", raising=False)
     runpy.run_module("anakot_cli.source_build", run_name="__main__")
     assert acquired == ["pnpm"]

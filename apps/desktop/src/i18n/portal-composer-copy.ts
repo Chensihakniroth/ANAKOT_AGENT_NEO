@@ -8,7 +8,11 @@ export const portalComposerCopy: Record<
 > = {
   ar: {
       messageAnakot: 'راسل Anakot',
-      portalPlaceholders: ['اسأل Anakot أي شيء', 'أعطِ Anakot مهمة', 'أنشئ روتينًا مع Anakot'],
+      portalPlaceholders: [
+        agent => `اسأل ${agent} أي شيء`,
+        agent => `أعطِ ${agent} مهمة`,
+        agent => `أنشئ روتينًا مع ${agent}`
+      ],
       talkToAnakot: 'تحدث مع Anakot',
       dictate: 'إملاء',
       cancelDictation: 'إلغاء الإملاء',
@@ -40,7 +44,11 @@ export const portalComposerCopy: Record<
   },
   de: {
       messageAnakot: 'Nachricht an Anakot',
-      portalPlaceholders: ['Frag Anakot alles', 'Gib Anakot eine Aufgabe', 'Erstelle eine Routine mit Anakot'],
+      portalPlaceholders: [
+        agent => `Frag ${agent} alles`,
+        agent => `Gib ${agent} eine Aufgabe`,
+        agent => `Erstelle eine Routine mit ${agent}`
+      ],
       talkToAnakot: 'Mit Anakot sprechen',
       dictate: 'Diktieren',
       cancelDictation: 'Diktat abbrechen',
@@ -72,7 +80,11 @@ export const portalComposerCopy: Record<
   },
   es: {
       messageAnakot: 'Mensaje a Anakot',
-      portalPlaceholders: ['Pregunta lo que quieras a Anakot', 'Dale una tarea a Anakot', 'Crea una rutina con Anakot'],
+      portalPlaceholders: [
+        agent => `Pregunta lo que quieras a ${agent}`,
+        agent => `Dale una tarea a ${agent}`,
+        agent => `Crea una rutina con ${agent}`
+      ],
       talkToAnakot: 'Hablar con Anakot',
       dictate: 'Dictar',
       cancelDictation: 'Cancelar dictado',
@@ -104,7 +116,11 @@ export const portalComposerCopy: Record<
   },
   fr: {
       messageAnakot: 'Message à Anakot',
-      portalPlaceholders: ['Demandez tout à Anakot', 'Donnez une tâche à Anakot', 'Créez une routine avec Anakot'],
+      portalPlaceholders: [
+        agent => `Demandez tout à ${agent}`,
+        agent => `Donnez une tâche à ${agent}`,
+        agent => `Créez une routine avec ${agent}`
+      ],
       talkToAnakot: 'Parler à Anakot',
       dictate: 'Dicter',
       cancelDictation: 'Annuler la dictée',
@@ -136,7 +152,11 @@ export const portalComposerCopy: Record<
   },
   ja: {
       messageAnakot: 'Anakot へのメッセージ',
-      portalPlaceholders: ['Anakot に何でも聞く', 'Anakot にタスクを渡す', 'Anakot とルーティンを作る'],
+      portalPlaceholders: [
+        agent => `${agent} に何でも聞く`,
+        agent => `${agent} にタスクを渡す`,
+        agent => `${agent} とルーティンを作る`
+      ],
       talkToAnakot: 'Anakot と話す',
       dictate: '音声入力',
       cancelDictation: '音声入力をキャンセル',
@@ -168,7 +188,11 @@ export const portalComposerCopy: Record<
   },
   ru: {
       messageAnakot: 'Сообщение Anakot',
-      portalPlaceholders: ['Спросите Anakot о чём угодно', 'Дайте Anakot задачу', 'Создайте рутину с Anakot'],
+      portalPlaceholders: [
+        agent => `Спросите ${agent} о чём угодно`,
+        agent => `Дайте ${agent} задачу`,
+        agent => `Создайте рутину с ${agent}`
+      ],
       talkToAnakot: 'Поговорить с Anakot',
       dictate: 'Диктовать',
       cancelDictation: 'Отменить диктовку',
@@ -200,7 +224,11 @@ export const portalComposerCopy: Record<
   },
   zh: {
       messageAnakot: '给 Anakot 发消息',
-      portalPlaceholders: ['向 Anakot 提问', '给 Anakot 一个任务', '和 Anakot 创建例行任务'],
+      portalPlaceholders: [
+        agent => `向 ${agent} 提问`,
+        agent => `给 ${agent} 一个任务`,
+        agent => `和 ${agent} 创建例行任务`
+      ],
       talkToAnakot: '与 Anakot 对话',
       dictate: '听写',
       cancelDictation: '取消听写',
@@ -232,7 +260,11 @@ export const portalComposerCopy: Record<
   },
   zhhant: {
       messageAnakot: '傳訊息給 Anakot',
-      portalPlaceholders: ['向 Anakot 提問', '給 Anakot 一個任務', '與 Anakot 建立例行工作'],
+      portalPlaceholders: [
+        agent => `向 ${agent} 提問`,
+        agent => `給 ${agent} 一個任務`,
+        agent => `與 ${agent} 建立例行工作`
+      ],
       talkToAnakot: '與 Anakot 對話',
       dictate: '聽寫',
       cancelDictation: '取消聽寫',

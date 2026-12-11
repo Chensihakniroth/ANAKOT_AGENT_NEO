@@ -1,10 +1,25 @@
-#!/command/with-contenv sh
+#!/command/with-contenv /bin/sh
 # shellcheck shell=sh
 # Dashboard service. Always declared so s6 has a supervised slot; if
 # ANAKOT_DASHBOARD isn't truthy the run script exits cleanly and the
 # companion finish script returns 125 (s6's "permanent failure, do
 # not restart" marker), so s6-svstat reports the slot as down. See
 # also docker/s6-rc.d/dashboard/finish.
+
+# Runs as root: resolve commands from system directories only. The dashboard
+# gets the inherited PATH with the anakot user's ~/.local/bin back after the venv bin and
+# resolves `anakot` after the drop.
+anakot_path=":${PATH:-/opt/anakot/bin:/opt/anakot/.venv/bin:/usr/local/bin:/usr/bin:/bin}:"
+case "$anakot_path" in
+    *:/opt/data/.local/bin:*) ;;
+    *:/opt/anakot/.venv/bin:*)
+        anakot_path="${anakot_path%%:/opt/anakot/.venv/bin:*}:/opt/anakot/.venv/bin:/opt/data/.local/bin:${anakot_path#*:/opt/anakot/.venv/bin:}" ;;
+    *) anakot_path=":/opt/data/.local/bin$anakot_path" ;;
+esac
+anakot_path="${anakot_path#:}"
+anakot_path="${anakot_path%:}"
+PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
 
 case "${ANAKOT_DASHBOARD:-}" in
     1|true|TRUE|True|yes|YES|Yes) ;;
@@ -52,6 +67,7 @@ esac
 # dashboard may retire itself, between sessions, once a dependency rebuild leaves it pinning a
 # generation the install no longer selects. A foreground `anakot dashboard` never does.
 # Skip the drop when already non-root.
-[ "$(id -u)" = 0 ] || exec anakot dashboard --host "$dash_host" --port "$dash_port" --no-open --external-supervisor
-exec s6-setuidgid anakot anakot dashboard \
-    --host "$dash_host" --port "$dash_port" --no-open --external-supervisor
+[ "$(/usr/bin/id -u)" = 0 ] || exec /usr/bin/env PATH="$anakot_path" \
+    anakot dashboard --host "$dash_host" --port "$dash_port" --no-open --external-supervisor
+exec /command/s6-setuidgid anakot /usr/bin/env PATH="$anakot_path" \
+    anakot dashboard --host "$dash_host" --port "$dash_port" --no-open --external-supervisor

@@ -8,6 +8,8 @@ export const deRedesign: RedesignOverlay = {
     newResultsTitle: (count: number) => `${count} neue Routine-Ergebnisse`
   },
   sharedMetrics: {
+    collectedReliability:
+      'App-Zustand: Abstürze, Start- und Antwortgeschwindigkeit, Updates, Messaging-Verbindungen, wie viele Maschinen welcher Art du verbindest, wie sie sich anmelden und starten und ob die Verbindung klappt',
     collectedMilestones:
       'Einrichtung: welche Schritte abgeschlossen sind, Anbieterverbindungen, wie viele Skills, Plugins und Routinen',
     sending:
@@ -218,8 +220,9 @@ export const deRedesign: RedesignOverlay = {
     },
     about: {
       channel: {
+        backendTitle: 'Rechner-Update-Kanal',
         heldBody: (v: string) =>
-          `Dieser Build ist neuer als das stabile Release ${v}, und deine Chats nutzen bereits seine Anakot-Laufzeit, die ${v} nicht öffnen kann. Anakot bleibt bei diesem Build, bis ein neueres stabiles Release erscheint.`
+          `Dieser Build ist neuer als Release ${v}, und deine Chats nutzen bereits seine Anakot-Laufzeit, die ${v} nicht öffnen kann. Anakot bleibt bei diesem Build, bis ein neueres Release erscheint.`
       }
     },
     connections: {
@@ -807,7 +810,9 @@ export const deRedesign: RedesignOverlay = {
     terminalGatewayRemovedBody:
       'Der Rechner, auf dem dieses Terminal lief, wurde entfernt; es kann nicht wieder geöffnet werden. Schließe diesen Tab.',
     terminalGatewayNoShellBody:
-      'Dieser Rechner bietet keinen Shell-Zugang; dieses Terminal kann nicht wieder geöffnet werden. Schließe diesen Tab.'
+      'Dieser Rechner bietet keinen Shell-Zugang; dieses Terminal kann nicht wieder geöffnet werden. Schließe diesen Tab.',
+    terminalGatewayTooOldBody: 'Das Anakot auf diesem Rechner ist zu alt für Remote-Terminals. Aktualisiere Anakot dort und öffne dann ein neues Terminal.',
+    terminalGatewayUnresolvedBody: 'Desktop konnte seine gespeicherten Rechner nicht laden, daher kann dieses Terminal noch nicht öffnen. Es öffnet sich, sobald sie geladen sind.'
   },
   preview: {
     saveScopeChanged:

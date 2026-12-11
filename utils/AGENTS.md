@@ -38,6 +38,7 @@ Code that fails a test has an owner elsewhere:
 | Anakot home and paths | `anakot_constants.py` |
 | Host facts, executable lookup | `anakot_platform/` |
 | Secrets and credentials | `agent/secret_scope.py` |
+| `.env` file contents, process-global env names, the process's own home | `anakot_cli/profile_env.py` |
 | Config reads and writes | `anakot_cli/config.py`, `anakot_cli/config_backend.py` |
 | YAML parsing policy | `anakot_yaml.py` |
 

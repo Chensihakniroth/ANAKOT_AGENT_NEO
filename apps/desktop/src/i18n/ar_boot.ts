@@ -6,6 +6,8 @@ import type { TranslationOverrides } from './define-locale'
 export const arBoot = {
   boot: {
     ready: 'Anakot Desktop جاهز',
+    loadingDesktopHeadline: 'جارٍ تحميل تطبيق سطح المكتب...',
+    loadingSubtitle: 'سيُفتح هنا بمجرد أن يصبح وكيلك جاهزًا. قد يستغرق هذا لحظة.',
     desktopBootFailedWithMessage: message => `فشل تشغيل سطح المكتب: ${message}`,
     steps: {
       connectingGateway: 'جار الاتصال ببوابة سطح المكتب',
@@ -18,6 +20,7 @@ export const arBoot = {
     // نصوص تشغيل Webapp: تبويب المتصفح لا يسمّي تطبيق سطح المكتب (lib/boot-copy).
     webapp: {
       ready: 'Anakot جاهز',
+      loadingHeadline: 'جارٍ تحميل تطبيق الويب...',
       steps: {
         startingConnection: 'جار بدء الاتصال',
         startingAnakot: 'جار بدء Anakot...'
@@ -140,7 +143,6 @@ export const arBoot = {
     tapCheck: 'اضغط للتحقق من التحديثات.',
     updateReady: count => `${count} تحديث متاح`,
     updateReadyUnknown: 'تحديث جديد جاهز.',
-    desktopRebuildReady: 'إعادة بناء تطبيق سطح المكتب جاهزة.',
     lastChecked: age => `آخر تحقق ${age}`,
     justNowSuffix: 'الآن',
     never: 'أبدا',

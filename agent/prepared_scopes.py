@@ -31,7 +31,7 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Iterator, Literal, Optional
 
-from agent.secret_scope import env_file_generation
+from anakot_cli.profile_env import env_file_generation
 from anakot_cli.config_backend import config_write_generation
 from anakot_constants import anakot_home_key
 

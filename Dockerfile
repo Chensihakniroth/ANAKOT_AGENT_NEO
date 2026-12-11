@@ -175,8 +175,11 @@ RUN set -eu; \
 # updated.
 COPY --chmod=0755 docker/tini-shim.sh /usr/bin/tini
 
-# Non-root user for runtime; UID can be overridden via ANAKOT_UID at runtime
-RUN useradd -u 10000 -m -d /opt/data anakot
+# Non-root user for runtime; UID can be overridden via ANAKOT_UID at runtime.
+# stage2-hook.sh reads the build UID from /etc/anakot/build-uid: a restarted
+# container keeps its remapped /etc/passwd, which no longer shows it.
+RUN useradd -u 10000 -m -d /opt/data anakot && \
+    mkdir -p /etc/anakot && id -u anakot > /etc/anakot/build-uid
 
 
 WORKDIR /opt/anakot
@@ -477,7 +480,7 @@ COPY docker/s6-rc.d/ /etc/s6-overlay/s6-rc.d/
 # slots from $ANAKOT_HOME/profiles/<name>/ after a container restart
 # (the /run/anakot-service/ scandir is tmpfs and wiped on restart). Phase 4.
 RUN mkdir -p /etc/cont-init.d && \
-    printf '#!/command/with-contenv sh\nexec /opt/anakot/docker/stage2-hook.sh\n' \
+    printf '#!/command/with-contenv /bin/sh\nexec /opt/anakot/docker/stage2-hook.sh\n' \
         > /etc/cont-init.d/01-anakot-setup && \
     chmod +x /etc/cont-init.d/01-anakot-setup
 COPY --chmod=0755 docker/cont-init.d/015-supervise-perms /etc/cont-init.d/015-supervise-perms
@@ -539,7 +542,15 @@ COPY --chmod=0755 docker/entrypoint-dispatch.sh /opt/anakot/docker/entrypoint-di
 # shim wins PATH resolution. The shim's last act is to exec the venv
 # binary by absolute path, so this PATH ordering is transparent to
 # every other consumer.
-ENV PATH="/opt/anakot/bin:/opt/anakot/.venv/bin:/opt/data/.local/bin:${PATH}"
+#
+# Only root-owned directories go here: this PATH is also the PATH of
+# PID 1, of every with-contenv script and of root `docker exec`, and
+# root boot scripts additionally pin a system-only PATH. The anakot
+# user's ~/.local/bin (profile wrappers, pip --user, uv tool) is added
+# right after the venv bin, where this PATH used to list it, only after
+# the switch to the anakot user: login shells (profile.d below), the
+# dropped CMD, the dashboard and the supervised gateways.
+ENV PATH="/opt/anakot/bin:/opt/anakot/.venv/bin:${PATH}"
 # Login shells re-read /etc/profile, which resets PATH; this re-adds the dirs above.
 COPY --chmod=0644 docker/profile-anakot-path.sh /etc/profile.d/anakot.sh
 # PM's atomic writer creates private facts for source installs. In the

@@ -49,58 +49,19 @@ def normalize_archive_parts(member_name: str) -> list[str]:
     return parts
 
 
+def archive_parts_or_empty(member_name: str) -> tuple[str, ...]:
+    """:func:`normalize_archive_parts` as a tuple, or ``()`` for a name it refuses (its caller reports those)."""
+    try:
+        return tuple(normalize_archive_parts(member_name))
+    except ValueError:
+        return ()
+
+
 def _reject_drive_qualified_parts(parts: list[str], member_name: str) -> None:
     """Reject any path component carrying a Windows drive/root prefix (e.g. ``foo/D:evil.txt``),
     which resets a ``WindowsPath`` join outside the staging root."""
     if any(PureWindowsPath(part).drive or PureWindowsPath(part).root for part in parts):
         raise ValueError(f"Unsafe archive member path: {member_name}")
-
-def _resolve_components(path) -> str:
-    """Resolve ``path`` one component at a time, following links and keeping a ``..`` that follows one."""
-    resolved = Path(os.path.abspath(str(path)))
-    current, todo, hops = Path(resolved.parts[0]), list(resolved.parts[1:]), 0
-    while todo:
-        part = todo.pop(0)
-        if part == "..":
-            current = current.parent
-        elif part == ".":
-            continue
-        else:
-            nxt = current / part
-            if hops < 64 and nxt.is_symlink():
-                hops += 1
-                link = os.readlink(nxt)
-                target = Path(link) if os.path.isabs(link) else (current / link)
-                current, todo = Path(target.parts[0]), list(target.parts[1:]) + todo
-                continue
-            current = nxt
-    return str(current)
-
-
-def _resolve_for_containment(path: Path) -> str:
-    """Symlink-aware resolution for a containment test.
-
-    ``os.path.realpath`` collapses ``<link>/..`` lexically on Windows *before* resolving the link, so
-    a link that escapes through another link (``z -> y/../../..`` where ``y`` is itself a link) reads
-    as contained and the extraction fails open. POSIX realpath already resolves this correctly.
-    """
-    if os.name != "nt":
-        return os.path.realpath(path)
-    return _resolve_components(path)
-
-
-def _strip_extended_prefix(path: str) -> str:
-    """Drop the Windows extended-length prefix so paths from different sources compare equal."""
-    return path.removeprefix("\\\\?\\")
-
-
-def _same_path(a: str, b: str) -> bool:
-    return a == b or os.path.normcase(a) == os.path.normcase(b)
-
-
-def _under_path(child: str, parent: str) -> bool:
-    """True when ``child`` resolves inside ``parent``, case-insensitively on NTFS."""
-    return os.path.normcase(child).startswith(os.path.normcase(parent) + os.sep)
 
 
 def make_targz(base: str, root_dir: str, base_dir: str, *, link_source: Optional[Path] = None) -> str:
@@ -114,16 +75,12 @@ def make_targz(base: str, root_dir: str, base_dir: str, *, link_source: Optional
     """
     archive_path = f"{base}.tar.gz"
     dest_dir = os.path.dirname(archive_path) or "."
-    source = _strip_extended_prefix(os.path.realpath(link_source)) if link_source is not None else None
+    source = os.path.realpath(link_source) if link_source is not None else None
 
     def _relative_links(info: tarfile.TarInfo) -> tarfile.TarInfo:
         if source is not None and info.issym() and os.path.isabs(info.linkname):
-            # A link read back by shutil.copytree(symlinks=True) carries the Windows extended-length
-            # prefix (\\?\C:\...), and realpath keeps it, so the containment test against the
-            # unprefixed ``source`` failed and every absolute link was archived unrelativized -- which
-            # import then (correctly) refuses. Judge containment case-insensitively too: NTFS is.
-            real = _strip_extended_prefix(os.path.realpath(info.linkname))
-            if _same_path(real, source) or _under_path(real, source):
+            real = os.path.realpath(info.linkname)
+            if real == source or real.startswith(source + os.sep):
                 inside = posixpath.join(base_dir, *Path(os.path.relpath(real, source)).parts)
                 info.linkname = posixpath.relpath(inside, posixpath.dirname(info.name))
         return info
@@ -156,7 +113,7 @@ def _create_archive_symlinks(links: list[tuple[tarfile.TarInfo, Path, Path]]) ->
     point at another profile.
     """
     def _inside(root: Path, path: Path) -> bool:
-        real_root, resolved = _resolve_for_containment(root), _resolve_for_containment(path)
+        real_root, resolved = os.path.realpath(root), os.path.realpath(path)
         return resolved == real_root or resolved.startswith(real_root + os.sep)
 
     made: dict[Path, bool] = {}

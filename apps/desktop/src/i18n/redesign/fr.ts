@@ -8,6 +8,8 @@ export const frRedesign: RedesignOverlay = {
     newResultsTitle: (count: number) => `${count} nouveaux résultats de routines`
   },
   sharedMetrics: {
+    collectedReliability:
+      'Santé de l’app : plantages, vitesse de démarrage et de réponse, mises à jour, connexions de messagerie, combien de machines de chaque type vous connectez, comment elles se connectent et démarrent, et si la connexion réussit',
     sending:
       'Si vous partagez, Anakot envoie les statistiques à Nous une fois par jour avec un identifiant aléatoire propre à cet agent. Hormis une note unique indiquant que Anakot a été installé, les statistiques d’avant votre accord ne sont jamais envoyées. Modifiez ce choix à tout moment dans les Paramètres.',
     sendDesc:
@@ -254,8 +256,9 @@ export const frRedesign: RedesignOverlay = {
     },
     about: {
       channel: {
+        backendTitle: 'Canal de mise à jour de la machine',
         heldBody: (v: string) =>
-          `Cette version est plus récente que la version stable ${v}, et vos discussions utilisent déjà son environnement d’exécution Anakot, que ${v} ne peut pas ouvrir. Anakot reste sur cette version jusqu’à la prochaine version stable.`
+          `Cette version est plus récente que la version ${v}, et vos discussions utilisent déjà son environnement d’exécution Anakot, que ${v} ne peut pas ouvrir. Anakot reste sur cette version jusqu’à la prochaine version.`
       }
     },
     connections: {
@@ -844,7 +847,11 @@ export const frRedesign: RedesignOverlay = {
     terminalGatewayRemovedBody:
       'La machine sur laquelle ce terminal tournait a été supprimée ; le terminal ne peut pas être rouvert. Fermez cet onglet.',
     terminalGatewayNoShellBody:
-      'Cette machine n’offre pas d’accès shell ; ce terminal ne peut pas être rouvert. Fermez cet onglet.'
+      'Cette machine n’offre pas d’accès shell ; ce terminal ne peut pas être rouvert. Fermez cet onglet.',
+    terminalGatewayTooOldBody:
+      'Le Anakot de cette machine est trop ancien pour les terminaux distants. Mettez Anakot à jour là-bas, puis ouvrez un nouveau terminal.',
+    terminalGatewayUnresolvedBody:
+      'Desktop n’a pas pu charger ses machines enregistrées ; ce terminal ne peut pas encore s’ouvrir. Il s’ouvrira dès leur chargement.'
   },
   preview: {
     saveScopeChanged: 'Revenez à la connexion et à l’agent d’origine pour enregistrer ce brouillon.',

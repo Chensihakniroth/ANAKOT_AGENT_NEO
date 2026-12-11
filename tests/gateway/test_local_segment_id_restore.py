@@ -28,8 +28,7 @@ async def test_local_segment_id_resolves_to_its_receipt_owner(tmp_path, monkeypa
     from gateway.session_contract import SessionActor, SessionRef
     from gateway.session_local import create_local_session
     from gateway.session_local_recovery import local_owner_ref
-    from persistence.sqlite.authority._local import local_receipt
-    from anakot_state_runtime import RuntimeStoreError
+    from persistence.core.errors import AuthorityRefusal as RuntimeStoreError
 
     monkeypatch.setattr(run, '_load_gateway_config', dict)
     authority = await initialize_session_authority(_runner(tmp_path), profile_id='fixture', instance_id='first')
@@ -39,11 +38,11 @@ async def test_local_segment_id_resolves_to_its_receipt_owner(tmp_path, monkeypa
     # A reset advances the conversation to a NEW physical transcript; the receipt stays on the owner.
     segment = authority.runner.session_store.reset_session(authority.sessions[ref.session_id].route).session_id
     assert segment != ref.session_id, 'the fixture must mint a distinct physical segment id'
-    assert local_receipt(authority.db, ref.session_id)['entry']['session_id'] == segment
+    assert authority.persistence.bindings.receipt(ref.session_id).current_target == segment
 
     # The raw segment id carries no receipt of its own -- exactly the refusal the switch logged.
     with pytest.raises(RuntimeStoreError) as exc:
-        local_receipt(authority.db, segment)
+        authority.persistence.bindings.receipt(segment)
     assert exc.value.reason == 'storage_unavailable'
 
     # The resolver maps the tip to the owner and leaves anything else untouched.

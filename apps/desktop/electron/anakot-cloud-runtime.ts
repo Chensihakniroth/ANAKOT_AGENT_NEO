@@ -30,6 +30,7 @@ import {
 } from './cloud-gateway-machines'
 import { cloudMachineLink } from './cloud-machines-types'
 import type { NativeTokenSet } from './native-oauth'
+import { isUserWake } from './oauth-rest-request'
 import { createPortalSession } from './portal-session'
 
 export interface AnakotCloudRuntimeDeps {
@@ -49,6 +50,8 @@ export interface AnakotCloudRuntimeDeps {
   fetchJson: (url: string, token: null | string, options?: any) => Promise<any>
   openExternal: (url: string) => Promise<void>
   localGateway: () => LocalGatewayCall | null
+  /** The local gateway started on demand, for a Cloud row's own dial (cloud-gateway-machines.ts). */
+  startLocalGateway?: () => LocalGatewayCall
   readRegistry: () => { connections?: Array<Record<string, unknown>> }
   log: (line: string) => void
 }
@@ -113,6 +116,8 @@ export function createAnakotCloudRuntime(deps: AnakotCloudRuntimeDeps) {
 
   const machines = createGatewayCloudMachines({
     localGateway: deps.localGateway,
+    startLocalGateway: deps.startLocalGateway,
+    background: () => !isUserWake(),
     rowIdsFor: baseUrl => {
       const url = deps.normalizeUrl(baseUrl)
       const row = deps
@@ -122,7 +127,9 @@ export function createAnakotCloudRuntime(deps: AnakotCloudRuntimeDeps) {
             cloudMachineLink(entry) !== null && typeof entry.url === 'string' && deps.normalizeUrl(entry.url) === url
         )
 
-      return cloudMachineLink(row)
+      const link = cloudMachineLink(row)
+
+      return link && { ...link, connectionId: String(row?.id ?? '') }
     },
     normalizeBaseUrl: deps.normalizeUrl,
     log: deps.log

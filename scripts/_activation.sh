@@ -117,6 +117,12 @@ anakot_activation_current() {
 anakot_ensure_env() {
     local repo="$1" script
     anakot_activation_current "$repo" && return 0
+    # An ordinary git command must not bootstrap into the implicit user home.
+    if [[ ${__HERMES_GIT_HOOK:-} == 1 ]] &&
+       [[ ${ANAKOT_HOME:-} != *[![:space:]]* || ${ANAKOT_RUNTIME_DIR:-} != *[![:space:]]* ]]; then
+        echo "git hook needs the Anakot dev environment: run 'source ./activate' at the checkout root, then retry" >&2
+        return 1
+    fi
     anakot_sync "$repo" || {
         echo "setup failed" >&2
         return 1

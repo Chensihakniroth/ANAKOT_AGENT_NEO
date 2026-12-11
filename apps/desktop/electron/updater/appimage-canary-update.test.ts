@@ -58,7 +58,7 @@ let port: number
 let servedFeedYaml: string
 
 function feedYaml(version: string): string {
-  const filename = `AnakotBundled-${version}-linux-x86_64.AppImage`
+  const filename = `AnakotBundled-${version.replace(/\+/g, '_')}-linux-x86_64.AppImage`
 
   return [
     `version: ${version}`,

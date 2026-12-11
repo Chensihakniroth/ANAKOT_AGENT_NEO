@@ -87,10 +87,10 @@ def client(tmp_path, monkeypatch, portal):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from anakot_cli.cloud_agents import passes
+    from anakot_cli.cloud_agents import state
     from anakot_cli.web_routers import cloud
 
-    passes._passes.clear()  # the process-lifetime pass cache: each test is a fresh gateway
+    state.reset()  # the process-lifetime Cloud store: each test is a fresh gateway
     home = tmp_path / "anakot"
     home.mkdir()
     monkeypatch.setenv("ANAKOT_HOME", str(home))

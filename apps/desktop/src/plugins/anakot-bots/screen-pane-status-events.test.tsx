@@ -23,6 +23,7 @@ vi.mock('@anakot/plugin-sdk', async () => {
     ),
     Codicon: () => null,
     GlyphSpinner: () => null,
+    onBrowserZoomSettled: () => () => {},
     Tip: ({ children }: { children: ReactNode }) => <>{children}</>,
     EmptyState: () => null,
     useValue: useStore,

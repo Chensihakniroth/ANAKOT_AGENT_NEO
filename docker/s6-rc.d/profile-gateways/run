@@ -1,4 +1,4 @@
-#!/command/with-contenv sh
+#!/command/with-contenv /bin/sh
 # shellcheck shell=sh
 # Unprivileged supervision tree for per-profile gateways.
 #
@@ -17,6 +17,21 @@
 
 scandir=/run/anakot-service
 
+# Runs as root: resolve commands from system directories only. The gateway
+# tree gets the inherited PATH with the anakot user's ~/.local/bin back after the venv bin
+# after the drop.
+anakot_path=":${PATH:-/opt/anakot/bin:/opt/anakot/.venv/bin:/usr/local/bin:/usr/bin:/bin}:"
+case "$anakot_path" in
+    *:/opt/data/.local/bin:*) ;;
+    *:/opt/anakot/.venv/bin:*)
+        anakot_path="${anakot_path%%:/opt/anakot/.venv/bin:*}:/opt/anakot/.venv/bin:/opt/data/.local/bin:${anakot_path#*:/opt/anakot/.venv/bin:}" ;;
+    *) anakot_path=":/opt/data/.local/bin$anakot_path" ;;
+esac
+anakot_path="${anakot_path#:}"
+anakot_path="${anakot_path%:}"
+PATH=/command:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
 # Skip the drop when already non-root (setgroups() lacks CAP_SETGID).
-[ "$(id -u)" = 0 ] || exec s6-svscan "$scandir"
-exec s6-setuidgid anakot s6-svscan "$scandir"
+[ "$(/usr/bin/id -u)" = 0 ] || exec /usr/bin/env PATH="$anakot_path" /command/s6-svscan "$scandir"
+exec /command/s6-setuidgid anakot /usr/bin/env PATH="$anakot_path" /command/s6-svscan "$scandir"

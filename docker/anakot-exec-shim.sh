@@ -49,9 +49,29 @@ if [ ! -x "$REAL" ]; then
     exit 127
 fi
 
+# PATH for the anakot CLI: the caller's PATH plus the anakot user's
+# ~/.local/bin (profile aliases, pip --user, uv tool) after the venv bin. That
+# directory is on the anakot-writable volume, so it is never handed to a
+# process that keeps root.
+anakot_path=":${PATH:-/opt/anakot/bin:/opt/anakot/.venv/bin:/usr/local/bin:/usr/bin:/bin}:"
+case "$anakot_path" in
+    *:/opt/data/.local/bin:*) ;;
+    *:/opt/anakot/.venv/bin:*)
+        anakot_path="${anakot_path%%:/opt/anakot/.venv/bin:*}:/opt/anakot/.venv/bin:/opt/data/.local/bin:${anakot_path#*:/opt/anakot/.venv/bin:}" ;;
+    *) anakot_path=":/opt/data/.local/bin$anakot_path" ;;
+esac
+anakot_path="${anakot_path#:}"
+anakot_path="${anakot_path%:}"
+
 # Already non-root? Just exec the real binary. This is the hot path for
 # supervised processes (uid 10000) and for `docker exec --user anakot`.
-if [ "$(id -u)" != "0" ]; then
+# id by absolute path: this branch decides whether the drop below happens.
+if [ "$(/usr/bin/id -u)" != "0" ]; then
+    # A supervised gateway's run script already set its PATH (an extra_env PATH as given).
+    if [ -z "${ANAKOT_S6_SUPERVISED_CHILD:-}" ]; then
+        PATH="$anakot_path"
+        export PATH
+    fi
     exec "$REAL" "$@"
 fi
 
@@ -84,4 +104,4 @@ fi
 # fail with EACCES. Mirrors main-wrapper.sh.
 export HOME=/opt/data
 
-exec "$S6_SUID" anakot "$REAL" "$@"
+exec "$S6_SUID" anakot /usr/bin/env PATH="$anakot_path" "$REAL" "$@"

@@ -1130,7 +1130,7 @@ class TestImportAtomicWrites:
         # And the aborted write must not litter the directory it staged in.
         assert list(anakot_home.glob(".config.yaml.*")) == []
 
-    def test_failed_external_member_leaves_existing_file_intact(self, tmp_path, monkeypatch):
+    def test_failed_external_member_leaves_existing_file_intact(self, tmp_path, monkeypatch, install_memory_provider):
         """Same invariant on the `_external/` branch, which writes outside ANAKOT_HOME."""
         dst_home = tmp_path / "dst"
         dst_home.mkdir()
@@ -1138,6 +1138,7 @@ class TestImportAtomicWrites:
         anakot_home.mkdir()
         honcho = dst_home / ".honcho"
         honcho.mkdir()
+        install_memory_provider(anakot_home, ".honcho")
         original = '{"peer":"original"}'
         (honcho / "config.json").write_text(original)
 
@@ -1187,12 +1188,13 @@ class TestImportAtomicWrites:
         assert real.read_text() == "model: restored\n"
 
     @pytest.mark.skipif(os.name != "posix", reason="POSIX symlinks")
-    def test_symlinked_external_target_keeps_its_symlink(self, tmp_path, monkeypatch):
+    def test_symlinked_external_target_keeps_its_symlink(self, tmp_path, monkeypatch, install_memory_provider):
         """Same guard on the `_external/` branch — the realistic dotfiles case."""
         dst_home = tmp_path / "dst"
         dst_home.mkdir()
         anakot_home = dst_home / ".anakot"
         anakot_home.mkdir()
+        install_memory_provider(anakot_home, ".honcho")
         dotfiles = dst_home / "dotfiles"
         dotfiles.mkdir()
         real = dotfiles / "honcho.json"
@@ -2461,82 +2463,6 @@ class TestRestoreConfigModelSettingsIfRewritten:
         ) is None
 
 
-
-
-
-
-
-# ---------------------------------------------------------------------------
-# Memory-provider external paths (~/.honcho, ~/.hindsight, ...) — captured via
-# MemoryProvider.backup_paths() and restored to their original home-relative
-# location, NOT under ANAKOT_HOME. (backup/import cycle data-loss fix)
-# ---------------------------------------------------------------------------
-
-class TestMemoryProviderExternalPaths:
-    def _make_min_tree(self, anakot_home: Path) -> None:
-        anakot_home.mkdir(parents=True, exist_ok=True)
-        (anakot_home / "config.yaml").write_text("model:\n  provider: openrouter\n")
-        (anakot_home / ".env").write_text("OPENROUTER_API_KEY=sk-test\n")
-        (anakot_home / "state.db").write_bytes(b"x")
-
-
-    def test_backup_skips_external_paths_outside_home(self, tmp_path, monkeypatch):
-        """A declared path outside the home dir is not portable and must be
-        skipped, never archived."""
-        anakot_home = tmp_path / ".anakot"
-        self._make_min_tree(anakot_home)
-        outside = tmp_path.parent / "outside-home-secret"
-        outside.mkdir(exist_ok=True)
-        (outside / "leak.json").write_text('{"secret":1}')
-
-        monkeypatch.setenv("ANAKOT_HOME", str(anakot_home))
-        monkeypatch.setattr(Path, "home", lambda: tmp_path)
-
-        import anakot_cli.backup as backup_mod
-        monkeypatch.setattr(
-            backup_mod, "_collect_memory_provider_external_paths", lambda: [outside]
-        )
-
-        out_zip = tmp_path / "backup.zip"
-        backup_mod.run_backup(Namespace(output=str(out_zip)))
-
-        with zipfile.ZipFile(out_zip) as zf:
-            names = set(zf.namelist())
-        assert not any(n.startswith("_external/") for n in names)
-        assert not any("leak.json" in n for n in names)
-        (outside / "leak.json").unlink()
-        outside.rmdir()
-
-    def test_import_restores_external_to_home_relative_location(self, tmp_path, monkeypatch):
-        """_external/ members restore to ~/<relpath>, not under ANAKOT_HOME,
-        and credential-shaped files get 0600."""
-        dst_home = tmp_path / "dst"
-        dst_home.mkdir()
-        anakot_home = dst_home / ".anakot"
-        anakot_home.mkdir()
-
-        zip_path = tmp_path / "backup.zip"
-        with zipfile.ZipFile(zip_path, "w") as zf:
-            zf.writestr("config.yaml", "model: {}\n")
-            zf.writestr(".env", "X=1\n")
-            zf.writestr("state.db", "")
-            zf.writestr("_external/.honcho/config.json", '{"peer":"bob"}')
-
-        monkeypatch.setenv("ANAKOT_HOME", str(anakot_home))
-        monkeypatch.setattr(Path, "home", lambda: dst_home)
-
-        from anakot_cli.backup import run_import
-        run_import(Namespace(zipfile=str(zip_path), force=True))
-
-        restored = dst_home / ".honcho" / "config.json"
-        assert restored.exists()
-        assert restored.read_text() == '{"peer":"bob"}'
-        # Credential-shaped file tightened.
-        assert (restored.stat().st_mode & 0o777) == 0o600
-        # External state did NOT leak into ANAKOT_HOME.
-        assert not (anakot_home / "_external").exists()
-
-
 # ---------------------------------------------------------------------------
 # run_import: ANAKOT_HOME override handling (issue #99839)
 # ---------------------------------------------------------------------------
@@ -2580,12 +2506,11 @@ class TestImportHonorsAnakotHomeOverride:
 
         zip_path = self._make_backup_zip(tmp_path)
 
-        import argparse
+        from anakot_cli import backup as backup_mod
 
-        from anakot_cli.backup import run_import
-
-        args = argparse.Namespace(zipfile=str(zip_path), force=True)
-        run_import(args)
+        # Pinned where run_import looks it up (bound by name at import), as the siblings do.
+        monkeypatch.setattr(backup_mod, "_get_platform_default_anakot_home", lambda: root)
+        backup_mod.run_import(Namespace(zipfile=str(zip_path), force=True))
 
         assert (profile / "config.yaml").read_text() == (
             "model:\n  provider: anthropic\n"

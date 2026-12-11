@@ -60,8 +60,11 @@ OAuth flow, an app on the user's machine can:
 3. Forward incoming requests to `inference-api.nousresearch.com/v1` with that
    bearer attached.
 
-Karakeep/OpenWebUI/etc. then point at `http://localhost:NNNN/v1` with any
-placeholder key. The user never copies their Portal key around — the proxy
+Karakeep/OpenWebUI/etc. then point at `http://localhost:NNNN/v1` with the
+proxy's own token as their API key (`anakot proxy start` prints it and keeps it
+owner-only in `$ANAKOT_HOME/proxy_token`: 0600 on POSIX, while on Windows the file inherits its
+directory's permissions). Every start in that profile reuses the file's token until the file is
+deleted, unless `ANAKOT_PROXY_TOKEN` pins one. The user never copies their Portal key around — the proxy
 rides on the credential Anakot already holds.
 
 Where this could live in Anakot:

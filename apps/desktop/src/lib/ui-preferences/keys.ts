@@ -31,6 +31,7 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'anakot.desktop.portalArtwork.v1',
   'anakot.desktop.portalDensity.v1',
   'anakot.desktop.portalReadingWidth.v1',
+  'anakot.desktop.portalSidebarStyle.v1',
   'anakot.desktop.textDirection',
   'anakot.desktop.translucency.v2',
   'anakot.desktop.user-bubble-transparency.v1',
@@ -48,12 +49,14 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'anakot.desktop.sidebarCardRows',
   'anakot.desktop.sidebarGrouping',
   'anakot.desktop.sidebarGrouping.allProfiles',
+  'anakot.desktop.sidebarHideMessaging',
   'anakot.desktop.sidebarRowMeta',
   'anakot.desktop.sidebarShowAllSessions',
   'anakot.desktop.sidebarShowArchived',
   'anakot.desktop.sidebarSortKey',
   // Status bar.
   'anakot.desktop.statusbarHidden.v2',
+  'anakot.desktop.statusbarOrder.v1',
   'anakot.desktop.statusbarVisible.v2',
   // Transcript and tools.
   'anakot.desktop.hideThreadTimeline',

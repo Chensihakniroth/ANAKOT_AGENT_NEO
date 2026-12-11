@@ -13,6 +13,8 @@ import time
 from pathlib import Path
 from typing import Literal, Protocol, runtime_checkable
 
+from anakot_constants import profile_layout_root
+
 ServiceManagerKind = Literal["systemd", "launchd", "windows", "s6", "none"]
 
 # Profile names become s6 service directory names (``<scandir>/gateway-<profile>/``), so they
@@ -247,8 +249,7 @@ def _profile_dir_for_gateway_service(name: str) -> Path:
     """
     profile = _profile_from_service(name)
     validate_profile_name(profile)
-    anakot_home = Path(os.environ.get("ANAKOT_HOME", "/opt/data"))
-    root = anakot_home.parent.parent if anakot_home.parent.name == "profiles" else anakot_home
+    root = profile_layout_root(Path(os.environ.get("ANAKOT_HOME", "/opt/data")))
     return root if profile == "default" else root / "profiles" / profile
 
 
@@ -516,8 +517,25 @@ class S6ServiceManager:
             "export HOME=/opt/data",
             "cd /opt/data",
         ]
+        # with-contenv restores the image PATH (root-owned dirs only), and the user check and the
+        # drop below call their tools by absolute path. A PATH in extra_env is the gateway's PATH
+        # as given; without one the gateway also gets the anakot user's ~/.local/bin, right after
+        # the venv bin as the image PATH used to list it. Either way root's PATH stays the image's.
+        if "PATH" in extra_env:
+            lines.append(f"anakot_path={shlex.quote(extra_env['PATH'])}")
+        else:
+            lines += [
+                'anakot_path=":$PATH:"',
+                'case "$anakot_path" in *:/opt/data/.local/bin:*) ;;'
+                ' *:/opt/anakot/.venv/bin:*) anakot_path="${anakot_path%%:/opt/anakot/.venv/bin:*}'
+                ':/opt/anakot/.venv/bin:/opt/data/.local/bin:${anakot_path#*:/opt/anakot/.venv/bin:}" ;;'
+                ' *) anakot_path=":/opt/data/.local/bin$anakot_path" ;; esac',
+                'anakot_path="${anakot_path#:}"',
+                'anakot_path="${anakot_path%:}"',
+            ]
         for k, v in sorted(extra_env.items()):
-            lines.append(f"export {k}={shlex.quote(v)}")
+            if k != "PATH":
+                lines.append(f"export {k}={shlex.quote(v)}")
         # Supervised-child sentinel: without it the supervised gateway re-entering
         # `_gateway_command_inner` with subcmd == "run" would dispatch `gateway start` → re-exec
         # `gateway run --replace` → `gateway start` … (see the matching guard there).
@@ -538,8 +556,8 @@ class S6ServiceManager:
         else:
             gateway_cmd = f"anakot -p {shlex.quote(profile)} gateway run --replace"
         # Skip the drop when already non-root (setgroups() lacks CAP_SETGID → s6 boot-loop).
-        lines.append(f'[ "$(id -u)" = 0 ] || exec {gateway_cmd}')
-        lines.append(f"exec s6-setuidgid anakot {gateway_cmd}")
+        lines.append(f'[ "$(/usr/bin/id -u)" = 0 ] || {{ PATH="$anakot_path"; exec {gateway_cmd}; }}')
+        lines.append(f'exec /command/s6-setuidgid anakot /usr/bin/env PATH="$anakot_path" {gateway_cmd}')
         return "\n".join(lines) + "\n"
 
     @staticmethod

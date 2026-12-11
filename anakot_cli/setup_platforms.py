@@ -7,6 +7,8 @@ import logging
 import re
 from pathlib import Path
 
+from anakot_constants import profile_layout_name
+
 logger = logging.getLogger("anakot_cli.setup")
 
 _TELEGRAM_BOT_TOKEN_RE = re.compile(r"^\d+:[A-Za-z0-9_-]{30,}$")
@@ -19,7 +21,7 @@ def _is_valid_telegram_bot_token(token: str) -> bool:
 
 def _profile_name_from_anakot_home(anakot_home) -> str | None:
     """Return the active profile name when ANAKOT_HOME is a profile dir."""
-    return anakot_home.name if anakot_home.parent.name == "profiles" else None
+    return profile_layout_name(anakot_home)
 
 
 def _setup_telegram_auto_result():

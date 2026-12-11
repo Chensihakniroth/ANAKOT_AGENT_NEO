@@ -374,6 +374,48 @@ both trees as a conflict, and `--allow-unrelated-histories` scales the conflict 
 
 ## Porting log
 
+### 2026-12-11 — regenerate onto `fde88fba71` (cycle `update/upstream-2026-12-11`)
+
+- **Target:** `fde88fba71` (upstream/main), **3,206** commits (non-merge) past `353b86cc2c`.
+  Cycle room `D:/School/PROJECT/anakot-regen-20261211`; safety tag `backup/pre-update-20261211`.
+- **Transform:** `rebrand.py --apply` + `--verify` **PASS** on 30,839 files (3,616 protected
+  occurrences, 18,416 content rewrites, 612 path renames, 30 brand files restored). Proven on a
+  pristine tree with only the tool seeded — the carry was applied *after* the transform, because
+  seeding carry paths first made `hermes_cli → anakot_cli` skip on "target exists" and left both
+  directories standing.
+- **Docs site: upstream replaced it.** `website/` (Docusaurus) is gone; docs are `apps/docs/`
+  (Next.js, 868 files). Decision: **follow upstream**, drop the old `website/` tree, and prune the
+  42 `website/**` entries from `brand/assets.manifest.json` + `brand/assets.list.txt` — those
+  snapshots never existed under `brand/assets/`, so the gate could not have restored them anyway.
+  The fork's published docs URL needs a one-time redeploy from `apps/docs`; docs brand art is a
+  follow-up (masters only carry `anakot-agent-banner.png`).
+- **Carry set, derived rather than trusted:** `fork_delta.py` vs the new tip, then classified by
+  *provenance* — a path whose only commits are the regenerate commits is upstream code upstream has
+  since moved or deleted (`website/**`, `tests/tools/test_file_*` → `tools/file_ops/`,
+  `plugins/model-providers/google` removed, `gateway/stream_dispatch.py`, `tools/file_state.py`),
+  so it is **not** carried. 43 fork-work paths survived that filter; 34 carried (9 `website/static`
+  brand images dropped with the site).
+- **Residue replayed** (`git apply --3way`, since the guard refuses cherry-pick): 14 files across
+  `anakot_cli/{config_defaults,models}`, `apps/desktop/.../discovery.css`, the portal group-chat and
+  `anakot-bots` membership/roster modules, `lefthook.yml`, `scripts/desktop-update/windows.ps1`,
+  `pm/uv.lock`. All applied cleanly.
+- **Seam adaptations the replay needed** (upstream moved the code, the fork's call site must follow):
+  `gateway/session_local_recovery.py` — `local_owner_ref` now uses the public
+  `authority.persistence.bindings.lineage_owner()` instead of importing `anakot_state_local`;
+  `authority.db` → `authority.persistence`; `contextlib.suppress(RuntimeStoreError)` →
+  `AuthorityRefusal` (upstream's rename, keep-both conflict). Its regression test moved the same
+  way (`persistence.core.errors.AuthorityRefusal`, `bindings.receipt(...).current_target`).
+- **Lock leg extended:** `fix_lock_identity` now also rewrites the pnpm workspace scope
+  (`@hermes/` → `@anakot/`) in `pnpm-lock.yaml` while leaving the name-exempt
+  `link:packages/hermes-ink` target alone — `--frozen-lockfile` was refusing an otherwise correct
+  lock. `uv.lock` root is `anakot-agent`, `pm/uv.lock` is `anakot-pm-runtime`.
+- **Tests:** `tests/anakot_cli/test_models.py` 77 passed;
+  `tests/gateway/test_local_segment_id_restore.py` 2 passed (after the seam fixes above);
+  `test_plugin_legacy_compat`, `test_free_model_suite_api`, `test_connectors_return_target`,
+  `test_desktop_build_env` green. `tests/anakot_cli/test_config.py` fails the same **2** nodes on
+  `main` (`TestEnvWriteDenylist::test_non_exec_near_misses_still_writable[git_config_parameters]`,
+  `[ld_preload]`) — pre-existing on this host, not a branch regression.
+
 ### 2026-12-11 — audit: divergence re-measured against the `353b86cc2c` target
 
 Re-measured after upstream's Dec 7–11 landing burst. No tree change, no port — the measurements

@@ -1,6 +1,9 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 
-import type { DesktopProfileRoute } from './desktop-profile'
+import { unwrapCloudSignInIpc } from '../../shared/src/cloud-signin-ipc'
+
+import type { DesktopDefaultProfileChange, DesktopProfileRoute } from './desktop-profile'
+import type { GatewayServiceBridge, GatewayServiceStatus } from './gateway-service-types'
 import type { HudModifierApi, HudModifierStatus } from './hud-modifier-types'
 import { customWindowControlsEnabled } from './window-controls'
 
@@ -27,8 +30,6 @@ const localSkin = ipcRenderer.sendSync('anakot:skin:local')
 // a preference set in another window or in this machine's Webapp paints at once.
 const uiPreferencesSnapshot = ipcRenderer.sendSync('anakot:ui-preferences:snapshot')
 
-import { unwrapExpectedNotFound } from './api-expected-404'
-
 contextBridge.exposeInMainWorld('anakotDesktop', {
   glassSupported: translucencySupport?.glass === true,
   translucencySupported: translucencySupport?.translucency === true,
@@ -52,17 +53,21 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
       return () => ipcRenderer.removeListener('anakot:ui-preferences:changed', listener)
     }
   },
-  getConnection: (profile, opts) => ipcRenderer.invoke('anakot:connection', profile, opts),
+  getConnection: (profile, opts) => ipcRenderer.invoke('anakot:connection', profile, opts).then(unwrapCloudSignInIpc),
   // Loopback origin that hosts YouTube's player for the file:// renderer.
   getEmbedHostOrigin: () => ipcRenderer.invoke('anakot:embed-host:origin'),
   // Registry-scoped backend resolution: { connectionId, profile } → descriptor.
-  getConnectionFor: payload => ipcRenderer.invoke('anakot:connection:for', payload),
+  getConnectionFor: payload => ipcRenderer.invoke('anakot:connection:for', payload).then(unwrapCloudSignInIpc),
   getProfileRoutes: profiles => ipcRenderer.invoke('anakot:plugin-profile-routes', profiles),
-  revalidateConnection: () => ipcRenderer.invoke('anakot:connection:revalidate'),
-  getGatewayWsUrl: profile => ipcRenderer.invoke('anakot:gateway:ws-url', profile),
+  revalidateConnection: (opts?: { connectionId?: null | string; force?: boolean; primary?: boolean }) =>
+    ipcRenderer.invoke('anakot:connection:revalidate', opts),
+  getGatewayWsUrl: (profile, options) =>
+    ipcRenderer
+      .invoke('anakot:gateway:ws-url', profile, options?.wake ? { wake: true } : undefined)
+      .then(unwrapCloudSignInIpc),
   // Registry-scoped fresh WS URL: { connectionId, profile } → result shape of
   // getGatewayWsUrl, minted against that connection's backend.
-  getGatewayWsUrlFor: payload => ipcRenderer.invoke('anakot:gateway:ws-url-for', payload),
+  getGatewayWsUrlFor: payload => ipcRenderer.invoke('anakot:gateway:ws-url-for', payload).then(unwrapCloudSignInIpc),
   // { connectionId, profile, pluginId, path } → one-use local plugin socket URL, null, or { refused: 'permission' }.
   getPluginWsUrl: payload => ipcRenderer.invoke('anakot:plugin:ws-url', payload),
   // Union agent roster across every registered connection.
@@ -348,8 +353,12 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
   profile: {
     getDefault: () => ipcRenderer.invoke('anakot:profile:default:get'),
     setDefault: (route: DesktopProfileRoute) => ipcRenderer.invoke('anakot:profile:default:set', route),
-    onDefaultChanged: (callback: (route: DesktopProfileRoute | null) => void) => {
-      const listener = (_event: Electron.IpcRendererEvent, route: DesktopProfileRoute | null) => callback(route)
+    onDefaultChanged: (callback: (route: DesktopProfileRoute | null, change?: DesktopDefaultProfileChange) => void) => {
+      const listener = (
+        _event: Electron.IpcRendererEvent,
+        route: DesktopProfileRoute | null,
+        change?: DesktopDefaultProfileChange
+      ) => callback(route, change)
       ipcRenderer.on('anakot:profile:default:changed', listener)
 
       return () => ipcRenderer.removeListener('anakot:profile:default:changed', listener)
@@ -362,10 +371,10 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
       ipcRenderer.invoke('anakot:profile:connections:remember', connectionId, profile),
     set: name => ipcRenderer.invoke('anakot:profile:set', name)
   },
-  // The handler resolves an expected 404 with a sentinel instead of rejecting
-  // (Electron logs a stack for every rejected invoke). Turn it back into the
-  // rejection the renderer expects — see electron/api-expected-404.ts.
-  api: request => ipcRenderer.invoke('anakot:api', request).then(unwrapExpectedNotFound),
+  // Main answers with its envelope (apps/shared/src/cloud-signin-ipc.ts): the
+  // remote body, a refused Cloud sign-in, or an expected 404 (which Electron
+  // would otherwise log with a stack), each its own variant, never by shape.
+  api: request => ipcRenderer.invoke('anakot:api', request).then(unwrapCloudSignInIpc),
   notify: payload => ipcRenderer.invoke('anakot:notify', payload),
   notifySupported: () => ipcRenderer.invoke('anakot:notify:supported'),
   claimStartupLatency: () => ipcRenderer.invoke('anakot:startup-latency:claim'),
@@ -441,6 +450,16 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
       return () => ipcRenderer.removeListener('anakot:minimize-to-tray:changed', listener)
     }
   },
+  gatewayService: {
+    get: () => ipcRenderer.invoke('anakot:gateway-service:get'),
+    set: enabled => ipcRenderer.invoke('anakot:gateway-service:set', enabled),
+    onChanged: callback => {
+      const listener = (_event: unknown, status: GatewayServiceStatus) => callback(status)
+      ipcRenderer.on('anakot:gateway-service:changed', listener)
+
+      return () => ipcRenderer.removeListener('anakot:gateway-service:changed', listener)
+    }
+  } satisfies GatewayServiceBridge,
   setDisableF12: blocked => ipcRenderer.send('anakot:devtools:disable-f12', blocked),
   setF12ShortcutActive: active => ipcRenderer.send('anakot:f12ShortcutActive', Boolean(active)),
   onF12Shortcut: callback => {
@@ -520,6 +539,7 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
   desktopPluginsRoot: () => ipcRenderer.invoke('anakot:fs:desktopPluginsRoot'),
   reconcileDesktopPlugins: async () => (await ipcRenderer.invoke('anakot:fs:reconcileDesktopPlugins')).published,
   reconcileDesktopPluginsReport: () => ipcRenderer.invoke('anakot:fs:reconcileDesktopPlugins'),
+  adoptDesktopHalf: payload => ipcRenderer.invoke('anakot:fs:adoptDesktopHalf', payload),
   logsRoot: (profile?: string) => ipcRenderer.invoke('anakot:fs:logsRoot', profile),
   renamePath: (targetPath, newName) => ipcRenderer.invoke('anakot:fs:rename', targetPath, newName),
   writeTextFile: (filePath, content) => ipcRenderer.invoke('anakot:fs:writeText', filePath, content),
@@ -586,6 +606,22 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
       return () => ipcRenderer.removeListener(channel, listener)
     }
   },
+  userDevice: {
+    state: () => ipcRenderer.invoke('anakot:user-device:state'),
+    setMode: (agent, mode) => ipcRenderer.invoke('anakot:user-device:set-mode', agent, mode),
+    forgetAgent: (agent, renamedTo) => ipcRenderer.invoke('anakot:user-device:forget-agent', agent, renamedTo),
+    authorize: (params, agent) => ipcRenderer.invoke('anakot:user-device:authorize', params, agent),
+    grant: (agent, sessionId, scope) => ipcRenderer.invoke('anakot:user-device:grant', agent, sessionId, scope),
+    exec: (params, agent) => ipcRenderer.invoke('anakot:user-device:exec', params, agent),
+    cancel: (params, agent) => ipcRenderer.invoke('anakot:user-device:cancel', params, agent),
+    release: (params, agent) => ipcRenderer.invoke('anakot:user-device:release', params, agent),
+    onChanged: callback => {
+      const listener = (_event, payload) => callback(payload)
+      ipcRenderer.on('anakot:user-device:changed', listener)
+
+      return () => ipcRenderer.removeListener('anakot:user-device:changed', listener)
+    }
+  },
   onClosePreviewRequested: callback => {
     const listener = () => callback()
     ipcRenderer.on('anakot:close-preview-requested', listener)
@@ -617,6 +653,23 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
     return () => ipcRenderer.removeListener('anakot:deep-link', listener)
   },
   signalDeepLinkReady: () => ipcRenderer.invoke('anakot:deep-link-ready'),
+  // A pop-out's Sign in to Nous: the main window runs it (electron/cloud-signin-window.ts).
+  requestCloudSignIn: () => ipcRenderer.send('anakot:cloud-signin:request'),
+  takeCloudSignInRequest: () => ipcRenderer.invoke('anakot:cloud-signin:take'),
+  onCloudSignInRequested: callback => {
+    const listener = () => callback()
+    ipcRenderer.on('anakot:cloud-signin:start', listener)
+
+    return () => ipcRenderer.removeListener('anakot:cloud-signin:start', listener)
+  },
+  // The main window's sign-in succeeded: every window hears it (a parked Cloud machine redials).
+  cloudSignInDone: () => ipcRenderer.send('anakot:cloud-signin:done'),
+  onCloudSignedIn: callback => {
+    const listener = () => callback()
+    ipcRenderer.on('anakot:cloud-signin:signed-in', listener)
+
+    return () => ipcRenderer.removeListener('anakot:cloud-signin:signed-in', listener)
+  },
   probePluginRepo: payload => ipcRenderer.invoke('anakot:plugin:probe', payload),
   installDesktopPlugin: payload => ipcRenderer.invoke('anakot:plugin:installDesktop', payload),
   removeDesktopPlugin: payload => ipcRenderer.invoke('anakot:plugin:removeDesktop', payload),

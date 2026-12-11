@@ -15,7 +15,7 @@ def test_invalid_options_are_reported_before_reading_profile(monkeypatch, capsys
     monkeypatch.setattr("anakot_cli.main._confirm_startup_expensive_model_override", lambda args: unexpected())
     from anakot_cli.gateway_client import GatewayClientError
 
-    def refused():
+    def refused(**_kw):
         raise GatewayClientError("transport reached")
     monkeypatch.setattr("anakot_cli.gateway_chat.connect_gateway", refused)
     assert launch_gateway_chat(Namespace(safe_mode=True, model="explicit", provider="custom", query="x")) == 1

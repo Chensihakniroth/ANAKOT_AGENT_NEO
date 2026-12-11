@@ -713,6 +713,12 @@ FORK_TREE_EDITS: dict[str, tuple[tuple[str, str], ...]] = {
             '  --portal-sidebar-count-fill: var(--portal-raw-ink-10);\n',
         ),
     ),
+    # Upstream's artwork test names one of ITS pictures. The fork replaces the union with its own
+    # eclipse set, so the literal stops typechecking; swap it for a fork picture, keeping the row's
+    # intent (a valid non-null choice round-trips through the metrics bucket).
+    "apps/desktop/src/app/contrib/hooks/use-desktop-metrics.test.ts": (
+        ("        artwork: 'ascend',", "        artwork: 'eclipse',"),
+    ),
 }
 
 SKIP_DIRS = {
@@ -1028,6 +1034,13 @@ def verify_assets() -> list[str]:
 
 _LOCK_IDENTITY = re.compile(r'"hermes-(agent|pm-runtime)"')
 
+# The pnpm workspace lock is skip-listed too, so it keeps the upstream scope on
+# every dependency entry while each workspace `package.json` declares `@anakot/*`;
+# `--frozen-lockfile` then refuses the install. Rewrite the SCOPE only: the
+# `link:packages/hermes-ink` target is a directory NAME (name-exempt on purpose)
+# and must keep its spelling.
+_PNPM_SCOPE = re.compile(r"(['\"])@hermes/")
+
 
 def _lock_files() -> list[str]:
     out = []
@@ -1035,17 +1048,23 @@ def _lock_files() -> list[str]:
         dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
         if "uv.lock" in filenames:
             out.append(os.path.relpath(os.path.join(dirpath, "uv.lock"), REPO).replace("\\", "/"))
+        if "pnpm-lock.yaml" in filenames:
+            out.append(os.path.relpath(os.path.join(dirpath, "pnpm-lock.yaml"), REPO).replace("\\", "/"))
     return out
 
 
 def fix_lock_identity(apply: bool) -> list[str]:
-    """Rename the root package inside uv.locks.
+    """Rename the root package inside uv.locks, and the scope inside pnpm-lock.
 
     Lockfiles are skip-listed from the text walk, so the hermes->anakot rename
     never reaches the root package name (`hermes-agent`, `hermes-pm-runtime`);
     a stale root name makes `uv sync --locked` refuse the lock (the isolated
     runtime behind `anakot update`). Quoted exact names only: third-party
     `hermes-*` packages (hermes-parser, hermes-estree) are untouched.
+
+    The same skip-listing leaves `pnpm-lock.yaml` naming `@hermes/shared` and
+    `@hermes/ink` while those workspaces declare `@anakot/*`, so
+    `--frozen-lockfile` refuses. Rewrite the quoted scope only.
     """
     fixed = []
     for rel in _lock_files():
@@ -1053,6 +1072,8 @@ def fix_lock_identity(apply: bool) -> list[str]:
         with open(full, encoding="utf-8-sig") as fh:
             text = fh.read()
         new_text = _LOCK_IDENTITY.sub(r'"anakot-\1"', text)
+        if os.path.basename(rel) == "pnpm-lock.yaml":
+            new_text = _PNPM_SCOPE.sub(r"\1@anakot/", new_text)
         if new_text != text:
             fixed.append(rel)
             if apply:

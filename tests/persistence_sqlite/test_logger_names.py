@@ -32,6 +32,7 @@ _MAIN_LOGGER_NAMES = frozenset({
     "anakot_state_reconcile",
     "anakot_state_registry",
     "agent.subagents.background",
+    "agent.subagents.spawn",
 })
 
 

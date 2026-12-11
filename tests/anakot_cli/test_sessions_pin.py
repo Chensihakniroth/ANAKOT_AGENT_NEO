@@ -16,7 +16,10 @@ import pytest
 
 @pytest.fixture(autouse=True)
 def existing_store(tmp_path, monkeypatch):
-    monkeypatch.setattr("anakot_constants.get_anakot_home", lambda: tmp_path)
+    # The home comes from ANAKOT_HOME, not a stand-in for anakot_constants.get_anakot_home:
+    # main() imports modules for the first time here, and each `from anakot_constants import
+    # get_anakot_home` would keep that stand-in, and this test's dead tmp_path, for the process.
+    monkeypatch.setenv("ANAKOT_HOME", str(tmp_path))
     (tmp_path / "state.db").touch()
 
 

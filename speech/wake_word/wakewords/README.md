@@ -2,7 +2,7 @@
 
 `hey_anakot.tflite` — the on-device "Hey Anakot" hotword model. This is the
 default detector for the wake word feature (see
-`website/docs/user-guide/features/wake-word.md`); no training or setup is
+`apps/docs/content/en/user-guide/features/wake-word.md`); no training or setup is
 required to say "hey anakot".
 
 - **Engine:** [pyopen-wakeword](https://github.com/rhasspy/pyopen-wakeword)

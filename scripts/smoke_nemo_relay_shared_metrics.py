@@ -403,6 +403,7 @@ def _validate_gateway_turn_rows(rows: dict[str, list[dict[str, Any]]]) -> None:
 # The metric names the scenario must produce, exactly, in SQLite and in the export.
 EXPECTED_METRIC_NAMES = frozenset({
     "anakot.client.active",
+    "anakot.config.off_default",  # the smoke config changes several shipped settings
     "anakot.context_peak.count",
     "anakot.extension.install.count",  # iuf c1
     "anakot.gateway.reply_latency",

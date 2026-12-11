@@ -218,6 +218,19 @@ export function checkAnakotUpdate(force = false, owner?: ResolvedOwner): Promise
     : anakotApi<BackendUpdateCheckResponse>({ ...profileScoped(), ...request })
 }
 
+/** Persist the connected source backend's update channel (`stable` | `canary` | `main`)
+ *  in its root config.yaml and return a fresh forced update check against that channel. */
+export function setAnakotUpdateChannel(
+  channel: 'stable' | 'canary' | 'main',
+  owner?: ResolvedOwner
+): Promise<BackendUpdateCheckResponse> {
+  const request = { path: '/api/anakot/update/channel', method: 'POST', body: { channel } }
+
+  return owner
+    ? anakotApiAs<BackendUpdateCheckResponse>(owner, request)
+    : anakotApi<BackendUpdateCheckResponse>({ ...profileScoped(), ...request })
+}
+
 export function getActionStatus(
   name: string,
   lines = 200,
