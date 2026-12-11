@@ -109,10 +109,10 @@ Mark a cluster `PORTED (partial)` when only some surfaces were adapted, and reco
 
 ## Tracking table
 
-> **SUPERSEDED — do not triage these rows (2026-12-06).** All 70 rows below are from the
+> **SUPERSEDED — do not triage these rows (2026-12-06, refreshed 2026-12-11).** All 70 rows below are from the
 > `eaac327f..9d94f822` window, which the 2026-12-04 regenerate onto `e9e4349ab6` brought into the tree
-> wholesale. Nothing here is outstanding work. Kept only as history; the live queue is the
-> `e9e4349ab6..upstream/main` window recorded in the porting log.
+> wholesale (and the 2026-12-07 regenerate onto `353b86cc2c` carried forward). Nothing here is outstanding work. Kept only as history; the live queue is the
+> `353b86cc2c..upstream/main` window recorded in the porting log.
 
 Seeded from the 2026-11-13 scan — the newest commit of each behavioural cluster. Empty `Notes` means
 it has not been triaged yet.
@@ -194,10 +194,10 @@ it has not been triaged yet.
 
 ## Tracking table — 2026-11-16 window (9d94f822..be73ce8e76)
 
-> **SUPERSEDED — do not triage these rows (2026-12-06).** All 70 rows below are from the
+> **SUPERSEDED — do not triage these rows (2026-12-06, refreshed 2026-12-11).** All 70 rows below are from the
 > `9d94f822..be73ce8e76` window, which the 2026-12-04 regenerate onto `e9e4349ab6` brought into the
-> tree wholesale. Nothing here is outstanding work. Kept only as history; the live queue is the
-> `e9e4349ab6..upstream/main` window recorded in the porting log.
+> tree wholesale (and the 2026-12-07 regenerate onto `353b86cc2c` carried forward). Nothing here is outstanding work. Kept only as history; the live queue is the
+> `353b86cc2c..upstream/main` window recorded in the porting log.
 
 Seeded from the 2026-11-16 scan — the newest commit of each behavioural cluster in the
 `9d94f822..be73ce8e76` window. These are **disjoint** from the 2026-11-13 table above (that window was
@@ -373,6 +373,63 @@ both trees as a conflict, and `--allow-unrelated-histories` scales the conflict 
 ---
 
 ## Porting log
+
+### 2026-12-11 — audit: divergence re-measured against the `353b86cc2c` target
+
+Re-measured after upstream's Dec 7–11 landing burst. No tree change, no port — the measurements
+the next cycle should start from:
+
+- **Base confirmed:** the regenerate target `353b86cc2c` (2026-12-04, landed Dec 7 as
+  `67454ac581`) still beats the head on byte-identical blobs — `main ∩ 353b86cc2c` = **11,481**
+  vs `main ∩ upstream/main` (**10,772**); fork carries 29,491 unique blobs. No drift.
+- **Gap to head `83554430b6` (2026-12-11):** **3,370** commits (**3,289** non-merge) — the whole
+  backlog. Almost all of it landed Dec 7–11 by committer date (1,207 / 319 / 637 / 662 / 364).
+  Still **no merge base** (`git merge-base main upstream/main` empty), so the next refresh is
+  another regenerate onto `upstream/main`, not a merge.
+- **Window composition** (`353b86cc2c..upstream/main`, non-merge): **fix 1,898**, feat 172 — this
+  window is overwhelmingly fixes. By scope: desktop 598, gateway 376, catalog 145,
+  plugin-catalog 114, cli 97, plugins 60, mcp 53, agent 50.
+- **Files:** 5,222 changed paths; 1,032 added (586 non-test + 446 test by path). Top-level:
+  apps 2,486, tests 1,184, hermes_cli 326, plugin-catalog 216. `apps/desktop/src` alone changes
+  1,374 files and gains 190 added files under `apps/desktop`.
+- **Whole subsystems upstream added that do not exist here** (dirs absent, `hermes_cli` mapped to
+  `anakot_cli`):
+  - **user-device / "Execution on this computer"** — `tools/user_device/` (7),
+    `gateway/user_device_bridge.py`, `agent/user_device_prompt.py`,
+    `tui_gateway/user_device_sidecar.py`, `terminal_backends/device.py`,
+    `apps/desktop/electron/user-device/` (6), `apps/shared/src/user-device.ts`: a remote agent
+    runs `device="user"` tool calls on the signed-in user's own computer. Biggest single
+    feature cluster in the window.
+  - **`anakot_cli/bundle_migration/`** (12) — migrate off source installs, upgrade Stable
+    bundles in place, Stable/Canary/Main channel selection (HACORE-860).
+  - **`apps/docs/`** (88) — upstream replaced the Docusaurus site with Fumadocs/Next.js. The
+    fork still ships `website/`; taking this is a structural decision, not a regen detail.
+  - `tools/builtin/files/` state + tracking (4); `.github/codeql/` (29, CI scanning, low
+    priority); `anakot_cli/assets/` (2). By contrast `anakot_cli/{cloud_agents,observability,
+    subcommands,web_routers,data}` already exist here — they only gained files.
+- **Desktop feat clusters** (from `feat(desktop)` subjects): sidebar redesign (slim/rows looks,
+  Show/Hide chats toggle, mobile compact sidebar), unified Settings > Models page with
+  subagent/aux surfacing, Appearance sidebar thumbnails + Color mode, Portal quality pass,
+  self-drawn Windows/Linux window controls, ChatGPT + Google on the Connections tab,
+  PC-wide presence + unfocused-background-chat alerts, streamed dictation transcript,
+  new chats starting in Home with a project picker, branched-chat nesting, one-row group
+  chat header, pixel-shimmer reveal on self-improvement reviews.
+- **Gateway feats:** `--listen` / `HERMES_GATEWAY_LISTEN` override, `gateway.api_port` pinning,
+  connection-level client presence (`active_clients()`), the post-upgrade handshake folded
+  into one `client.hello` round trip, status report carrying version/memory/disk.
+- **Catalog churn (noise, comes free with a regenerate):** 89 new `plugin-catalog/*.yaml`
+  entries plus re-pins/bumps (atlas-intelligent-ui, thea, Taskade, ArmorHermes, …).
+- **What the fork actually owns** (`fork_delta.py`, base `353b86cc2c`, fork `main`): 18,347
+  changed paths = 4,179 renames + 13,816 rename-only `M` + **146 genuine `M`** + **161 added**
+  + **45 deleted** → footprint **352 files**. Genuine edits by area: apps 121, website 9,
+  assets 6, root 4, scripts 4, agent 1, web 1. Everything else is the rebrand.
+- **Fork work since the regen:** 16 commits (`67454ac581..main`) — Portal artwork matte/dim
+  series, gateway group-chat visibility, `pm.lock` root identity fix, hook/EOL fixes, and the
+  live-only OpenRouter model list (`421268143a`, `8ebc8db682`). All of it is in the 352-file
+  footprint above and must survive the next regenerate.
+- **Consequence:** the live queue is now the `353b86cc2c..upstream/main` window. The seeded
+  tables' banners pointed at the `e9e4349ab6` window; updated to this one. Next refresh =
+  regenerate onto a fresh `upstream/main`.
 
 ### 2026-12-07 — regenerate onto `353b86cc2c` landed
 
