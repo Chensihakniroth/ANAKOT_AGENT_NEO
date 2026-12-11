@@ -176,7 +176,8 @@
    palette's, not the fork's. */
 :root.dark[data-shell='portal']:not([data-custom-skin]):not([data-artwork-dark='none']),
 :root[data-shell='portal']:not(.dark):not([data-custom-skin]):not([data-artwork-light='none']) {
-  --artwork-over: linear-gradient(rgb(0 0 0 / 0.3), rgb(0 0 0 / 0.3));
+  --artwork-dim: color-mix(in srgb, var(--portal-raw-black) 30%, transparent);
+  --artwork-over: linear-gradient(var(--artwork-dim), var(--artwork-dim));
 }
 
 /* ── Thumbnails ("Make it yours" 18695:18095) ─────────────────────────────────────────────── */

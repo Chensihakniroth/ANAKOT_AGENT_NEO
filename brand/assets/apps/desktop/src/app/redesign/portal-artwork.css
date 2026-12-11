@@ -168,6 +168,18 @@
   --artwork-h: 890;
 }
 
+/* Dim: the art stack's own scrim, painted over the picture and its ground and under every veil, so
+   the canvas, a route overlay and the docked composer dim by the same amount. One declaration, both
+   themes — the light artwork's ink is near-black already, so scaling the image cannot dim it: its
+   brightness is the ground, and only a scrim reaches that.
+   Scoped to a chosen artwork: `none` and a custom skin paint no picture, and their canvas is the
+   palette's, not the fork's. */
+:root.dark[data-shell='portal']:not([data-custom-skin]):not([data-artwork-dark='none']),
+:root[data-shell='portal']:not(.dark):not([data-custom-skin]):not([data-artwork-light='none']) {
+  --artwork-dim: color-mix(in srgb, var(--portal-raw-black) 30%, transparent);
+  --artwork-over: linear-gradient(var(--artwork-dim), var(--artwork-dim));
+}
+
 /* ── Thumbnails ("Make it yours" 18695:18095) ─────────────────────────────────────────────── */
 
 /* Each artwork's card in the first-time splash's picker (app/discovery/make-it-yours.tsx):
