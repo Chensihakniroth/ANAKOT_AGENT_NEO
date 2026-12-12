@@ -13,8 +13,8 @@ import {
 } from 'react'
 import { useLocation } from 'react-router'
 
-import catalogWingRetro from '@/assets/catalog-wing-retro.svg'
 import figmaRobot from '@/assets/figma-rail-robot.svg'
+import { BrandMark } from '@/components/brand-mark'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { Tip, TipKeybindLabel } from '@/components/ui/tooltip'
@@ -221,10 +221,11 @@ function RailButton({
   )
 }
 
-/** Blue Anakot wing badge (HADESK-265 §2: 16×28 vertical badge centred on the 16px icon column).
+/** Anakot brand mark on the icon column. The mark carries its own squircle, so it needs no chip
+ *  background or mask, and BrandMark picks the light/dark variant from the live theme.
  *  It doubles as the rail's collapse/expand control — except in compact, where the rail is always
  *  the icon strip and the badge is decoration, not a control. */
-function GlobalNavWingBadge({
+function GlobalNavBrandBadge({
   collapsed,
   compact,
   navId,
@@ -236,21 +237,16 @@ function GlobalNavWingBadge({
   onToggle: () => void
 }) {
   const { t } = useI18n()
-  const glyph = (
-    <span
-      aria-hidden
-      className="portal-nav-wing-glyph"
-      style={{
-        WebkitMaskImage: `url(${catalogWingRetro})`,
-        maskImage: `url(${catalogWingRetro})`
-      }}
-    />
+  const mark = (
+    <span aria-hidden className="portal-nav-wing-glyph">
+      <BrandMark className="size-5" data-slot="global-nav-badge" />
+    </span>
   )
 
   if (compact) {
     return (
       <span aria-hidden className="portal-nav-wing-badge" data-slot="global-nav-badge">
-        {glyph}
+        {mark}
       </span>
     )
   }
@@ -266,7 +262,7 @@ function GlobalNavWingBadge({
         onClick={onToggle}
         type="button"
       >
-        {glyph}
+        {mark}
       </button>
     </Tip>
   )
@@ -989,7 +985,7 @@ export function SimplifiedGlobalNav({ onNavigate, footer }: SimplifiedGlobalNavP
       style={{ ...navProgressStyle(effectiveWidth, direction), width: `${effectiveWidth}px` }}
     >
       <div className="portal-nav-header" data-slot="global-nav-header">
-        <GlobalNavWingBadge collapsed={collapsed} compact={compact} navId={navId} onToggle={toggleNav} />
+        <GlobalNavBrandBadge collapsed={collapsed} compact={compact} navId={navId} onToggle={toggleNav} />
         <span className="portal-nav-brand">Anakot Agent</span>
         <Tip label={t.titlebar.search}>
           <Button

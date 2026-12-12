@@ -254,6 +254,10 @@ export function buildStampPayload(stamp, env = process.env, platform = process.p
   if (variant === 'bundled') base.receiverProtocol = 1
   if (variant === 'bundled' && platform === 'darwin') base.signedDmg = true
 
+  // `desktop` is the GUI-only payload of the same bundled product, so it takes
+  // the bundled update owner (the OS App Installer on Windows) — it shares that
+  // product's app identity, feed and MSIX identity.
+  const bundledMechanism = { win32: 'app-installer', darwin: 'electron-updater' }[platform] || 'external'
   const updateMechanism = {
     '': 'self',
     bootstrap: 'self',
@@ -270,7 +274,7 @@ export function buildStampPayload(stamp, env = process.env, platform = process.p
   }
   return {
     ...base,
-    payload: variant === "store" ? "bundled" : variant || "bootstrap",
+    payload: bundled ? 'bundled' : variant || 'bootstrap',
     distribution: "desktop-app",
 
     updateMechanism: commitBuild ? 'external' : updateMechanism,
