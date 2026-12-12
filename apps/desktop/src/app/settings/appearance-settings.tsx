@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { type ReactNode, useContext, useEffect, useMemo, useState } from 'react'
 
 import { useDebounced } from '@/app/hooks/use-debounced'
+import { BootScreen } from '@/components/boot-screens'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { Badge } from '@/components/ui/badge'
 import { SearchField } from '@/components/ui/search-field'
@@ -27,6 +28,7 @@ import { themeModePick } from '@/store/ia-metrics-contract'
 import { $modeShadowed } from '@/store/interface-mode'
 import { $introSplash, setIntroSplash } from '@/store/intro-splash'
 import { $fileBrowserOpen, setFileBrowserOpen } from '@/store/layout'
+import { $loadingScreen, LOADING_SCREENS, setLoadingScreen } from '@/store/loading-screen'
 import { $showModelPricing, setShowModelPricing } from '@/store/model-pricing'
 import { notifyError } from '@/store/notifications'
 import { $portalDensity, PORTAL_DENSITIES, setPortalDensity } from '@/store/portal-density'
@@ -83,6 +85,7 @@ import { AppearanceExtraSlot } from './appearance-contrib'
 import { AppearanceOverview } from './appearance-overview'
 import { appearanceOverviewCopy } from './appearance-overview-copy'
 import { appearanceSearchEntries } from './appearance-search'
+import { type LoadingScreenCopy, loadingScreenCopy } from './appearance-loading-copy'
 import { APPEARANCE_SUBPAGES, type AppearanceSubpageId } from './appearance-subpages'
 import { ChatFontSetting } from './chat-font-setting'
 import { MODE_OPTIONS } from './constants'
@@ -1369,11 +1372,53 @@ function AdvancedGroup({ title, children }: AdvancedGroupProps) {
   )
 }
 
+/** Appearance › Loading screen (store/loading-screen.ts): which screen the connecting overlay
+ *  wears while the gateway dials. The preview mounts the real component — the same one the overlay
+ *  renders — so what the picker shows is what a boot actually looks like. A preview has no gateway
+ *  to wait for, so it fills on a loop instead of on real progress. */
+function LoadingScreenSection({ copy }: { copy: LoadingScreenCopy }) {
+  const { t } = useI18n()
+  const screen = useStore($loadingScreen)
+  const [progress, setProgress] = useState(0)
+
+  useEffect(() => {
+    const id = window.setInterval(() => setProgress(previous => (previous + 3) % 100), 120)
+
+    return () => window.clearInterval(id)
+  }, [])
+
+  return (
+    <div className="appearance-loading-section">
+      <p className="appearance-loading-hint">{copy.description}</p>
+      <SegmentedControl
+        onChange={id => {
+          triggerHaptic('selection')
+          setLoadingScreen(id)
+        }}
+        options={LOADING_SCREENS.map(id => ({ id, label: copy.options[id] }))}
+        value={screen}
+      />
+      {/* Decorative: the copy it would announce is the picker's own labels. */}
+      <div aria-hidden="true" className="appearance-loading-preview">
+        <BootScreen
+          headline={copy.title}
+          id={screen}
+          leaving={false}
+          progress={progress}
+          subtitle={t.boot.loadingSubtitle}
+          waking={null}
+        />
+      </div>
+    </div>
+  )
+}
+
 /** Redesigned Appearance › Advanced (829:2712): Text, Chat and Layout as drawn, then the controls
  *  that only mean something on this computer (theme gallery, window chrome, pet — note 832:2953). */
 export function AppearanceAdvancedSettings() {
   const { locale } = useI18n()
   const copy = appearanceAdvancedCopy(locale)
+  const loading = loadingScreenCopy(locale)
   const [query, setQuery] = useState('')
   // Portal-only surface, and the portal shell has no vibe hearts.
   const portal = usePortalShell()
@@ -1403,6 +1448,9 @@ export function AppearanceAdvancedSettings() {
         <ThreadTimelineRow copy={copy.timeline} />
         <ModelPricingRow copy={copy.pricing} />
         <WelcomeScreenRow copy={copy.welcome} />
+      </AdvancedGroup>
+      <AdvancedGroup title={loading.title}>
+        <LoadingScreenSection copy={loading} />
       </AdvancedGroup>
       <AdvancedGroup title={copy.groups.device}>
         <AppearanceThemeSettings compact includeId={false} query={query} setQuery={setQuery} />

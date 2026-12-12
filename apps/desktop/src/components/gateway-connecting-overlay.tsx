@@ -1,12 +1,10 @@
-import './gateway-connecting-overlay.css'
-
 import type { ConnectionState } from '@anakot/shared'
 import { useStore } from '@nanostores/react'
-import { type CSSProperties, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 import { useIsCloudPrimary } from '@/app/gateway/hooks/cloud-primary'
+import { BOOT_SCREEN_LEAVE_MS, BootScreen } from '@/components/boot-screens'
 import { Button } from '@/components/ui/button'
-import { DecodeText } from '@/components/ui/decode-text'
 import { prefersReducedMotion } from '@/hooks/use-media-query'
 import { useI18n } from '@/i18n'
 import { bootLoadingHeadline } from '@/lib/boot-copy'
@@ -14,6 +12,7 @@ import { wakingMessage } from '@/lib/cloud-waking'
 import { cn } from '@/lib/utils'
 import { $desktopBoot, type DesktopBootState } from '@/store/boot'
 import { $gatewaySwitching } from '@/store/gateway-switch'
+import { $loadingScreen } from '@/store/loading-screen'
 import { $notifications } from '@/store/notifications'
 import { $decideExit, $introStartExit, $introView } from '@/store/onboarding-intro'
 import { $onboardingDecided } from '@/store/onboarding-presence'
@@ -22,14 +21,9 @@ import { $decideExit as $guideDecideExit } from '@/store/setup-guide'
 import { $setupGuideOnboarding } from '@/store/shell-policy'
 import { isMainWindow } from '@/store/windows'
 
-// The loading screen's word. The decode animation is the whole screen (see
-// components/ui/decode-text.tsx): "CONN" stays legible via prefix={4}, and the exit runs the same
-// decode backwards, so the word dissolves into noise as the app connects instead of just fading.
-const TEXT = 'CONNECTING'
-
-// Exit choreography (ms): the word decodes itself away, holds, then the screen fades. The dissolve
-// is the primitive's own tick count (20 ticks at its 45ms), so the phase lasts as long as it does.
-const TEXT_OUT_MS = 900
+// Exit choreography (ms): the chosen screen plays its own exit for `BOOT_SCREEN_LEAVE_MS[id]`,
+// holds briefly, then the whole overlay fades. Each screen states its own exit length
+// (components/boot-screens) rather than every one being held to the slowest.
 const POST_TEXT_HOLD_MS = 250
 const OVERLAY_OUT_MS = 450
 // Preview-only: how long to "connect" for, and the pause before replaying.
@@ -99,11 +93,11 @@ function SlowSetupStart({ onExit }: { onExit: () => void }) {
 }
 
 function ConnectingOverlayView({ headline, onExit, phase, progress, subtitle }: ConnectingOverlayViewProps) {
-  // Any phase past `live` is leaving: the word decodes itself away while the rest of the copy fades.
+  // Any phase past `live` is leaving: the chosen screen plays its own exit.
   const leaving = phase !== 'live'
   const overlayHidden = phase === 'overlay-out' || phase === 'gone'
   const waking = wakingMessage(useStore($notifications))
-  const filled = Math.max(0, Math.min(100, progress)) / 100
+  const screen = useStore($loadingScreen)
   return (
     <div
       className={cn(
@@ -118,42 +112,14 @@ function ConnectingOverlayView({ headline, onExit, phase, progress, subtitle }: 
       {onExit ? (
         <SlowSetupStart onExit={onExit} />
       ) : (
-        <div className="portal-connecting-stack">
-          {/* The word IS the screen. Its scramble is decoration, so it stays out of the
-              accessibility tree — the copy under it carries the status instead. */}
-          <DecodeText
-            active
-            aria-hidden="true"
-            className={cn(
-              'portal-connecting-word transition duration-300 ease-out',
-              leaving ? 'translate-y-2 opacity-0 saturate-0' : 'translate-y-0 opacity-100 saturate-100'
-            )}
-            cursor={!leaving}
-            dissolve={leaving}
-            loop={!leaving}
-            prefix={leaving ? 0 : 4}
-            text={TEXT}
-          />
-          {/* How far the boot actually is, in the theme's accent ink: the same number the steps
-              speak in. On the way out it drains from the right over the word's own dissolve, then
-              fades with the copy. */}
-          <div className="portal-connecting-rule" aria-hidden="true" data-leaving={leaving ? '' : undefined}>
-            <span style={{ '--connecting-fill': filled.toFixed(4) } as CSSProperties} />
-          </div>
-          <div
-            className={cn(
-              'portal-connecting-copy transition duration-300 ease-out',
-              leaving ? 'translate-y-1 opacity-0' : 'translate-y-0 opacity-100'
-            )}
-            role="status"
-          >
-            {/* The scramble is decoration, so the word is hidden from the accessibility tree and
-                the status carries the words instead: which app is opening, then the honest line. */}
-            <span className="sr-only">{headline}</span>
-            <p className="portal-connecting-subtitle">{subtitle}</p>
-            {waking && <p className="text-xs text-muted-foreground">{waking}</p>}
-          </div>
-        </div>
+        <BootScreen
+          headline={headline}
+          id={screen}
+          leaving={leaving}
+          progress={progress}
+          subtitle={subtitle}
+          waking={waking ?? null}
+        />
       )}
     </div>
   )
@@ -189,6 +155,7 @@ export function GatewayConnectingOverlay() {
   const gatewayState = useStore($gatewayState)
   const boot = useStore($desktopBoot)
   const gatewaySwitching = useStore($gatewaySwitching)
+  const screen = useStore($loadingScreen)
   const [preview] = useState(forcedPreview)
   const { holds: onboardingHolds, introStarting, onExit } = useOnboardingHold(preview)
   const reduce = prefersReducedMotion()
@@ -250,17 +217,17 @@ export function GatewayConnectingOverlay() {
     }
   }, [phase, preview, gatewayState, bootDone, cloudPrimary, onboardingHolds, reduce])
 
-  // The dissolve is the word's own reverse decode, so this phase only holds for it. The clock
-  // advances the phase, not the animation: a throttled background tab still finishes the exit.
+  // The screen plays its own exit, so this phase only holds for it. The clock runs the phase, not
+  // the animation: a throttled background tab still finishes the exit.
   useEffect(() => {
     if (phase !== 'text-out') {
       return
     }
 
-    const id = window.setTimeout(() => setPhase('overlay-out'), TEXT_OUT_MS + POST_TEXT_HOLD_MS)
+    const id = window.setTimeout(() => setPhase('overlay-out'), BOOT_SCREEN_LEAVE_MS[screen] + POST_TEXT_HOLD_MS)
 
     return () => window.clearTimeout(id)
-  }, [phase])
+  }, [phase, screen])
 
   useEffect(() => {
     if (phase === 'overlay-out') {

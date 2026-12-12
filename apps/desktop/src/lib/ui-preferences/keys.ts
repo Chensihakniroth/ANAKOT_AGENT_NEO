@@ -27,6 +27,7 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'anakot.desktop.backdrop.v1',
   'anakot.desktop.chat-text-scale.v1',
   'anakot.desktop.interfaceMode.v1',
+  'anakot.desktop.loadingScreen.v1',
   'anakot.desktop.portalAccent.v1',
   'anakot.desktop.portalArtwork.v1',
   'anakot.desktop.portalDensity.v1',

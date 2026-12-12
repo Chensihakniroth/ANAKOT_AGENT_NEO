@@ -1,0 +1,270 @@
+/* The loading screens (components/boot-screens/index.tsx). The overlay owns the full-bleed
+   surface and the fade; these rules are the screens themselves.
+
+   Accent is the same chain the rest of the shell uses — the Portal's brand ink, then the skin's
+   accent, then the theme's — so a screen follows whatever theme the person is running. Unlayered,
+   so these beat Tailwind's utility layer where the two touch. */
+.boot-stack {
+  --boot-accent: var(--portal-text-brand, var(--ui-accent, var(--theme-primary)));
+  display: grid;
+  justify-items: center;
+  gap: 1.25rem;
+  padding-inline: 1rem;
+  max-width: min(92vw, 46rem);
+}
+
+.boot-stack-copy {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+}
+
+.boot-copy {
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+  max-width: 34rem;
+  text-align: center;
+}
+
+.boot-subtitle {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.boot-waking {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+}
+
+.boot-decode {
+  color: var(--boot-accent);
+  font-size: clamp(0.8rem, 1.05vw, 0.95rem);
+  letter-spacing: 0.5em;
+  padding-inline-start: 0.5em;
+  transition: opacity 300ms ease-out, transform 300ms ease-out, filter 300ms ease-out;
+}
+
+.boot-decode-out {
+  opacity: 0;
+  transform: translateY(6px);
+  filter: saturate(0);
+}
+
+/* ---------------------------------------------------------------- berserk */
+.boot-berserk {
+  gap: 1.5rem;
+}
+
+.boot-berserk-art {
+  display: grid;
+  justify-items: center;
+  filter: drop-shadow(0 0 14px color-mix(in oklab, var(--boot-accent) 35%, transparent));
+}
+
+.boot-berserk-art > div {
+  font-family: var(--dt-font-mono, ui-monospace, monospace);
+  font-size: clamp(4.4px, 0.72vw, 8.4px);
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: pre;
+  /* Bone into the accent: reads as ink rather than a white plastic logo. */
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--foreground) 92%, white) 0%,
+    color-mix(in oklab, var(--boot-accent) 34%, var(--foreground)) 100%
+  );
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  opacity: 0;
+  transform: translateY(-5px);
+  animation: boot-row-in 420ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes boot-row-in {
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ------------------------------------------------------------------ hexdump */
+.boot-hex {
+  --boot-accent: color-mix(in oklab, var(--portal-text-brand, var(--theme-primary)) 82%, white);
+  display: grid;
+  gap: 0;
+  width: min(92vw, 34rem);
+  font-family: var(--dt-font-mono, ui-monospace, monospace);
+  font-size: 0.6875rem;
+  line-height: 1.6;
+}
+
+.boot-hex-head {
+  color: var(--boot-accent);
+  letter-spacing: 0.08em;
+  opacity: 0.8;
+}
+
+.boot-hex-row {
+  display: flex;
+  gap: 0.75rem;
+  white-space: pre;
+}
+
+.boot-hex-off {
+  color: var(--muted-foreground);
+}
+
+.boot-hex-bytes {
+  color: color-mix(in oklab, var(--foreground) 82%, transparent);
+}
+
+.boot-hex-gutter {
+  color: var(--boot-accent);
+  opacity: 0.75;
+}
+
+.boot-hex .boot-copy {
+  margin-top: 1rem;
+}
+
+/* ----------------------------------------------------------------- terminal */
+.boot-term {
+  width: min(88vw, 27rem);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: color-mix(in oklab, var(--card) 70%, transparent);
+  overflow: hidden;
+  font-family: var(--dt-font-mono, ui-monospace, monospace);
+  font-size: 0.6875rem;
+}
+
+.boot-term-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.4375rem 0.625rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 0.625rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.boot-term-bar > i {
+  display: inline-block;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--muted-foreground) 45%, transparent);
+}
+
+.boot-term-bar > i:first-child {
+  background: var(--boot-accent);
+}
+
+.boot-term-bar > span {
+  margin-left: 0.375rem;
+}
+
+.boot-term-body {
+  display: grid;
+  gap: 0.4375rem;
+  justify-items: start;
+  padding: 0.8125rem 0.875rem 1rem;
+  min-height: 8.25rem;
+  align-content: start;
+}
+
+.boot-term-line {
+  color: color-mix(in oklab, var(--foreground) 80%, transparent);
+  white-space: pre-wrap;
+}
+
+.boot-term-prompt {
+  color: var(--boot-accent);
+}
+
+.boot-term-barline {
+  color: var(--boot-accent);
+  letter-spacing: 0.02em;
+}
+
+/* ------------------------------------------------------------------ rain */
+.boot-rain {
+  position: relative;
+  width: 100%;
+  max-width: none;
+}
+
+.boot-rain-field {
+  position: absolute;
+  inset: -120% -10% -10%;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.boot-rain-col {
+  position: absolute;
+  top: -40%;
+  font-family: var(--dt-font-mono, ui-monospace, monospace);
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  letter-spacing: 0.15em;
+  color: var(--boot-accent);
+  opacity: 0.18;
+  writing-mode: vertical-rl;
+  animation-name: boot-rain-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes boot-rain-fall {
+  to {
+    transform: translateY(220%);
+  }
+}
+
+.boot-rain-scan {
+  position: absolute;
+  left: -20%;
+  right: -20%;
+  height: 5.5rem;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in oklab, var(--boot-accent) 12%, transparent),
+    transparent
+  );
+  animation: boot-rain-scan 4.5s ease-in-out infinite;
+}
+
+@keyframes boot-rain-scan {
+  0%,
+  100% {
+    top: -5.5rem;
+  }
+
+  50% {
+    top: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The overlay leaves on the connect frame under reduced motion, so nothing here may animate. */
+  .boot-berserk-art > div,
+  .boot-rain-col,
+  .boot-rain-scan {
+    animation: none;
+  }
+
+  .boot-berserk-art > div {
+    opacity: 1;
+    transform: none;
+  }
+}
