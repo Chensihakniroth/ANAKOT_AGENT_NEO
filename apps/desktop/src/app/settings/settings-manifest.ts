@@ -11,6 +11,7 @@ import { $portalShell, PORTAL_SHELL_RELEASE_ENABLED } from '@/store/shell-varian
 import { TRANSLUCENCY_SUPPORTED } from '@/store/translucency'
 
 import { appearanceAdvancedCopy, type AppearanceAdvancedCopy } from './appearance-advanced-copy'
+import { loadingScreenCopy } from './appearance-loading-copy'
 import { appearanceOverviewCopy } from './appearance-overview-copy'
 import type { AppearanceSubpageId } from './appearance-subpages'
 import { appearanceThemeCopy } from './appearance-theme-copy'
@@ -324,6 +325,33 @@ export const SETTINGS_MANIFEST = {
       keywords: ['reading', 'width', 'comfortable', 'wide', 'full', 'column', 'chat', 'layout', 'measure'],
       available: portal => portal,
       copy: (_t, _portal, locale) => advancedRowCopy('readingWidth', locale)
+    },
+    // The connecting overlay's design (store/loading-screen.ts), with the four screens' names and
+    // the row that picks them (appearance-loading-copy.ts). Both shells show it: every shell boots.
+    loadingScreen: {
+      subpage: 'window-layout',
+      keywords: [
+        'loading',
+        'loading screen',
+        'boot',
+        'boot screen',
+        'startup',
+        'splash',
+        'connecting',
+        'connection',
+        'gateway',
+        'berserk',
+        'hex',
+        'hex dump',
+        'terminal',
+        'rain',
+        'animation'
+      ],
+      copy: (_t, _portal, locale) => {
+        const copy = loadingScreenCopy(locale)
+
+        return { label: copy.title, description: copy.description }
+      }
     },
     sidebarStyle: {
       subpage: 'general',

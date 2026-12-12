@@ -85,7 +85,7 @@ import { AppearanceExtraSlot } from './appearance-contrib'
 import { AppearanceOverview } from './appearance-overview'
 import { appearanceOverviewCopy } from './appearance-overview-copy'
 import { appearanceSearchEntries } from './appearance-search'
-import { type LoadingScreenCopy, loadingScreenCopy } from './appearance-loading-copy'
+import { loadingScreenCopy } from './appearance-loading-copy'
 import { APPEARANCE_SUBPAGES, type AppearanceSubpageId } from './appearance-subpages'
 import { ChatFontSetting } from './chat-font-setting'
 import { MODE_OPTIONS } from './constants'
@@ -1376,8 +1376,9 @@ function AdvancedGroup({ title, children }: AdvancedGroupProps) {
  *  wears while the gateway dials. The preview mounts the real component — the same one the overlay
  *  renders — so what the picker shows is what a boot actually looks like. A preview has no gateway
  *  to wait for, so it fills on a loop instead of on real progress. */
-function LoadingScreenSection({ copy }: { copy: LoadingScreenCopy }) {
-  const { t } = useI18n()
+function LoadingScreenSection({ standalone = false }: { standalone?: boolean }) {
+  const { t, locale } = useI18n()
+  const copy = loadingScreenCopy(locale)
   const screen = useStore($loadingScreen)
   const [progress, setProgress] = useState(0)
 
@@ -1388,7 +1389,9 @@ function LoadingScreenSection({ copy }: { copy: LoadingScreenCopy }) {
   }, [])
 
   return (
-    <div className="appearance-loading-section">
+    <div className="appearance-loading-section" id={settingElementId(ids.loadingScreen)}>
+      {/* In the Advanced list the group's own heading already says this. */}
+      {standalone && <h4 className="appearance-loading-title">{copy.title}</h4>}
       <p className="appearance-loading-hint">{copy.description}</p>
       <SegmentedControl
         onChange={id => {
@@ -1418,7 +1421,6 @@ function LoadingScreenSection({ copy }: { copy: LoadingScreenCopy }) {
 export function AppearanceAdvancedSettings() {
   const { locale } = useI18n()
   const copy = appearanceAdvancedCopy(locale)
-  const loading = loadingScreenCopy(locale)
   const [query, setQuery] = useState('')
   // Portal-only surface, and the portal shell has no vibe hearts.
   const portal = usePortalShell()
@@ -1449,8 +1451,8 @@ export function AppearanceAdvancedSettings() {
         <ModelPricingRow copy={copy.pricing} />
         <WelcomeScreenRow copy={copy.welcome} />
       </AdvancedGroup>
-      <AdvancedGroup title={loading.title}>
-        <LoadingScreenSection copy={loading} />
+      <AdvancedGroup title={loadingScreenCopy(locale).title}>
+        <LoadingScreenSection />
       </AdvancedGroup>
       <AdvancedGroup title={copy.groups.device}>
         <AppearanceThemeSettings compact includeId={false} query={query} setQuery={setQuery} />
@@ -1515,6 +1517,7 @@ function AppearanceSettingsDetail({ search, subpage }: AppearanceSettingsDetailP
       {show('theme') && <AppearanceThemeSettings compact={subpage === undefined} query={query} setQuery={setQuery} />}
       {show('typography') && <AppearanceTypographySettings />}
       {show('window-layout') && <AppearanceWindowLayoutSettings />}
+      {show('window-layout') && <LoadingScreenSection standalone />}
       {show('chat-display') && <AppearanceChatPresentationSettings />}
 
       {show('window-layout') && <BackdropRow />}

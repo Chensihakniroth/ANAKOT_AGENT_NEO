@@ -107,6 +107,14 @@
   line-height: 1.5;
 }
 
+/* Only where the section stands alone (the Window & layout subpage): the Advanced list's group
+   heading already names it. */
+.appearance-loading-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
 .appearance-loading-preview {
   display: grid;
   place-items: center;
