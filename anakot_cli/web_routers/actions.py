@@ -551,19 +551,16 @@ async def _build_update_check_payload(*, force: bool, profile: Optional[str]) ->
             payload["channel"] = status.get("channel")
             payload["branch"] = status.get("branch")
         payload["message"] = "Couldn't reach the update source — try again later."
-    else:
-        payload.update(
-            channel=status.get("channel"),
-            branch=status.get("branch"),
-            source_version=status.get("sourceVersion"),
-            ahead_of_release=status.get("aheadOfRelease"),
-        )
         if behind == 0 and status.get("held"):
             payload.update(
                 held=status["held"],
                 message=f"This build is newer than {_source_release_label(status)}, which predates the gateway "
                         "runtime its sessions use. It stays on this build until a newer release ships.",
             )
+        elif behind == 0 and status.get("desktopStale"):
+            payload.update(update_available=True, desktop_stale=True, packaged_sha=status.get("packagedSha"),
+                           message=status.get("message")
+                           or "The packaged desktop app needs a rebuild at this version.")
         elif behind == 0:
             payload["message"] = "You're on the latest version."
         else:

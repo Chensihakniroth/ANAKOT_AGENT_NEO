@@ -52,6 +52,11 @@ export interface UpdaterStatusWire {
   supported: boolean
   mechanism?: UpdaterMechanism
   updateAvailable?: boolean
+  /** Source check only: the packaged desktop app was built from an older commit
+   *  whose desktop inputs have since changed, so updating rebuilds it even
+   *  though the checkout itself is current (behind stays 0). */
+  desktopStale?: boolean
+  packagedSha?: string
   /** Version already downloaded/staged in the background and ready for immediate restart. */
   preparedVersion?: string
   /** Current background pre-stage lifecycle state for packaged updates. */

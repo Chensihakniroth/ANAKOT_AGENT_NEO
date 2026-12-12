@@ -1094,6 +1094,10 @@ export interface DesktopUpdateStatus {
   /** Which mechanism owns updates for this install (see electron/updater). */
   mechanism?: UpdaterMechanismClient
   updateAvailable?: boolean
+  /** Source check only: packaged desktop app built from an older commit with
+   *  desktop inputs changed since; updating rebuilds it (behind stays 0). */
+  desktopStale?: boolean
+  packagedSha?: string
   /** Version already downloaded/staged in the background and ready for immediate restart. */
   preparedVersion?: string
   /** Current background pre-stage lifecycle state for packaged updates. */
