@@ -18,6 +18,8 @@ import { resolveSettingsSubpage } from './subpages'
 const initialChoice = $shellChoice.get()
 const initialScreen = $loadingScreen.get()
 const LOADING = SETTING_IDS.appearance.loadingScreen
+/** The view key the manifest and the deep-link helpers agree on (`config:appearance`). */
+const VIEW = manifestView('appearance')
 
 beforeEach(() => {
   $shellChoice.set(true)
@@ -49,14 +51,11 @@ describe('Appearance › Loading screen', () => {
 
     expect(target?.label).toBe(copy.title)
     expect(
-      resolveSettingsSubpage(
-        manifestView('appearance'),
-        new URLSearchParams(settingsSearchTargetQuery({ view: 'appearance', setting: LOADING }))
-      )
+      resolveSettingsSubpage(VIEW, new URLSearchParams(settingsSearchTargetQuery({ view: VIEW, setting: LOADING })))
     ).toBe('window-layout')
 
     // Named in every bundled locale, under either shell (a boot screen is not shell-specific).
-    const definition = settingDefinition('appearance', LOADING)
+    const definition = settingDefinition(VIEW, LOADING)
 
     for (const [code, catalog] of Object.entries(TRANSLATIONS)) {
       expect(definition?.copy(catalog, false, code).label, code).toBeTruthy()

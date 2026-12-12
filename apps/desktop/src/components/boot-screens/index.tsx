@@ -20,6 +20,7 @@
 import { type ComponentType, useEffect, useMemo, useRef, useState } from 'react'
 
 import { DecodeText } from '@/components/ui/decode-text'
+import { prefersReducedMotion } from '@/hooks/use-media-query'
 import { cn } from '@/lib/utils'
 import type { LoadingScreen } from '@/store/loading-screen'
 
@@ -90,6 +91,15 @@ function BerserkMark({ leaving, ...copy }: BootScreenProps) {
       return
     }
 
+    // Reduced motion: the mark is simply gone, in one frame. The overlay leaves on the connect
+    // frame under the same setting, so there is no time to watch a burn anyway.
+    if (prefersReducedMotion()) {
+      const widest = Math.max(...BERSERK_ART.map(row => row.length))
+      setArt(BERSERK_ART.map(row => burnedRow(row, widest)))
+
+      return
+    }
+
     // Scorch the mark away from the right edge, six columns a tick.
     let scorched = 0
     const widest = Math.max(...BERSERK_ART.map(row => row.length))
@@ -152,6 +162,13 @@ function HexDump({ leaving, ...copy }: BootScreenProps) {
       return
     }
 
+    // Reduced motion: a settled image instead of a scroll.
+    if (prefersReducedMotion()) {
+      setRows(Array.from({ length: 12 }, (_, index) => hexRow(index * HEX_COLS)))
+
+      return
+    }
+
     offset.current = 0
     setRows(Array.from({ length: 12 }, () => hexRow(0)))
 
@@ -191,6 +208,16 @@ function FramedTerminal({ leaving, ...copy }: BootScreenProps) {
   useEffect(() => {
     if (leaving) {
       setDone(true)
+
+      return
+    }
+
+    // Reduced motion: the finished frame, laid out at once — no typing, no bar crawl.
+    if (prefersReducedMotion()) {
+      setTyped(TERMINAL_LINES)
+      setCurrent('')
+      setDone(true)
+      setPercent(100)
 
       return
     }
