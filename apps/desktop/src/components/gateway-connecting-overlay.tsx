@@ -2,7 +2,7 @@ import './gateway-connecting-overlay.css'
 
 import type { ConnectionState } from '@anakot/shared'
 import { useStore } from '@nanostores/react'
-import { useEffect, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useRef, useState } from 'react'
 
 import { useIsCloudPrimary } from '@/app/gateway/hooks/cloud-primary'
 import { Button } from '@/components/ui/button'
@@ -134,9 +134,11 @@ function ConnectingOverlayView({ headline, onExit, phase, progress, subtitle }: 
             prefix={leaving ? 0 : 4}
             text={TEXT}
           />
-          {/* How far the boot actually is, in the brand ink: the same number the steps speak in. */}
-          <div className="portal-connecting-rule" aria-hidden="true">
-            <span style={{ transform: `scaleX(${filled.toFixed(4)})` }} />
+          {/* How far the boot actually is, in the theme's accent ink: the same number the steps
+              speak in. On the way out it drains from the right over the word's own dissolve, then
+              fades with the copy. */}
+          <div className="portal-connecting-rule" aria-hidden="true" data-leaving={leaving ? '' : undefined}>
+            <span style={{ '--connecting-fill': filled.toFixed(4) } as CSSProperties} />
           </div>
           <div
             className={cn(
