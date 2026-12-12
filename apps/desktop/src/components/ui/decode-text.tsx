@@ -45,12 +45,17 @@ export interface DecodeTextProps extends Omit<ComponentProps<'span'>, 'prefix'> 
   loop?: boolean
   /** Blinking dither-cursor square after the text. */
   cursor?: boolean
+  /** Un-resolve instead of resolve: renders legible and sheds half a character
+   *  per tick until it is all noise, then stops. The boot overlay's exit uses it
+   *  so the word dissolves as the app connects, rather than just fading. */
+  dissolve?: boolean
 }
 
 export function DecodeText({
   active = true,
   className,
   cursor = false,
+  dissolve = false,
   loop = false,
   prefix = 0,
   text,
@@ -74,6 +79,22 @@ export function DecodeText({
       setTail(tailText)
 
       return
+    }
+
+    if (dissolve) {
+      // The reverse decode: legible at once, then half a character per tick gives way to noise.
+      let resolved = tailText.length
+
+      const out = window.setInterval(() => {
+        resolved = Math.max(0, resolved - 0.5)
+        setTail(scrambled(tailText, Math.floor(resolved)))
+
+        if (resolved <= 0) {
+          window.clearInterval(out)
+        }
+      }, TICK_MS)
+
+      return () => window.clearInterval(out)
     }
 
     let resolved = 0
@@ -102,7 +123,7 @@ export function DecodeText({
     }, TICK_MS)
 
     return () => window.clearInterval(id)
-  }, [active, loop, tailText])
+  }, [active, dissolve, loop, tailText])
 
   return (
     <span

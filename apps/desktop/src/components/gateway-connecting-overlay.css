@@ -1,29 +1,44 @@
-/* The loading screen (HADESK-464): the wing over the app's own canvas, a headline and a quiet line
-   under it. Sized in CSS, so validation and a still frame cost nothing.
+/* The loading screen: the word the app boots with, decoding itself (components/ui/decode-text.tsx)
+   over the app's own canvas, the boot's own progress under it, then one honest line below.
 
-   The wing canvas is a 16:9 frame like the design's, holding the wing in its upper half. The frame's
-   bottom is cropped by the clear band the engine leaves under the wing, so the headline lands just
-   beneath the feathers. That band is proportional to the frame's width: the wing box is `widthPct` x
-   the picture's own aspect (42% x 0.43 ≈ 18.1% of the frame's width) tall, centred and then pushed
-   down 4% of the frame's height, leaving ~16.8% of the width clear below it. The crop takes 16.5%,
-   so the few pixels left are the gap between the feathers and the headline's cap height. */
+   The word is the screen, so it carries the display type here: the decode primitive already bakes in
+   the mono/uppercase/wide-tracked look, and this only sizes and colours it. Unlayered rules beat
+   Tailwind's `@layer utilities`, so these win over the primitive's own size/tracking.
+   The rule under it is a `scaleX` fill driven by the boot's progress — a transform, so a step costs
+   no layout. Its padding-inline-start matches the tracking so the tracked-out last character does not
+   pull the word off centre. */
 .portal-connecting-stack {
   display: grid;
   justify-items: center;
+  gap: 1.125rem;
+  padding-inline: 1rem;
 }
 
-.portal-connecting-wing {
-  /* Capped so a short window never crowds the copy: min(640px, 92vw, the width whose 16:9 height is
-     44svh). */
-  --connecting-wing-width: min(640px, 92vw, calc(44svh * 16 / 9));
-  width: var(--connecting-wing-width);
-  aspect-ratio: 16 / 9;
-  margin-bottom: calc(-0.165 * var(--connecting-wing-width));
+.portal-connecting-word {
+  color: var(--portal-text-brand, var(--theme-primary));
+  font-size: clamp(0.95rem, 1.2vw, 1.1rem);
+  letter-spacing: 0.5em;
+  padding-inline-start: 0.5em;
 }
 
-.portal-connecting-canvas {
-  width: 100%;
-  height: 100%;
+.portal-connecting-rule {
+  position: relative;
+  width: min(11rem, 40vw);
+  height: 1px;
+  background: color-mix(in oklab, var(--portal-text-brand, var(--theme-primary)) 20%, transparent);
+  overflow: hidden;
+}
+
+.portal-connecting-rule > span {
+  position: absolute;
+  inset: 0;
+  background: var(--portal-text-brand, var(--theme-primary));
+  transform-origin: left center;
+  transition: transform 260ms ease-out;
+}
+
+.portal-connecting-rule > span:is(:lang(ae), :lang(ar), :lang(arc), :lang(bcc), :lang(bqi), :lang(ckb), :lang(dv), :lang(fa), :lang(glk), :lang(he), :lang(ku), :lang(mzn), :lang(nqo), :lang(pnb), :lang(ps), :lang(sd), :lang(ug), :lang(ur), :lang(yi)) {
+  transform-origin: right center;
 }
 
 .portal-connecting-copy {
@@ -31,18 +46,7 @@
   gap: 0.375rem;
   justify-items: center;
   max-width: 36rem;
-  padding-inline: 1rem;
   text-align: center;
-}
-
-.portal-connecting-headline {
-  margin: 0;
-  color: var(--portal-text-brand, var(--theme-primary));
-  font-family: var(--portal-font-display, 'Oswald', var(--dt-font-sans));
-  font-size: var(--portal-type-loading-headline-size, clamp(30px, 3.2vw, 34px));
-  font-weight: var(--portal-weight-display, 400);
-  letter-spacing: var(--portal-tracking-loading-headline, -1px);
-  line-height: 1.15;
 }
 
 .portal-connecting-subtitle {
@@ -52,4 +56,11 @@
   font-size: var(--portal-type-body-size, 0.875rem);
   font-weight: var(--portal-weight-regular, 500);
   line-height: 1.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* The decode is skipped outright by the primitive; the fill must not animate either. */
+  .portal-connecting-rule > span {
+    transition: none;
+  }
 }
