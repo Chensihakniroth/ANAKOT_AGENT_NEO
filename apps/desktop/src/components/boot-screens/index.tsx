@@ -3,8 +3,9 @@
  *
  * Four designs, each owning its whole look and its own exit:
  *
- *  - `berserk`  the Berserk wordmark traced from an image (`./berserk-art.ts`), rows
- *               dropping in and burning away from the right when the gateway answers;
+ *  - `berserk`  the Berserk wordmark traced from an image (`./berserk-art.ts`), glitching
+ *               into place on arrival, replaying until the gateway answers, then coming
+ *               apart into noise as it fades;
  *  - `hexdump`  the boot as a memory image, the offset climbing as it loads;
  *  - `terminal` a framed window that types the boot out, ending on `✓ ready`;
  *  - `rain`     columns of glyphs falling behind the decoded word, a scanline crossing.
@@ -17,6 +18,8 @@
  * Every screen renders `BootCopy` somewhere visible: the visuals are decoration, so
  * the words live in one status region — which app is starting, then the honest line.
  */
+import './boot-screens.css'
+
 import { type ComponentType, useEffect, useMemo, useRef, useState } from 'react'
 
 import { DecodeText } from '@/components/ui/decode-text'
@@ -25,7 +28,6 @@ import { cn } from '@/lib/utils'
 import type { LoadingScreen } from '@/store/loading-screen'
 
 import { BERSERK_ART } from './berserk-art'
-import './boot-screens.css'
 
 export interface BootScreenProps {
   /** The gateway answered: play the exit. */
@@ -42,7 +44,9 @@ export interface BootScreenProps {
 
 /** How long each screen's exit runs before the overlay may start fading. */
 export const BOOT_SCREEN_LEAVE_MS: Record<LoadingScreen, number> = {
-  berserk: 900,
+  // The mark comes apart into noise (360ms) as it fades where it stands (300ms), so the screen is
+  // gone by 420; the overlay holds a beat, then fades.
+  berserk: 420,
   hexdump: 460,
   terminal: 620,
   rain: 900
@@ -59,80 +63,130 @@ function BootCopy({ headline, subtitle, waking }: Pick<BootScreenProps, 'headlin
   )
 }
 
-const NOISE = '░▒▓#%&@*+=/\\|'
+// The mark arrives the way the CONNECTING word did: noise that resolves, rather than a fade-in.
+// Ink cells start as garbage and settle left-to-right while the rows settle top-down, with the odd
+// band slipping a couple of columns, which is what reads as a glitch rather than as static.
+const GLITCH_CHARS = '░▒▓█#$%&@*+=/\\|<>~:'
+const GLITCH_TICK_MS = 40
+const GLITCH_MS = 640
+// The way out is shorter than the way in: it runs while the mark fades where it stands (300ms), and
+// it comes apart rather than resolves — the same pass backwards.
+const EXIT_GLITCH_MS = 360
+// The mark holds still for a beat between replays, so the waiting screen shows the mark itself and
+// not only a permanent scramble. This is the pause before the arrival plays again.
+const REPLAY_REST_MS = 900
 
-function burnedRow(source: string, scorched: number): string {
-  const cut = source.length - scorched
+function glitchRow(row: string, settle: number, rowIndex: number): string {
+  const noise = () => GLITCH_CHARS[Math.floor(Math.random() * GLITCH_CHARS.length)]
+  const rowBias = (rowIndex / 11) * 0.35
+  let line = ''
 
-  return Array.from(source, (ch, x) => {
-    if (ch === ' ') {
-      return ch
+  for (let x = 0; x < row.length; x += 1) {
+    const char = row[x]
+    const local = Math.min(1, Math.max(0, settle * 1.8 - rowBias - (x / row.length) * 0.7))
+
+    if (char === ' ') {
+      // A little stray noise outside the letters, so the glitch has an edge to it.
+      line += local < 0.6 && Math.random() < 0.006 ? noise() : char
+
+      continue
     }
 
-    if (x >= cut) {
-      return NOISE[(Math.random() * NOISE.length) | 0]
-    }
+    line += Math.random() > local ? noise() : char
+  }
 
-    return Math.random() < 0.05 ? NOISE[(Math.random() * NOISE.length) | 0] : ch
-  }).join('')
+  const slipChance = settle < 0.75 ? (0.75 - settle) * 0.5 : 0
+
+  if (Math.random() >= slipChance) {
+    return line
+  }
+
+  const slip = (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 3))
+
+  return slip > 0
+    ? ' '.repeat(slip) + line.slice(0, Math.max(0, line.length - slip))
+    : line.slice(-slip) + ' '.repeat(-slip)
 }
 
 function BerserkMark({ leaving, ...copy }: BootScreenProps) {
-  const [art, setArt] = useState<readonly string[]>(BERSERK_ART)
-  // Bumped whenever the screen returns to its live state, so the rows replay their
-  // drop-in instead of sitting still on a second run (the dev preview loop does).
-  const [run, setRun] = useState(0)
+  // The mark's whole life is the glitch: it replays its arrival over and over while it waits for the
+  // gateway, and the exit is the same pass run backwards (`data-leaving` carries the fade).
+  const [glitching, setGlitching] = useState<readonly string[] | null>(null)
 
   useEffect(() => {
-    if (!leaving) {
-      setArt(BERSERK_ART)
-      setRun(n => n + 1)
-
-      return
-    }
-
-    // Reduced motion: the mark is simply gone, in one frame. The overlay leaves on the connect
-    // frame under the same setting, so there is no time to watch a burn anyway.
+    // Reduced motion: the mark is simply there, whole, and simply gone.
     if (prefersReducedMotion()) {
-      const widest = Math.max(...BERSERK_ART.map(row => row.length))
-      setArt(BERSERK_ART.map(row => burnedRow(row, widest)))
+      setGlitching(null)
 
       return
     }
 
-    // Scorch the mark away from the right edge, six columns a tick.
-    let scorched = 0
-    const widest = Math.max(...BERSERK_ART.map(row => row.length))
-    const id = window.setInterval(() => {
-      scorched += 6
-      setArt(BERSERK_ART.map(row => burnedRow(row, scorched)))
+    const resolveTicks = Math.ceil(GLITCH_MS / GLITCH_TICK_MS)
+    const restTicks = Math.ceil(REPLAY_REST_MS / GLITCH_TICK_MS)
 
-      if (scorched > widest) {
-        window.clearInterval(id)
+    // The exit: one pass, backwards, and never reset — the last noise frame is what the fade takes.
+    if (leaving) {
+      let tick = 0
+
+      setGlitching(BERSERK_ART.map((row, index) => glitchRow(row, 1, index)))
+
+      const id = window.setInterval(() => {
+        tick += 1
+
+        const progress = (tick * GLITCH_TICK_MS) / EXIT_GLITCH_MS
+
+        if (progress >= 1) {
+          window.clearInterval(id)
+
+          return
+        }
+
+        setGlitching(BERSERK_ART.map((row, index) => glitchRow(row, 1 - progress, index)))
+      }, GLITCH_TICK_MS)
+
+      return () => window.clearInterval(id)
+    }
+
+    // Waiting: resolve, hold the mark for a beat so it is legible, then resolve again — until the
+    // gateway answers and `leaving` flips. One interval, so there is nothing to leak or unschedule.
+    const cycleTicks = resolveTicks + restTicks
+    let tick = 0
+
+    setGlitching(BERSERK_ART.map((row, index) => glitchRow(row, 0, index)))
+
+    const id = window.setInterval(() => {
+      tick += 1
+
+      const phase = tick % cycleTicks
+
+      if (phase === 0) {
+        setGlitching(BERSERK_ART.map((row, index) => glitchRow(row, 0, index)))
+
+        return
       }
-    }, 22)
+
+      if (phase >= resolveTicks) {
+        setGlitching(null)
+
+        return
+      }
+
+      setGlitching(BERSERK_ART.map((row, index) => glitchRow(row, phase / resolveTicks, index)))
+    }, GLITCH_TICK_MS)
 
     return () => window.clearInterval(id)
   }, [leaving])
 
   return (
     <div className="boot-stack boot-berserk">
-      <div className="boot-berserk-art">
-        {art.map((row, index) => (
-          <div key={`${run}-${index}`} style={{ animationDelay: `${index * 55}ms` }}>
-            {row}
-          </div>
+      <div className="boot-berserk-art" data-leaving={leaving || undefined}>
+        {(glitching ?? BERSERK_ART).map((row, index) => (
+          <div key={index}>{row}</div>
         ))}
       </div>
-      <div className="boot-stack-copy">
-        <DecodeText
-          active
-          className={cn('boot-decode', leaving && 'boot-decode-out')}
-          dissolve={leaving}
-          loop={!leaving}
-          prefix={leaving ? 0 : 4}
-          text="CONNECTING"
-        />
+      {/* The mark is the whole screen. The boot is still announced — the headline and the honest
+          line — but nothing is drawn beside the art. */}
+      <div className="sr-only">
         <BootCopy {...copy} />
       </div>
     </div>
@@ -157,6 +211,8 @@ function HexDump({ leaving, ...copy }: BootScreenProps) {
   const [rows, setRows] = useState(() => Array.from({ length: 12 }, () => hexRow(0)))
   const offset = useRef(0)
 
+  // The disable is for the offset counter below: this screen's own scroll position, not an atom mirror.
+  // eslint-disable-next-line hermes-desktop/no-atom-mirrored-ref -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     if (leaving) {
       return
@@ -314,7 +370,7 @@ function GlyphRain({ leaving, ...copy }: BootScreenProps) {
 
   return (
     <div className="boot-stack boot-rain">
-      <div className="boot-rain-field" aria-hidden="true">
+      <div aria-hidden="true" className="boot-rain-field">
         {columns.map((column, index) => (
           <div
             className="boot-rain-col"
@@ -325,7 +381,7 @@ function GlyphRain({ leaving, ...copy }: BootScreenProps) {
           </div>
         ))}
       </div>
-      <div className="boot-rain-scan" aria-hidden="true" />
+      <div aria-hidden="true" className="boot-rain-scan" />
       <div className="boot-stack-copy">
         <DecodeText
           active

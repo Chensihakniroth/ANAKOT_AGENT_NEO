@@ -5,7 +5,11 @@
    accent, then the theme's — so a screen follows whatever theme the person is running. Unlayered,
    so these beat Tailwind's utility layer where the two touch. */
 .boot-stack {
-  --boot-accent: var(--portal-text-brand, var(--ui-accent, var(--theme-primary)));
+  /* Both of these must ALWAYS resolve. The mark paints its letters with `background-clip: text`
+     and a transparent fill, so one empty variable turns the whole gradient into `none` and the
+     letters invisible — in either mode. The fallbacks are the last rung of the ladder, not taste. */
+  --boot-accent: var(--portal-text-brand, var(--ui-accent, var(--theme-primary, #7cd7f5)));
+  --boot-ink: var(--foreground, currentColor);
   display: grid;
   justify-items: center;
   gap: 1.25rem;
@@ -63,6 +67,23 @@
   display: grid;
   justify-items: center;
   filter: drop-shadow(0 0 14px color-mix(in oklab, var(--boot-accent) 35%, transparent));
+  transition:
+    opacity 300ms ease-out,
+    filter 300ms ease-out;
+}
+
+/* Light mode: an accent halo reads as a smudge on paper-white, so the mark sits flat on the page
+   instead — a hairline shadow under it, the way ink sits on stock. The gradient itself already
+   follows `--foreground`, so the letters stay dark without any override here. */
+:root[data-shell='portal']:not(.dark) .boot-berserk-art {
+  filter: drop-shadow(0 1px 0 color-mix(in oklab, var(--foreground) 12%, transparent));
+}
+
+/* On the way out the mark comes apart into noise and closes where it stands: no slide, just the
+   fade and the desaturate while the noise pass runs backwards. */
+.boot-berserk-art[data-leaving] {
+  opacity: 0;
+  filter: saturate(0);
 }
 
 .boot-berserk-art > div {
@@ -71,25 +92,16 @@
   line-height: 1;
   letter-spacing: 0;
   white-space: pre;
-  /* Bone into the accent: reads as ink rather than a white plastic logo. */
+  /* Bone into the accent: reads as ink rather than a white plastic logo. Both stops come from
+     `--boot-ink`/`--boot-accent`, which always resolve, so this gradient is never `none`. */
   background: linear-gradient(
     180deg,
-    color-mix(in oklab, var(--foreground) 92%, white) 0%,
-    color-mix(in oklab, var(--boot-accent) 34%, var(--foreground)) 100%
+    color-mix(in oklab, var(--boot-ink) 92%, white) 0%,
+    color-mix(in oklab, var(--boot-accent) 34%, var(--boot-ink)) 100%
   );
   background-clip: text;
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
-  opacity: 0;
-  transform: translateY(-5px);
-  animation: boot-row-in 420ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
-}
-
-@keyframes boot-row-in {
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 /* ------------------------------------------------------------------ hexdump */
@@ -257,14 +269,14 @@
 
 @media (prefers-reduced-motion: reduce) {
   /* The overlay leaves on the connect frame under reduced motion, so nothing here may animate. */
-  .boot-berserk-art > div,
   .boot-rain-col,
   .boot-rain-scan {
     animation: none;
   }
 
-  .boot-berserk-art > div {
-    opacity: 1;
-    transform: none;
+  .boot-berserk-art {
+    /* Under reduced motion the overlay leaves on the connect frame, so there is no time to watch
+       the noise pass; dropping the transition keeps that promise when someone does see it. */
+    transition: none;
   }
 }
