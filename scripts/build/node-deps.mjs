@@ -205,13 +205,21 @@ function installedLockMatches(lockText, installedLock, selected) {
   if (!existsSync(installedLock)) return false
   const wanted = lockImporters(lockText)
   const installed = lockImporters(readFileSync(installedLock, 'utf8'))
-  const same = (a = {}, b = {}) => JSON.stringify(a) === JSON.stringify(b)
+  const sameDeps = (a, b) => {
+    const ak = Object.keys(a ?? {}).sort()
+    const bk = Object.keys(b ?? {}).sort()
+    if (ak.length !== bk.length) return false
+    for (const k of ak) {
+      if (!(k in (b ?? {}))) return false
+      if (JSON.stringify(a[k]) !== JSON.stringify(b[k])) return false
+    }
+    return true
+  }
   return ['.', ...selected].every(project => project in installed)
     && Object.entries(installed).every(([project, fields]) => project in wanted
-      && same(fields.dependencies, wanted[project].dependencies)
-      && same(fields.devDependencies, wanted[project].devDependencies)
-      && Object.entries(fields.optionalDependencies ?? {})
-        .every(([name, entry]) => same(entry, wanted[project].optionalDependencies?.[name])))
+      && sameDeps(fields.dependencies, wanted[project].dependencies)
+      && sameDeps(fields.devDependencies, wanted[project].devDependencies)
+      && sameDeps(fields.optionalDependencies, wanted[project].optionalDependencies))
 }
 
 // What this run installs and the key its receipt carries, read once the run holds the lock: an

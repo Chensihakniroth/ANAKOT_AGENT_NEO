@@ -235,9 +235,13 @@ export async function refreshReview(): Promise<boolean> {
       return false
     }
 
-    // Hide dep/build/cache dirs and OS noise even when the repo tracks them —
-    // .gitignored paths are already dropped upstream by `git status`.
-    const files = result.files.filter(file => !isExcludedPath(file.path))
+    // Hide dep/build/cache dirs and OS noise — but only for rows `git status`
+    // reports as UNTRACKED. Every .gitignored path is already dropped upstream,
+    // so on a tracked row the match can only be a name collision with the
+    // repo's own source (`scripts/build/*.mjs`, a `build` script dir): filtering
+    // those left the pane claiming "no changes" while the coding rail counted
+    // the very same edits (see review.test.ts, tracked-noise-path case).
+    const files = result.files.filter(file => file.status !== '?' || !isExcludedPath(file.path))
 
     $reviewFiles.set(files)
 

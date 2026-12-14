@@ -163,13 +163,31 @@ describe('refreshReview', () => {
     expect($reviewLoading.get()).toBe(false)
   })
 
-  it('filters excluded paths (node_modules et al.) out of the list', async () => {
-    stubReview({ list: vi.fn(async () => ({ files: [file('src/a.ts'), file('node_modules/x/index.js')] })) })
+  it('filters excluded paths (node_modules et al.) out of the untracked list', async () => {
+    stubReview({
+      list: vi.fn(async () => ({
+        files: [file('src/a.ts'), file('node_modules/x/index.js', { status: '?' })]
+      }))
+    })
     $reviewOpen.set(true)
 
     await refreshReview()
 
     expect($reviewFiles.get().map(f => f.path)).toEqual(['src/a.ts'])
+  })
+
+  // A tracked change must never be swallowed by a name collision with a noise
+  // dir: `scripts/build/*.mjs` is source here, and hiding it left the pane
+  // reading "no changes" while the coding rail counted the same edits.
+  it('keeps a tracked change whose path merely contains a noise dir name', async () => {
+    stubReview({
+      list: vi.fn(async () => ({ files: [file('scripts/build/node-deps.mjs', { status: 'M', added: 13, removed: 5 })] }))
+    })
+    $reviewOpen.set(true)
+
+    await refreshReview()
+
+    expect($reviewFiles.get().map(f => f.path)).toEqual(['scripts/build/node-deps.mjs'])
   })
 
   it('drops a selection whose file vanished from the new list', async () => {
