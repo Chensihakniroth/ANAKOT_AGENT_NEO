@@ -162,6 +162,84 @@ describe('OfficeFilePreview', () => {
     expect(readFileDataUrl).toHaveBeenCalledWith('/work/report.docx')
   })
 
+  it('shows the LibreOffice-laid PDF when the machine can render one', async () => {
+    const pdfBytes = '%PDF-1.4 libreoffice layout'
+    const renderOfficePdf = vi.fn(async () => ({
+      dataUrl: `data:application/pdf;base64,${Buffer.from(pdfBytes).toString('base64')}`,
+      ok: true as const
+    }))
+    const createObjectURL = vi.fn(() => 'blob:office-pdf')
+    const revokeObjectURL = vi.fn()
+
+    Object.defineProperty(window, 'anakotDesktop', { configurable: true, value: { renderOfficePdf } })
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL })
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: revokeObjectURL })
+
+    const { unmount } = render(
+      <OfficeFilePreview
+        reloadKey={0}
+        target={{
+          binary: true,
+          byteSize: 2048,
+          kind: 'file',
+          label: 'report.docx',
+          path: '/work/report.docx',
+          previewKind: 'docx',
+          source: '/work/report.docx',
+          url: 'file:///work/report.docx'
+        }}
+      />
+    )
+
+    const frame = await screen.findByTitle('report.docx')
+
+    expect(frame.tagName).toBe('IFRAME')
+    expect(frame.getAttribute('src')).toBe('blob:office-pdf')
+    expect(renderOfficePdf).toHaveBeenCalledWith('/work/report.docx')
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+
+    unmount()
+
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:office-pdf')
+  })
+
+  it('falls back to the in-app renderer when LibreOffice is missing', async () => {
+    const bytes = zipSync({
+      'word/document.xml': strToU8(
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+          '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Fallback Heading</w:t></w:r></w:p>' +
+          '</w:body></w:document>'
+      )
+    })
+    const renderOfficePdf = vi.fn(async () => ({ ok: false as const, reason: 'missing-soffice' as const }))
+    const readFileDataUrl = vi.fn(
+      async () => `data:application/octet-stream;base64,${Buffer.from(bytes).toString('base64')}`
+    )
+
+    Object.defineProperty(window, 'anakotDesktop', { configurable: true, value: { readFileDataUrl, renderOfficePdf } })
+
+    render(
+      <OfficeFilePreview
+        reloadKey={0}
+        target={{
+          binary: true,
+          byteSize: 2048,
+          kind: 'file',
+          label: 'report.docx',
+          path: '/work/report.docx',
+          previewKind: 'docx',
+          source: '/work/report.docx',
+          url: 'file:///work/report.docx'
+        }}
+      />
+    )
+
+    const heading = await screen.findByRole('heading', { level: 1 })
+
+    expect(heading.textContent).toBe('Fallback Heading')
+    expect(renderOfficePdf).toHaveBeenCalledWith('/work/report.docx')
+  })
+
   it('explains a .xlsx whose bytes are not a workbook instead of showing raw binary', async () => {
     const readFileDataUrl = vi.fn(
       async () => `data:application/octet-stream;base64,${Buffer.from('broken').toString('base64')}`

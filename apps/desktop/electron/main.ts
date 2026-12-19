@@ -429,6 +429,7 @@ import {
 } from './oauth-rest-request'
 import { requestWithSessionCookieRecovery, type SessionCookieOwner } from './oauth-session-recovery'
 import { wireOauthSessionResponse } from './oauth-session-response'
+import { registerOfficeRenderIpc } from './office-render-ipc'
 import { listWindowsProcesses, reapPackageRootedProcesses } from './package-process-reap'
 import {
   bundledPayload,
@@ -458,7 +459,7 @@ import { previewGuestInputAction } from './preview-guest-escape'
 import { registerPreviewGuestIpc } from './preview-guest-ipc'
 import { commandFocusedGuest } from './preview-guest-offscreen'
 import { applyPreviewGuestAttachPrefs } from './preview-guest-throttle'
-import { previewKindForFile } from './preview-kind'
+import { OFFICE_MIME_TYPES, previewKindForFile } from './preview-kind'
 import { PreviewReachRegistry } from './preview-reach'
 import { registerPreviewSignins, runSigninExport } from './preview-signins'
 import { previewHttpUrlTarget } from './preview-url-target'
@@ -1629,7 +1630,6 @@ function nativeWindowFrameOptions(kind: WindowChromeKind): BrowserWindowConstruc
 const MEDIA_MIME_TYPES = {
   '.avi': 'video/x-msvideo',
   '.bmp': 'image/bmp',
-  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   '.flac': 'audio/flac',
   '.gif': 'image/gif',
   '.jpeg': 'image/jpeg',
@@ -1646,8 +1646,7 @@ const MEDIA_MIME_TYPES = {
   '.svg': 'image/svg+xml',
   '.wav': 'audio/wav',
   '.webm': 'video/webm',
-  '.webp': 'image/webp',
-  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+  '.webp': 'image/webp'
 }
 
 const PREVIEW_WATCH_DEBOUNCE_MS = 120
@@ -5312,7 +5311,7 @@ function fetchPublicJson(url, options: any = {}) {
 function mimeTypeForPath(filePath) {
   const ext = path.extname(filePath || '').toLowerCase()
 
-  return MEDIA_MIME_TYPES[ext] || 'application/octet-stream'
+  return MEDIA_MIME_TYPES[ext] || OFFICE_MIME_TYPES[ext] || 'application/octet-stream'
 }
 
 function extensionForMimeType(mimeType) {
@@ -14731,6 +14730,7 @@ ipcMain.on('anakot:previewShortcutActive', (_event, active) => {
 })
 
 registerPreviewGuestIpc(owner => streamThrottle.holdWindow(owner))
+registerOfficeRenderIpc()
 // The in-app browser's real-profile sign-ins: main decides "local" from the route's own connection.
 registerPreviewSignins({
   userData: app.getPath('userData'),

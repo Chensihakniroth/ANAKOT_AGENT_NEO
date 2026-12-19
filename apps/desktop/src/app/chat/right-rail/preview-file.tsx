@@ -538,13 +538,37 @@ export function OfficeFilePreview({
 }) {
   const { t } = useI18n()
   const [parsed, setParsed] = useState<{ model?: OfficePreviewModel; error?: true }>()
+  const [pdfUrl, setPdfUrl] = useState<string>()
   const filePath = filePathForTarget(target)
 
   useEffect(() => {
     let active = true
+    let objectUrl: string | undefined
+
     setParsed(undefined)
+    setPdfUrl(undefined)
 
     void (async () => {
+      // LibreOffice lays the file out the way Word / Calc would, and its PDF
+      // goes through the pane's PDF viewer. Without LibreOffice on this machine
+      // (or previewing a remote file) the in-app renderer below takes over.
+      const renderPdf = window.anakotDesktop?.renderOfficePdf
+
+      if (renderPdf) {
+        const rendered = await renderPdf(filePath).catch(() => null)
+
+        if (!active) {
+          return
+        }
+
+        if (rendered?.ok) {
+          objectUrl = URL.createObjectURL(dataUrlToBlob(rendered.dataUrl))
+          setPdfUrl(objectUrl)
+
+          return
+        }
+      }
+
       try {
         const dataUrl = await resolveBinaryPreviewDataUrl(filePath, target.dataUrl, reloadKey > 0, sessionId)
         const kind: OfficePreviewKind = target.previewKind === 'xlsx' ? 'xlsx' : 'docx'
@@ -562,8 +586,25 @@ export function OfficeFilePreview({
 
     return () => {
       active = false
+
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl)
+      }
     }
   }, [filePath, reloadKey, sessionId, target.dataUrl, target.previewKind])
+
+  if (pdfUrl) {
+    return (
+      <div className="h-full w-full overflow-hidden bg-transparent">
+        <iframe
+          aria-label={target.label}
+          className="h-full w-full border-0 bg-white"
+          src={pdfUrl}
+          title={target.label}
+        />
+      </div>
+    )
+  }
 
   if (!parsed) {
     return <PageLoader label={t.preview.loading} />

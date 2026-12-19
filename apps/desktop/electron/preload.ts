@@ -382,6 +382,7 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
   readWindowBelow: () => ipcRenderer.invoke('anakot:window:readBelow'),
   readFileDataUrl: filePath => ipcRenderer.invoke('anakot:readFileDataUrl', filePath),
   readFileDataUrlForAttach: filePath => ipcRenderer.invoke('anakot:readFileDataUrlForAttach', filePath),
+  renderOfficePdf: filePath => ipcRenderer.invoke('anakot:renderOfficePdf', filePath),
   dataUrlReadMax: {
     get: () => ipcRenderer.invoke('anakot:data-url-read-max:get'),
     set: maxMb => ipcRenderer.invoke('anakot:data-url-read-max:set', maxMb)

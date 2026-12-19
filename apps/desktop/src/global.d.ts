@@ -374,6 +374,10 @@ declare global {
       readFileDataUrl: (filePath: string) => Promise<string | AnakotReadFileErrorResult>
       /** Remote non-image attach: higher dedicated cap than preview/Settings default. */
       readFileDataUrlForAttach?: (filePath: string) => Promise<string | AnakotReadFileErrorResult>
+      /** Lay a .docx/.xlsx out through LibreOffice and return it as a `data:` PDF URL. */
+      renderOfficePdf?: (
+        filePath: string
+      ) => Promise<{ dataUrl: string; ok: true } | { ok: false; reason: 'failed' | 'missing-soffice' | 'unsupported' }>
       /** Settings → Chat: max size for local files loaded as data URLs (attach/preview). */
       dataUrlReadMax?: {
         get: () => Promise<{ defaultMaxMb: number; maxBytes: number; maxMb: number }>
