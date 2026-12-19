@@ -195,6 +195,7 @@ describe('OfficeFilePreview', () => {
     expect(frame.tagName).toBe('IFRAME')
     expect(frame.getAttribute('src')).toBe('blob:office-pages#page=1&toolbar=0&navpanes=0&view=FitH')
     expect(renderOfficePdf).toHaveBeenCalledWith('/work/report.docx')
+    expect(screen.queryByText(/Simplified layout/)).toBeNull()
     expect(createObjectURL).toHaveBeenCalledTimes(1)
 
     unmount()
@@ -280,6 +281,8 @@ describe('OfficeFilePreview', () => {
 
     expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Fallback Heading')
     expect(renderOfficePdf).toHaveBeenCalledWith('/work/report.docx')
+    // The approximation is labelled as one.
+    expect(screen.getByText(/Simplified layout/)).toBeTruthy()
   })
 
   it('keeps spreadsheets as a sheet grid even when LibreOffice is available', async () => {

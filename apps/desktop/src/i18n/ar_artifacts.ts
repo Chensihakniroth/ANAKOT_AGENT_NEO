@@ -93,6 +93,7 @@ export const arArtifacts = {
 officeZoomIn: 'تكبير',
 officeZoomOut: 'تصغير',
 officeResetZoom: 'إعادة ضبط التكبير',
+officeSimplifiedPreview: 'عرض مبسّط — LibreOffice غير متوفر، لذا قد لا تطابق الصفحات الأصل.',
     officeReadFailedTitle: 'تعذّرت قراءة هذا الملف',
     officeReadFailed: label => `قد يكون ${label} تالفًا أو يستخدم تنسيقًا لا تعرضه Anakot بعد.`,
     edit: 'تحرير',

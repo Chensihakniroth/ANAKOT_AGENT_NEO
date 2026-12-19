@@ -5040,6 +5040,7 @@ export const deOverrides = {
 officeZoomIn: 'Vergrößern',
 officeZoomOut: 'Verkleinern',
 officeResetZoom: 'Zoom zurücksetzen',
+officeSimplifiedPreview: 'Vereinfachte Darstellung – LibreOffice ist nicht verfügbar, daher können Seiten vom Original abweichen.',
     officeReadFailedTitle: 'Diese Datei konnte nicht gelesen werden',
     officeReadFailed: label =>
       `${label} ist möglicherweise beschädigt oder nutzt ein Format, das Anakot noch nicht anzeigt.`,

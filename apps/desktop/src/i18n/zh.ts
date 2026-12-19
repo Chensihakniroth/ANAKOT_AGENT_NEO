@@ -4432,6 +4432,7 @@ export const zhOverrides = {
 officeZoomIn: '放大',
 officeZoomOut: '缩小',
 officeResetZoom: '重置缩放',
+officeSimplifiedPreview: '简化预览 — 未安装 LibreOffice，页面可能与原文件不同。',
     officeReadFailedTitle: '无法读取此文件',
     officeReadFailed: label => `${label} 可能已损坏，或使用了 Anakot 尚不支持预览的格式。`,
     edit: '编辑',

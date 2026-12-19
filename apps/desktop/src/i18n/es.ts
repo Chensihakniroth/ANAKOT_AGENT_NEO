@@ -5021,6 +5021,7 @@ export const esOverrides = {
 officeZoomIn: 'Acercar',
 officeZoomOut: 'Alejar',
 officeResetZoom: 'Restablecer zoom',
+officeSimplifiedPreview: 'Vista simplificada: LibreOffice no está disponible, así que las páginas pueden no coincidir con el original.',
     officeReadFailedTitle: 'No se pudo leer este archivo',
     officeReadFailed: label => `${label} puede estar dañado o usar un formato que Anakot aún no muestra.`,
     edit: 'Editar',

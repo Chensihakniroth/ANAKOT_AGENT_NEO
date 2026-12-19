@@ -5048,6 +5048,7 @@ export const frOverrides = {
 officeZoomIn: 'Zoom avant',
 officeZoomOut: 'Zoom arrière',
 officeResetZoom: 'Réinitialiser le zoom',
+officeSimplifiedPreview: 'Aperçu simplifié — LibreOffice est indisponible, les pages peuvent différer de l’original.',
     officeReadFailedTitle: 'Impossible de lire ce fichier',
     officeReadFailed: label => `${label} est peut-être endommagé ou utilise un format qu'Anakot n'affiche pas encore.`,
     edit: 'Modifier',

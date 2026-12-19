@@ -546,6 +546,7 @@ export function OfficeFilePreview({
   const [pdfUrl, setPdfUrl] = useState<string>()
   const [pageCount, setPageCount] = useState(0)
   const [page, setPage] = useState(1)
+  const [simplified, setSimplified] = useState(false)
   const filePath = filePathForTarget(target)
 
   useEffect(() => {
@@ -556,6 +557,7 @@ export function OfficeFilePreview({
     setPageCount(0)
     setPage(1)
     setPdfUrl(undefined)
+    setSimplified(false)
 
     void (async () => {
       // Word documents are laid out by LibreOffice itself and shown page by page,
@@ -585,6 +587,9 @@ export function OfficeFilePreview({
         const model = parseOfficeDocument(kind, decodeOfficeDataUrl(dataUrl))
 
         if (active) {
+          // A Word file rendered by the in-app parser is an approximation; say so
+          // rather than passing it off as the real page layout.
+          setSimplified(target.previewKind === 'docx')
           setParsed({ model })
         }
       } catch {
@@ -658,7 +663,18 @@ export function OfficeFilePreview({
     )
   }
 
-  return <OfficePreview model={parsed.model} />
+  return (
+    <div className="flex h-full flex-col overflow-hidden">
+      {simplified && (
+        <p className="shrink-0 border-b border-border bg-muted/60 px-3 py-1.5 text-[11px] leading-snug text-muted-foreground">
+          {t.preview.officeSimplifiedPreview}
+        </p>
+      )}
+      <div className="min-h-0 flex-1">
+        <OfficePreview model={parsed.model} />
+      </div>
+    </div>
+  )
 }
 
 export function PreviewModeSwitcher({

@@ -3460,6 +3460,7 @@ export const jaOverrides = {
 officeZoomIn: '拡大',
 officeZoomOut: '縮小',
 officeResetZoom: 'ズームをリセット',
+officeSimplifiedPreview: '簡易表示 — LibreOffice がないため、ページが元の文書と異なる場合があります。',
     officeReadFailedTitle: 'このファイルを読み込めませんでした',
     officeReadFailed: label => `${label} は破損しているか、Anakot がまだ対応していない形式の可能性があります。`,
     edit: '編集',
