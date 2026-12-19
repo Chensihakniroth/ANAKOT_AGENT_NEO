@@ -127,12 +127,12 @@ export interface XlsxCell {
 }
 
 export interface XlsxSheet {
-  columnWidths?: number[]
+  columnWidths?: (number | undefined)[]
   frozenCols?: number
   frozenRows?: number
   hideGridLines?: boolean
   name: string
-  rowHeights?: number[]
+  rowHeights?: (number | undefined)[]
   rows: XlsxCell[][]
   truncated: boolean
 }

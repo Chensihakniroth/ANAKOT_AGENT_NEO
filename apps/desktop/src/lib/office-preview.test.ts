@@ -435,3 +435,55 @@ describe('parseOfficeDocument xlsx formatting', () => {
     expect(sheet.rows[0][1]?.covered).toBe(true)
   })
 })
+
+describe('parseOfficeDocument xlsx hidden rows and columns', () => {
+  const hiddenBytes = () =>
+    zipSync({
+      'xl/_rels/workbook.xml.rels': strToU8(`<Relationships xmlns="${PACKAGE_REL_NS}">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+</Relationships>`),
+      'xl/styles.xml': strToU8(
+        `<styleSheet xmlns="${SHEET_NS}"><cellXfs count="1"><xf numFmtId="0"/></cellXfs></styleSheet>`
+      ),
+      'xl/workbook.xml': strToU8(`<workbook xmlns="${SHEET_NS}" xmlns:r="${REL_NS}">
+  <sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets>
+</workbook>`),
+      'xl/worksheets/sheet1.xml': strToU8(`<worksheet xmlns="${SHEET_NS}">
+  <cols>
+    <col min="1" max="1" width="10"/>
+    <col min="2" max="2" width="20" hidden="1"/>
+    <col min="3" max="3" width="30"/>
+  </cols>
+  <sheetData>
+    <row r="1">
+      <c r="A1" t="inlineStr"><is><t>Span</t></is></c>
+      <c r="B1" t="inlineStr"><is><t>Gone</t></is></c>
+      <c r="C1" t="inlineStr"><is><t>Gone too</t></is></c>
+    </row>
+    <row r="2" hidden="1"><c r="A2" t="inlineStr"><is><t>Hidden row</t></is></c></row>
+    <row r="3">
+      <c r="A3" t="inlineStr"><is><t>Bottom</t></is></c>
+      <c r="C3" t="inlineStr"><is><t>Right</t></is></c>
+    </row>
+  </sheetData>
+  <mergeCells count="1"><mergeCell ref="A1:C1"/></mergeCells>
+</worksheet>`)
+    })
+
+  it('drops hidden rows and columns and counts only visible cells in a merge', () => {
+    const sheet = (parseOfficeDocument('xlsx', hiddenBytes()) as XlsxPreviewModel).sheets[0]
+
+    expect(sheet.rows).toHaveLength(2)
+    expect(sheet.rows[0].map(cell => cell.value)).toEqual(['Span', ''])
+    // The merge spans A:C, but only A and C are visible → two columns.
+    expect(sheet.rows[0][0]?.colSpan).toBe(2)
+    expect(sheet.rows[1].map(cell => cell.value)).toEqual(['Bottom', 'Right'])
+  })
+
+  it('keeps the surviving columns at their own widths', () => {
+    const sheet = (parseOfficeDocument('xlsx', hiddenBytes()) as XlsxPreviewModel).sheets[0]
+
+    // width 10 → 10*7+5 = 75; width 30 → 215. The hidden column's 20 is gone.
+    expect(sheet.columnWidths).toEqual([75, 215])
+  })
+})

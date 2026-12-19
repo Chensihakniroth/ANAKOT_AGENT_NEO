@@ -725,7 +725,14 @@ function xlsxFrozen(doc: Document): { frozenCols?: number; frozenRows?: number }
   }
 }
 
-function xlsxMerges(doc: Document): { columns: number; rows: number; ref: string }[] {
+interface XlsxMerge {
+  column: number
+  columns: number
+  row: number
+  rows: number
+}
+
+function xlsxMerges(doc: Document): XlsxMerge[] {
   return childElements(allElements(doc, 'mergeCells')[0], 'mergeCell')
     .map(entry => attr(entry, 'ref'))
     .filter(Boolean)
@@ -733,18 +740,18 @@ function xlsxMerges(doc: Document): { columns: number; rows: number; ref: string
       const [start, end = start] = ref.split(':')
 
       return {
+        column: xlsxColumnIndex(start),
         columns: Math.max(0, xlsxColumnIndex(end) - xlsxColumnIndex(start)),
-        ref,
+        row: xlsxRowIndex(start),
         rows: Math.max(0, xlsxRowIndex(end) - xlsxRowIndex(start))
       }
     })
 }
 
-function applyXlsxMerges(rows: XlsxCell[][], merges: { columns: number; rows: number; ref: string }[]) {
+function applyXlsxMerges(rows: XlsxCell[][], merges: XlsxMerge[]) {
   for (const merge of merges) {
-    const start = merge.ref.split(':')[0]
-    const row = xlsxRowIndex(start)
-    const column = xlsxColumnIndex(start)
+    const row = merge.row
+    const column = merge.column
     const origin = rows[row]?.[column]
 
     if (!origin) {
@@ -878,23 +885,126 @@ function trimXlsxGrid(grid: XlsxCell[][]): XlsxCell[][] {
   return keptRows.map(row => row.slice(0, lastColumn + 1))
 }
 
+/** Rows and columns the workbook itself hides (`hidden="1"` on `<row>` / `<col>`). */
+function xlsxHidden(doc: Document): { columns: Set<number>; rows: Set<number> } {
+  const columns = new Set<number>()
+
+  for (const col of childElements(allElements(doc, 'cols')[0], 'col')) {
+    if (attr(col, 'hidden') !== '1' && attr(col, 'hidden') !== 'true') {
+      continue
+    }
+
+    const min = Number.parseInt(attr(col, 'min'), 10)
+    const max = Number.parseInt(attr(col, 'max'), 10)
+
+    if (!Number.isFinite(min) || !Number.isFinite(max)) {
+      continue
+    }
+
+    for (let index = min - 1; index <= Math.min(max - 1, OFFICE_PREVIEW_MAX_COLUMNS - 1); index += 1) {
+      columns.add(index)
+    }
+  }
+
+  const rows = new Set<number>()
+
+  for (const row of childElements(allElements(doc, 'sheetData')[0], 'row')) {
+    if (attr(row, 'hidden') !== '1' && attr(row, 'hidden') !== 'true') {
+      continue
+    }
+
+    const index = Number.parseInt(attr(row, 'r'), 10)
+
+    if (Number.isFinite(index) && index > 0) {
+      rows.add(index - 1)
+    }
+  }
+
+  return { columns, rows }
+}
+
+interface XlsxLayout {
+  columns: number[]
+  rows: number[]
+}
+
+function xlsxLayout(rowCount: number, columnCount: number, hidden: { columns: Set<number>; rows: Set<number> }) {
+  const keep = (count: number, gone: Set<number>) => {
+    const kept: number[] = []
+
+    for (let index = 0; index < count; index += 1) {
+      if (!gone.has(index)) {
+        kept.push(index)
+      }
+    }
+
+    return kept
+  }
+
+  return { columns: keep(columnCount, hidden.columns), rows: keep(rowCount, hidden.rows) } satisfies XlsxLayout
+}
+
+/** Drop hidden rows/columns, keeping each visible cell at its own coordinates. */
+function cropToVisible(grid: XlsxCell[][], layout: XlsxLayout): XlsxCell[][] {
+  return layout.rows.map(row => layout.columns.map(column => grid[row]?.[column] ?? EMPTY_CELL))
+}
+
+/** A merge the layout still shows: its anchor must survive, and its span counts visible cells. */
+function remapMerges(merges: XlsxMerge[], layout: XlsxLayout): XlsxMerge[] {
+  const remapped: XlsxMerge[] = []
+
+  for (const merge of merges) {
+    const row = layout.rows.indexOf(merge.row)
+    const column = layout.columns.indexOf(merge.column)
+
+    if (row < 0 || column < 0) {
+      continue
+    }
+
+    const visibleRows = layout.rows.filter(index => index >= merge.row && index <= merge.row + merge.rows).length
+    const visibleColumns = layout.columns.filter(
+      index => index >= merge.column && index <= merge.column + merge.columns
+    ).length
+
+    remapped.push({
+      column,
+      columns: Math.max(0, visibleColumns - 1),
+      row,
+      rows: Math.max(0, visibleRows - 1)
+    })
+  }
+
+  return remapped
+}
+
+function keepIndexed(values: number[] | undefined, kept: number[]): (number | undefined)[] | undefined {
+  return values ? kept.map(index => values[index]) : undefined
+}
+
 function parseXlsxSheet(
   xml: string,
   ctx: XlsxCellContext
 ): { rows: XlsxCell[][]; sheet: Partial<XlsxSheet>; truncated: boolean } {
   const doc = parseXml(xml, 'worksheet')
   const { rows, truncated } = xlsxSheetGrid(doc, ctx)
+  const hidden = xlsxHidden(doc)
+  const isHiding = hidden.columns.size > 0 || hidden.rows.size > 0
+  const columnCount = rows.reduce((max, row) => Math.max(max, row.length), 0)
+  const layout = isHiding ? xlsxLayout(rows.length, columnCount, hidden) : null
+  const grid = layout ? cropToVisible(rows, layout) : rows
 
-  applyXlsxMerges(rows, xlsxMerges(doc))
+  applyXlsxMerges(grid, layout ? remapMerges(xlsxMerges(doc), layout) : xlsxMerges(doc))
 
-  const columnWidths = xlsxColumnWidths(doc)
-  const rowHeights = xlsxRowHeights(doc)
+  const allWidths = xlsxColumnWidths(doc)
+  const allHeights = xlsxRowHeights(doc)
+  const columnWidths = layout ? keepIndexed(allWidths, layout.columns) : allWidths
+  const rowHeights = layout ? keepIndexed(allHeights, layout.rows) : allHeights
   const sheetView = allElements(doc, 'sheetView')[0]
   const hideGridLines = attr(sheetView, 'showGridLines') === '0' || attr(sheetView, 'showGridLines') === 'false'
   const frozen = xlsxFrozen(doc)
 
   return {
-    rows,
+    rows: grid,
     sheet: {
       ...(columnWidths ? { columnWidths } : {}),
       ...frozen,
