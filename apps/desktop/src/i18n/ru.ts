@@ -176,7 +176,8 @@ export const ruOverrides = {
     },
     configIssues: {
       title: 'Проблемы в config.yaml',
-      message: (count: number) => `Anakot нашёл в config.yaml проблем: ${count}. Эти настройки могут игнорироваться, пока их не исправят.`
+      message: (count: number) =>
+        `Anakot нашёл в config.yaml проблем: ${count}. Эти настройки могут игнорироваться, пока их не исправят.`
     },
     errors: {
       elevenLabsNeedsKey: 'Для STT ElevenLabs нужен ELEVENLABS_API_KEY.',
@@ -627,8 +628,7 @@ export const ruOverrides = {
       modelPricingTitle: 'Цены моделей',
       modelPricingDesc: 'Показывать в выборе модели цены за миллион токенов: ввод, вывод и чтение из кэша.',
       reactionsTitle: 'Реакции на сообщения',
-      reactionsDesc:
-        'Эмодзи-тапбеки в стиле iMessage — реагируйте на сообщения, и Anakot сможет реагировать на ваши.',
+      reactionsDesc: 'Эмодзи-тапбеки в стиле iMessage — реагируйте на сообщения, и Anakot сможет реагировать на ваши.',
       composerPopoutTitle: 'Плавающий композер',
       composerPopoutDesc:
         'Позволяет вытягивать композер из его док-зоны. Когда выключено, он остаётся закреплённым внизу.',
@@ -1294,7 +1294,8 @@ export const ruOverrides = {
       customKeyName: 'Имя переменной',
       customKeyNamePlaceholder: 'напр. MY_SERVICE_API_KEY',
       customKeyExists: 'Переменная с таким именем уже существует.',
-      invalidKeyName: 'Используйте только буквы, цифры и подчёркивания (имя должно начинаться с буквы или подчёркивания).',
+      invalidKeyName:
+        'Используйте только буквы, цифры и подчёркивания (имя должно начинаться с буквы или подчёркивания).',
       add: 'Добавить'
     },
     search: {
@@ -1376,7 +1377,8 @@ export const ruOverrides = {
       removedMessage: provider => `${provider} удалён.`,
       revokeFailedTitle: 'Локальные учётные данные удалены — отзыв на сервере не удался',
       revokeFailedMessage: provider => `Локальный вход в ${provider} удалён, но отозвать доступ на сервере не удалось.`,
-      revokeFailedMessageWithUrl: (provider, url) => `Локальный вход в ${provider} удалён, но отозвать доступ на сервере не удалось. Отзовите доступ на ${url}.`,
+      revokeFailedMessageWithUrl: (provider, url) =>
+        `Локальный вход в ${provider} удалён, но отозвать доступ на сервере не удалось. Отзовите доступ на ${url}.`,
       manageConnections: 'Управлять подключёнными приложениями',
       signOutLocal: 'Выйти на этом устройстве',
       disconnectAccount: 'Отключить аккаунт',
@@ -1388,8 +1390,7 @@ export const ruOverrides = {
       noKeysMatch: 'Провайдеры, подходящие под поиск, не найдены.',
       localEndpoint: {
         title: 'Локальный / свой эндпоинт',
-        description:
-          'Направьте Anakot на любой OpenAI-совместимый эндпоинт (Zyphra, vLLM, llama.cpp, Ollama и т. д.).'
+        description: 'Направьте Anakot на любой OpenAI-совместимый эндпоинт (Zyphra, vLLM, llama.cpp, Ollama и т. д.).'
       },
       loading: 'Загрузка провайдеров…'
     },
@@ -1888,7 +1889,8 @@ export const ruOverrides = {
       backup: 'Создать резервную копию',
       backupDesc: 'Сжатие конфигурации, памяти, навыков и сеансов в zip',
       debugShare: 'Поделиться отладкой',
-      debugShareDesc: 'Загрузка сводки (версии, ключи конфигурации, счётчики ошибок; без текста журналов), получение ссылки (автоудаление через 6 ч)',
+      debugShareDesc:
+        'Загрузка сводки (версии, ключи конфигурации, счётчики ошибок; без текста журналов), получение ссылки (автоудаление через 6 ч)',
       debugShareConfirm: 'Загрузить отладочный отчёт в публичный paste-сервис?',
       debugShareConfirmDesc:
         'Загружает сводку в публичный paste-сервис: версии Anakot, Python и ОС, имена подключённых платформ и наборов инструментов, ключи конфигурации (без значений) и счётчики предупреждений/ошибок. Строк журналов и текста сообщений в ней нет. Пасты автоматически удаляются через 6 часов; если paste.rs недоступен, резервный dpaste.com хранит их публично 1 день, и удалить их раньше нельзя.',
@@ -1941,7 +1943,8 @@ export const ruOverrides = {
       sectionTitle: 'Доступно для установки',
       badges: { official: 'Официальный', verified: 'Проверенный' },
       notInstalled: 'Не установлен',
-      intro: (name: string) => `${name} — плагин из каталога Anakot. Установка включит его, затем здесь можно ввести учётные данные.`,
+      intro: (name: string) =>
+        `${name} — плагин из каталога Anakot. Установка включит его, затем здесь можно ввести учётные данные.`,
       disclosure: 'Раскрытие:',
       install: 'Установить',
       installing: 'Установка…',
@@ -2062,7 +2065,8 @@ export const ruOverrides = {
       refused: (platform: string) => `${platform} отклонил привязку. Получите новый код и попробуйте снова.`,
       qrAlt: (platform: string) => `QR-код общего бота ${platform}`,
       managed: 'Под управлением Team Gateway',
-      managedNote: (platform: string) => `На этом экземпляре сообщения идут через Team Gateway, поэтому шлюз отключает прямое подключение ${platform} при каждом запуске. Чтобы использовать его вместе с ретранслятором, задайте GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true в окружении шлюза (прямое подключение не даёт экземпляру масштабироваться до нуля и может доставлять сообщения дважды).`,
+      managedNote: (platform: string) =>
+        `На этом экземпляре сообщения идут через Team Gateway, поэтому шлюз отключает прямое подключение ${platform} при каждом запуске. Чтобы использовать его вместе с ретранслятором, задайте GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true в окружении шлюза (прямое подключение не даёт экземпляру масштабироваться до нуля и может доставлять сообщения дважды).`,
       managedIntro: 'Аккаунты этого агента привязываются в Nous Portal.',
       openPortal: 'Привязать аккаунты в Nous Portal',
       noNewAccount: (platform: string) =>
@@ -2241,7 +2245,8 @@ export const ruOverrides = {
     fieldDeliver: 'Доставить в',
     fieldDeliverOnly: 'Доставлять только payload',
     fieldSignature: 'Подпись',
-    fieldSignatureHint: 'Единственная схема подписи, которую принимает этот маршрут. Доставкам GitHub, GitLab и Linear нужна своя схема.',
+    fieldSignatureHint:
+      'Единственная схема подписи, которую принимает этот маршрут. Доставкам GitHub, GitLab и Linear нужна своя схема.',
     signatureOptions: {
       generic: 'Общая (с меткой времени)',
       github: 'GitHub',
@@ -2871,7 +2876,8 @@ export const ruOverrides = {
       '/usage': 'Показать расход токенов и лимиты; reset использует накопленный сброс лимита Codex',
       '/platform': 'Приостановить, возобновить или перечислить сбоящие платформы шлюза',
       '/version': 'Показать версию Anakot Agent',
-      '/debug': 'Отладочный отчёт (версии, ключи конфигурации, счётчики ошибок; без текста журналов): сначала уведомление о конфиденциальности; /debug upload делится ссылками',
+      '/debug':
+        'Отладочный отчёт (версии, ключи конфигурации, счётчики ошибок; без текста журналов): сначала уведомление о конфиденциальности; /debug upload делится ссылками',
       '/model': 'Переключить модель для этого сеанса'
     },
     hotkeyDescs: {
@@ -2978,7 +2984,8 @@ export const ruOverrides = {
     todos: (done, total) => `Задачи ${done}/${total}`,
     previousTodos: (done, total) => `Прошлые задачи ${done}/${total}`,
     running: 'Выполняется',
-    tasksRunning: count => `${count} ${RU_PLURAL(count, 'задача выполняется', 'задачи выполняются', 'задач выполняются')}`,
+    tasksRunning: count =>
+      `${count} ${RU_PLURAL(count, 'задача выполняется', 'задачи выполняются', 'задач выполняются')}`,
     stop: 'Стоп',
     dismiss: 'Скрыть',
     exit: code => `exit ${code}`,
@@ -3459,7 +3466,8 @@ export const ruOverrides = {
     },
     approvalMode: {
       perProfile: 'Для каждого профиля',
-      perProfileDescription: 'Режим подтверждения задаётся отдельно для каждого профиля. Откройте бота или профиль, чтобы изменить его режим.',
+      perProfileDescription:
+        'Режим подтверждения задаётся отдельно для каждого профиля. Откройте бота или профиль, чтобы изменить его режим.',
       title: 'Режим подтверждения',
       ariaLabel: mode => `Режим подтверждения: ${mode}`,
       manual: 'Ручной',
@@ -3630,8 +3638,10 @@ export const ruOverrides = {
       'Шлюз, на котором работал этот терминал, удалён, поэтому его нельзя открыть снова. Закройте эту вкладку.',
     terminalGatewayNoShellBody:
       'У этого шлюза нет доступа к оболочке, поэтому терминал нельзя открыть снова. Закройте эту вкладку.',
-    terminalGatewayTooOldBody: 'Anakot на этом шлюзе слишком старый для удалённых терминалов. Обновите там Anakot и откройте новый терминал.',
-    terminalGatewayUnresolvedBody: 'Desktop не смог загрузить сохранённые шлюзы, поэтому этот терминал пока не может открыться. Он откроется, как только они загрузятся.',
+    terminalGatewayTooOldBody:
+      'Anakot на этом шлюзе слишком старый для удалённых терминалов. Обновите там Anakot и откройте новый терминал.',
+    terminalGatewayUnresolvedBody:
+      'Desktop не смог загрузить сохранённые шлюзы, поэтому этот терминал пока не может открыться. Он откроется, как только они загрузятся.',
     terminalDisconnectedBody:
       'Терминал отключён. Нажмите Enter, чтобы запустить новую оболочку; история прокрутки сохранена.',
     addToChat: 'Добавить в чат'
@@ -3665,6 +3675,8 @@ export const ruOverrides = {
     officeEmptyDocument: 'В этом документе нет видимого текста',
     officeEmptySheet: 'Этот лист пуст',
     officeTruncated: 'Показана первая часть этого файла.',
+    officePreviousPage: 'Предыдущая страница',
+    officeNextPage: 'Следующая страница',
     officeReadFailedTitle: 'Не удалось прочитать этот файл',
     officeReadFailed: label =>
       `Файл ${label} может быть повреждён или использовать формат, который Anakot пока не отображает.`,
@@ -4207,8 +4219,7 @@ export const ruOverrides = {
     toolsKeys: 'Ключи, которые позволяют агентам использовать внешние инструменты, например веб-поиск или голос.',
     mainModel: 'Модель, с которой начинаются новые чаты, и насколько глубоко она думает.',
     behavior: 'Как ваши агенты общаются с вами и что показывают в чате.',
-    projectsDiscovery:
-      'Где ваши агенты работают на этом компьютере и какие папки Anakot проверяет на наличие проектов.'
+    projectsDiscovery: 'Где ваши агенты работают на этом компьютере и какие папки Anakot проверяет на наличие проектов.'
   },
   freeTier: {
     offer: {

@@ -130,3 +130,77 @@ test('renderOfficePdf refuses formats without a LibreOffice PDF layout', async (
     reason: 'unsupported'
   })
 })
+
+test('re-renders when LibreOffice itself changes, not just the document', async () => {
+  const dir = tempDir()
+  const source = path.join(dir, 'report.docx')
+  const soffice = path.join(dir, 'soffice-bin')
+  const cacheDir = path.join(dir, 'cache')
+  let conversions = 0
+
+  fs.writeFileSync(source, 'PK')
+  fs.writeFileSync(soffice, 'libreoffice 24.8')
+
+  const convert = async (sourcePath: string, outDir: string) => {
+    conversions += 1
+    fs.writeFileSync(path.join(outDir, `${path.parse(sourcePath).name}.pdf`), '%PDF-1.4 v' + conversions)
+  }
+
+  const deps = { cacheDir, convert, soffice }
+
+  assert.equal((await renderOfficePdf(source, deps)).ok, true)
+
+  // Same file, same mtime: the cached PDF is reused.
+  assert.equal((await renderOfficePdf(source, deps)).ok, true)
+  assert.equal(conversions, 1)
+
+  // A LibreOffice upgrade (new bytes/mtime) must invalidate the cached layout.
+  fs.writeFileSync(soffice, 'libreoffice 25.2 (upgraded)')
+  const upgraded = new Date(Date.now() + 5000)
+
+  fs.utimesSync(soffice, upgraded, upgraded)
+
+  const afterUpgrade = await renderOfficePdf(source, deps)
+
+  assert.equal(afterUpgrade.ok, true)
+  assert.equal(afterUpgrade.ok && Buffer.from(afterUpgrade.dataUrl.split(',')[1], 'base64').toString(), '%PDF-1.4 v2')
+  assert.equal(conversions, 2)
+})
+
+test('prunes the oldest cached PDFs once the cache passes its budget', async () => {
+  const dir = tempDir()
+  const cacheDir = path.join(dir, 'cache')
+
+  fs.mkdirSync(cacheDir, { recursive: true })
+  // Two stale renders, older than anything this run will write.
+  for (const [name, age] of [
+    ['old-a.pdf', 3],
+    ['old-b.pdf', 2]
+  ] as const) {
+    const file = path.join(cacheDir, name)
+
+    fs.writeFileSync(file, Buffer.alloc(64, 1))
+    const when = new Date(Date.now() - age * 60_000)
+
+    fs.utimesSync(file, when, when)
+  }
+
+  const source = path.join(dir, 'report.docx')
+
+  fs.writeFileSync(source, 'PK')
+
+  const result = await renderOfficePdf(source, {
+    cacheDir,
+    convert: async (sourcePath, outDir) => {
+      fs.writeFileSync(path.join(outDir, `${path.parse(sourcePath).name}.pdf`), Buffer.alloc(64, 2))
+    },
+    maxCacheBytes: 130
+  })
+
+  assert.equal(result.ok, true)
+
+  const left = fs.readdirSync(cacheDir).sort()
+
+  assert.equal(left.length, 2, 'only the newest render and one older entry fit in 130 bytes')
+  assert.ok(!left.includes('old-a.pdf'), 'the oldest entry is evicted first')
+})

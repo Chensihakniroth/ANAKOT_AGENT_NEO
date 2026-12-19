@@ -88,6 +88,8 @@ export const arArtifacts = {
     officeEmptyDocument: 'لا يحتوي هذا المستند على نص مرئي',
     officeEmptySheet: 'هذه الورقة فارغة',
     officeTruncated: 'يتم عرض الجزء الأول من هذا الملف.',
+    officePreviousPage: 'الصفحة السابقة',
+    officeNextPage: 'الصفحة التالية',
     officeReadFailedTitle: 'تعذّرت قراءة هذا الملف',
     officeReadFailed: label => `قد يكون ${label} تالفًا أو يستخدم تنسيقًا لا تعرضه Anakot بعد.`,
     edit: 'تحرير',

@@ -46,6 +46,7 @@ import {
   type OfficePreviewModel,
   parseOfficeDocument
 } from '@/lib/office-preview'
+import { countPdfPages } from '@/lib/pdf-pages'
 import {
   decodeHashFragment,
   noteDirectory,
@@ -543,6 +544,8 @@ export function OfficeFilePreview({
   const { t } = useI18n()
   const [parsed, setParsed] = useState<{ model?: OfficePreviewModel; error?: true }>()
   const [pdfUrl, setPdfUrl] = useState<string>()
+  const [pageCount, setPageCount] = useState(0)
+  const [page, setPage] = useState(1)
   const filePath = filePathForTarget(target)
 
   useEffect(() => {
@@ -550,6 +553,8 @@ export function OfficeFilePreview({
     let objectUrl: string | undefined
 
     setParsed(undefined)
+    setPageCount(0)
+    setPage(1)
     setPdfUrl(undefined)
 
     void (async () => {
@@ -567,6 +572,7 @@ export function OfficeFilePreview({
 
         if (rendered?.ok) {
           objectUrl = URL.createObjectURL(dataUrlToBlob(rendered.dataUrl))
+          setPageCount(countPdfPages(rendered.dataUrl))
           setPdfUrl(objectUrl)
 
           return
@@ -598,15 +604,42 @@ export function OfficeFilePreview({
   }, [filePath, reloadKey, sessionId, target.dataUrl, target.previewKind])
 
   if (pdfUrl) {
+    const goTo = (next: number) => setPage(Math.min(Math.max(1, next), Math.max(1, pageCount)))
+
     return (
-      <div className="h-full w-full overflow-hidden bg-neutral-200 dark:bg-neutral-800">
+      <div className="relative h-full w-full overflow-hidden bg-neutral-200 dark:bg-neutral-800">
         {/* No viewer chrome: the pane shows the LibreOffice pages and nothing else. */}
         <iframe
           aria-label={target.label}
           className="h-full w-full border-0"
-          src={`${pdfUrl}#toolbar=0&navpanes=0&view=FitH`}
+          src={`${pdfUrl}#page=${page}&toolbar=0&navpanes=0&view=FitH`}
           title={target.label}
         />
+        {pageCount > 1 && (
+          <div className="absolute right-3 bottom-3 flex items-center gap-0.5 rounded-md border border-black/10 bg-background/90 px-1 py-0.5 text-[11px] text-foreground shadow-sm backdrop-blur dark:border-white/10">
+            <button
+              aria-label={t.preview.officePreviousPage}
+              className="rounded px-1.5 py-0.5 hover:bg-accent disabled:opacity-40"
+              disabled={page <= 1}
+              onClick={() => goTo(page - 1)}
+              type="button"
+            >
+              ‹
+            </button>
+            <span className="min-w-10 text-center tabular-nums">
+              {page} / {pageCount}
+            </span>
+            <button
+              aria-label={t.preview.officeNextPage}
+              className="rounded px-1.5 py-0.5 hover:bg-accent disabled:opacity-40"
+              disabled={page >= pageCount}
+              onClick={() => goTo(page + 1)}
+              type="button"
+            >
+              ›
+            </button>
+          </div>
+        )}
       </div>
     )
   }

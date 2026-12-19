@@ -441,7 +441,8 @@ export const en: Translations = {
     },
     configIssues: {
       title: 'Problems in config.yaml',
-      message: count => `Anakot found ${count} problem${count === 1 ? '' : 's'} in config.yaml. Those settings may be ignored until they are fixed.`
+      message: count =>
+        `Anakot found ${count} problem${count === 1 ? '' : 's'} in config.yaml. Those settings may be ignored until they are fixed.`
     },
     errors: {
       elevenLabsNeedsKey: 'Voice input needs an ElevenLabs key. Add one in Settings → Keys.',
@@ -944,8 +945,7 @@ export const en: Translations = {
         'This Anakot version can’t edit saved items yet. Update Anakot, or delete this item and add it again.',
       otpField: 'Authenticator key',
       otpPlaceholder: 'Base32 secret or otpauth:// link',
-      otpHint:
-        'The "setup key" the site shows when you enable 2FA. With it saved, Anakot generates the codes itself.',
+      otpHint: 'The "setup key" the site shows when you enable 2FA. With it saved, Anakot generates the codes itself.',
       twoFactorBadge: '2FA auto',
       deleteTitle: 'Delete this item?',
       deleteDescription: label => `"${label}" will be removed. This cannot be undone.`,
@@ -1342,8 +1342,7 @@ export const en: Translations = {
     // v2 multi-connection registry: Settings → Gateways.
     connections: {
       title: 'Registered gateways',
-      intro:
-        'Manage this device and every Anakot gateway it can reach through remote, SSH, or Cloud connections.',
+      intro: 'Manage this device and every Anakot gateway it can reach through remote, SSH, or Cloud connections.',
       stagedNote:
         'Every gateway stays connected. Profiles, chats, messaging, and cron jobs stay with their gateway, and Sessions can show all of them at once.',
       launchModeTitle: 'At startup, return to Sessions on the last-used gateway',
@@ -1937,7 +1936,8 @@ export const en: Translations = {
       removedMessage: provider => `${provider} was removed.`,
       revokeFailedTitle: 'Local credentials removed — remote revocation failed',
       revokeFailedMessage: provider => `Local sign-in for ${provider} was removed, but remote revocation failed.`,
-      revokeFailedMessageWithUrl: (provider, url) => `Local sign-in for ${provider} was removed, but remote revocation failed. Revoke access at ${url}.`,
+      revokeFailedMessageWithUrl: (provider, url) =>
+        `Local sign-in for ${provider} was removed, but remote revocation failed. Revoke access at ${url}.`,
       manageConnections: 'Manage connected apps',
       signOutLocal: 'Sign out on this device',
       disconnectAccount: 'Disconnect account',
@@ -2579,7 +2579,8 @@ export const en: Translations = {
       backup: 'Create backup',
       backupDesc: 'Zip config, memories, skills, and sessions',
       debugShare: 'Debug share',
-      debugShareDesc: 'Upload a summary (versions, config keys, error counts; no log text), get a shareable link (auto-deletes in 6h)',
+      debugShareDesc:
+        'Upload a summary (versions, config keys, error counts; no log text), get a shareable link (auto-deletes in 6h)',
       debugShareConfirm: 'Upload debug report to a public paste?',
       debugShareConfirmDesc:
         'Uploads a summary to a public paste service: Anakot, Python and OS versions, connected platform and toolset names, config key names (no values) and warning/error counts. It contains no log lines or message text. Pastes auto-delete after 6 hours; if paste.rs is unreachable, the dpaste.com fallback keeps them public for 1 day and they cannot be deleted early.',
@@ -2633,7 +2634,8 @@ export const en: Translations = {
       sectionTitle: 'Available to install',
       badges: { official: 'Official', verified: 'Verified' },
       notInstalled: 'Not installed',
-      intro: (name: string) => `${name} is a plugin from the Anakot catalog. Install turns it on, then you can enter its credentials here.`,
+      intro: (name: string) =>
+        `${name} is a plugin from the Anakot catalog. Install turns it on, then you can enter its credentials here.`,
       disclosure: 'Disclosure:',
       install: 'Install',
       installing: 'Installing…',
@@ -2755,7 +2757,8 @@ export const en: Translations = {
       refused: (platform: string) => `${platform} refused the link. Get a new code and try again.`,
       qrAlt: (platform: string) => `QR code for the shared ${platform} bot`,
       managed: 'Managed by Team Gateway',
-      managedNote: (platform: string) => `Team Gateway carries messaging on this deployment, so the gateway turns the direct ${platform} connection off at every start. To run it alongside the relay, set GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true in the gateway's environment (a direct connection keeps the instance from scaling to zero and can deliver messages twice).`,
+      managedNote: (platform: string) =>
+        `Team Gateway carries messaging on this deployment, so the gateway turns the direct ${platform} connection off at every start. To run it alongside the relay, set GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true in the gateway's environment (a direct connection keeps the instance from scaling to zero and can deliver messages twice).`,
       managedIntro: "This agent's accounts are linked from Nous Portal.",
       openPortal: 'Link accounts in Nous Portal',
       noNewAccount: (platform: string) =>
@@ -2925,7 +2928,8 @@ export const en: Translations = {
     fieldDeliver: 'Deliver to',
     fieldDeliverOnly: 'Deliver payload only',
     fieldSignature: 'Signature',
-    fieldSignatureHint: 'The only signature scheme this route accepts. GitHub, GitLab and Linear deliveries need their own pin.',
+    fieldSignatureHint:
+      'The only signature scheme this route accepts. GitHub, GitLab and Linear deliveries need their own pin.',
     signatureOptions: {
       generic: 'Generic (timestamped)',
       github: 'GitHub',
@@ -3629,7 +3633,8 @@ export const en: Translations = {
       '/usage': 'Show token usage and rate limits; `reset` redeems a banked Codex limit reset',
       '/platform': 'Pause, resume, or list a failing gateway platform',
       '/version': 'Show Anakot Agent version',
-      '/debug': 'Debug report (versions, config keys, error counts; no log text): shows the privacy notice; /debug upload shares links',
+      '/debug':
+        'Debug report (versions, config keys, error counts; no log text): shows the privacy notice; /debug upload shares links',
       '/model': 'Switch the model for this session'
     },
     hotkeyDescs: {
@@ -4597,6 +4602,8 @@ export const en: Translations = {
     officeEmptyDocument: 'This document has no visible text',
     officeEmptySheet: 'This sheet is empty',
     officeTruncated: 'Showing the first part of this file.',
+    officePreviousPage: 'Previous page',
+    officeNextPage: 'Next page',
     officeReadFailedTitle: "Couldn't read this file",
     officeReadFailed: label => `${label} may be damaged or use a format Anakot doesn't preview yet.`,
     edit: 'Edit',
@@ -5201,8 +5208,7 @@ export const en: Translations = {
     toolsKeys: 'Keys that let your agents use outside tools, like web search or voice.',
     mainModel: 'The model new chats start with, backup models if it fails, and how hard it thinks.',
     behavior: 'How your agents talk to you and what they show in a chat.',
-    projectsDiscovery:
-      'Where your agents work on this computer, and which folders Anakot checks for projects.'
+    projectsDiscovery: 'Where your agents work on this computer, and which folders Anakot checks for projects.'
   },
 
   errors: {

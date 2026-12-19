@@ -90,6 +90,8 @@ export const zhHantArtifacts = {
     officeEmptyDocument: '此檔案沒有可見文字',
     officeEmptySheet: '此工作表為空',
     officeTruncated: '僅顯示此檔案的第一部分。',
+    officePreviousPage: '上一頁',
+    officeNextPage: '下一頁',
     officeReadFailedTitle: '無法讀取此檔案',
     officeReadFailed: label => `${label} 可能已損毀，或使用了 Anakot 尚未支援預覽的格式。`,
     edit: '編輯',

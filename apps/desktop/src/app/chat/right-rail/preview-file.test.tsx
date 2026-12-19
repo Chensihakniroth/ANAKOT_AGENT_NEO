@@ -193,13 +193,58 @@ describe('OfficeFilePreview', () => {
     const frame = await screen.findByTitle('report.docx')
 
     expect(frame.tagName).toBe('IFRAME')
-    expect(frame.getAttribute('src')).toBe('blob:office-pages#toolbar=0&navpanes=0&view=FitH')
+    expect(frame.getAttribute('src')).toBe('blob:office-pages#page=1&toolbar=0&navpanes=0&view=FitH')
     expect(renderOfficePdf).toHaveBeenCalledWith('/work/report.docx')
     expect(createObjectURL).toHaveBeenCalledTimes(1)
 
     unmount()
 
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:office-pages')
+  })
+
+  it('offers page-by-page navigation over the LibreOffice pages', async () => {
+    const pdf = [
+      '%PDF-1.4',
+      '1 0 obj << /Type /Pages /Count 3 >> endobj',
+      '2 0 obj << /Type /Page >> endobj',
+      '3 0 obj << /Type /Page >> endobj',
+      '4 0 obj << /Type /Page >> endobj'
+    ].join('\n')
+    const renderOfficePdf = vi.fn(async () => ({
+      dataUrl: `data:application/pdf;base64,${Buffer.from(pdf).toString('base64')}`,
+      ok: true as const
+    }))
+
+    Object.defineProperty(window, 'anakotDesktop', { configurable: true, value: { renderOfficePdf } })
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: vi.fn(() => 'blob:pages') })
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() })
+
+    render(
+      <OfficeFilePreview
+        reloadKey={0}
+        target={{
+          binary: true,
+          byteSize: 2048,
+          kind: 'file',
+          label: 'report.docx',
+          path: '/work/report.docx',
+          previewKind: 'docx',
+          source: '/work/report.docx',
+          url: 'file:///work/report.docx'
+        }}
+      />
+    )
+
+    const frame = (await screen.findByTitle('report.docx')) as HTMLIFrameElement
+
+    expect(screen.getByText('1 / 3')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Previous page' }) as HTMLButtonElement).disabled).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }))
+
+    expect(screen.getByText('2 / 3')).toBeTruthy()
+    expect(frame.getAttribute('src')).toBe('blob:pages#page=2&toolbar=0&navpanes=0&view=FitH')
+    expect((screen.getByRole('button', { name: 'Previous page' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('falls back to the in-app Word renderer when LibreOffice cannot lay the file out', async () => {

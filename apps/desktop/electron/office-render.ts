@@ -9,6 +9,34 @@ import { pathToFileURL } from 'node:url'
 export const OFFICE_RENDER_EXTENSIONS = new Set(['.docx', '.xlsx'])
 
 const RENDER_TIMEOUT_MS = 120_000
+/** Room for a few dozen real documents; the cache is a convenience, not an archive. */
+const MAX_CACHE_BYTES = 256 * 1024 * 1024
+/** LibreOffice is heavy: two conversions at once is plenty for a preview pane. */
+const MAX_CONCURRENT_RENDERS = 2
+
+let activeRenders = 0
+const renderWaiters: (() => void)[] = []
+
+async function acquireRenderSlot(): Promise<void> {
+  if (activeRenders < MAX_CONCURRENT_RENDERS) {
+    activeRenders += 1
+
+    return
+  }
+
+  // The releasing call hands its slot straight over, so the count never dips.
+  await new Promise<void>(resolve => renderWaiters.push(resolve))
+}
+
+function releaseRenderSlot(): void {
+  const next = renderWaiters.shift()
+
+  if (next) {
+    next()
+  } else {
+    activeRenders -= 1
+  }
+}
 
 export type OfficePdfRender =
   | { dataUrl: string; ok: true }
@@ -21,6 +49,8 @@ export type OfficeRenderDeps = {
   convert?: (sourcePath: string, outDir: string) => Promise<void>
   /** Absolute soffice path, or null to skip conversion. */
   soffice?: null | string
+  /** Cache budget; the oldest PDFs are evicted past it. */
+  maxCacheBytes?: number
 }
 
 /**
@@ -84,11 +114,66 @@ export function findSoffice(
   return null
 }
 
-/** Content key for one source revision, so an edited file re-renders and a settled one never redoes the work. */
-function revisionKey(sourcePath: string, stat: fs.Stats) {
+/** Changes when LibreOffice itself is updated, so a new layout never serves an old PDF. */
+function sofficeStamp(soffice: string | null): string {
+  if (!soffice) {
+    return 'none'
+  }
+
+  try {
+    const stat = fs.statSync(soffice)
+
+    return `${stat.size}:${stat.mtimeMs}`
+  } catch {
+    return 'unknown'
+  }
+}
+
+/** Content key for one source revision + renderer build, so an edited file or a
+ *  newer LibreOffice re-renders and a settled one never redoes the work. */
+function revisionKey(sourcePath: string, stat: fs.Stats, stamp: string) {
   return createHash('sha1')
-    .update(`${fs.realpathSync(sourcePath)}\0${stat.size}\0${stat.mtimeMs}`)
+    .update(`${fs.realpathSync(sourcePath)}\0${stat.size}\0${stat.mtimeMs}\0${stamp}`)
     .digest('hex')
+}
+
+/** Drop the oldest cached PDFs past the budget: previews are revisitable, disk is finite. */
+function pruneCache(cacheDir: string, keep: string, maxBytes: number): void {
+  let entries: { at: number; file: string; size: number }[]
+
+  try {
+    entries = fs
+      .readdirSync(cacheDir)
+      .filter(name => name.endsWith('.pdf'))
+      .map(name => {
+        const file = path.join(cacheDir, name)
+        const stat = fs.statSync(file)
+
+        return { at: stat.mtimeMs, file, size: stat.size }
+      })
+      .sort((left, right) => left.at - right.at)
+  } catch {
+    return
+  }
+
+  let total = entries.reduce((sum, entry) => sum + entry.size, 0)
+
+  for (const entry of entries) {
+    if (total <= maxBytes) {
+      return
+    }
+
+    if (entry.file === keep) {
+      continue
+    }
+
+    try {
+      fs.rmSync(entry.file, { force: true })
+      total -= entry.size
+    } catch {
+      // A file another window is reading stays until the next prune.
+    }
+  }
 }
 
 function dataUrlFor(filePath: string) {
@@ -184,29 +269,43 @@ export async function renderOfficePdf(sourcePath: string, deps: OfficeRenderDeps
     return { ok: false, reason: 'failed' }
   }
 
-  const cached = path.join(deps.cacheDir, `${revisionKey(sourcePath, stat)}.pdf`)
-
-  if (fs.existsSync(cached)) {
-    return { dataUrl: dataUrlFor(cached), ok: true }
-  }
-
-  const soffice = deps.convert ? '' : deps.soffice === undefined ? findSoffice() : deps.soffice
+  // The binary is only needed for a real conversion, but a provided one always
+  // names the renderer whose layout the cache was made with.
+  const soffice = deps.soffice === undefined ? (deps.convert ? null : findSoffice()) : deps.soffice
 
   if (!deps.convert && !soffice) {
     return { ok: false, reason: 'missing-soffice' }
   }
 
+  const cached = path.join(deps.cacheDir, `${revisionKey(sourcePath, stat, sofficeStamp(soffice))}.pdf`)
+
+  if (fs.existsSync(cached)) {
+    try {
+      // A hit counts as a use, so the eviction order stays least-recently-opened.
+      fs.utimesSync(cached, new Date(), new Date())
+    } catch {
+      // Best effort: the bytes are what the caller needs.
+    }
+
+    return { dataUrl: dataUrlFor(cached), ok: true }
+  }
+
   let bytes: Buffer
+
+  await acquireRenderSlot()
 
   try {
     bytes = await convertToPdf(sourcePath, deps, soffice ?? '')
   } catch {
     return { ok: false, reason: 'failed' }
+  } finally {
+    releaseRenderSlot()
   }
 
   try {
     fs.mkdirSync(deps.cacheDir, { recursive: true })
     fs.writeFileSync(cached, bytes)
+    pruneCache(deps.cacheDir, cached, deps.maxCacheBytes ?? MAX_CACHE_BYTES)
   } catch {
     return { ok: false, reason: 'failed' }
   }
