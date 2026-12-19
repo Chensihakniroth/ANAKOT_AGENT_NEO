@@ -10,7 +10,9 @@ export const OFFICE_RENDER_EXTENSIONS = new Set(['.docx', '.xlsx'])
 
 const RENDER_TIMEOUT_MS = 120_000
 
-export type OfficePdfRender = { dataUrl: string; ok: true } | { ok: false; reason: 'failed' | 'missing-soffice' | 'unsupported' }
+export type OfficePdfRender =
+  | { dataUrl: string; ok: true }
+  | { ok: false; reason: 'failed' | 'missing-soffice' | 'unsupported' }
 
 export type OfficeRenderDeps = {
   /** Where converted PDFs are cached; one file per source revision. */
@@ -53,7 +55,11 @@ export function findSoffice(
         ? [join(root, 'LibreOffice.app/Contents/MacOS/soffice')]
         : platform === 'win32'
           ? [join(root, 'LibreOffice', 'program', 'soffice.exe')]
-          : [join(root, 'bin', 'soffice'), join(root, 'bin', 'libreoffice'), join(root, 'libreoffice', 'program', 'soffice')]
+          : [
+              join(root, 'bin', 'soffice'),
+              join(root, 'bin', 'libreoffice'),
+              join(root, 'libreoffice', 'program', 'soffice')
+            ]
     )
 
   for (const candidate of candidates) {
@@ -80,7 +86,9 @@ export function findSoffice(
 
 /** Content key for one source revision, so an edited file re-renders and a settled one never redoes the work. */
 function revisionKey(sourcePath: string, stat: fs.Stats) {
-  return createHash('sha1').update(`${fs.realpathSync(sourcePath)}\0${stat.size}\0${stat.mtimeMs}`).digest('hex')
+  return createHash('sha1')
+    .update(`${fs.realpathSync(sourcePath)}\0${stat.size}\0${stat.mtimeMs}`)
+    .digest('hex')
 }
 
 function dataUrlFor(filePath: string) {
@@ -182,7 +190,7 @@ export async function renderOfficePdf(sourcePath: string, deps: OfficeRenderDeps
     return { dataUrl: dataUrlFor(cached), ok: true }
   }
 
-  const soffice = deps.convert ? '' : (deps.soffice === undefined ? findSoffice() : deps.soffice)
+  const soffice = deps.convert ? '' : deps.soffice === undefined ? findSoffice() : deps.soffice
 
   if (!deps.convert && !soffice) {
     return { ok: false, reason: 'missing-soffice' }

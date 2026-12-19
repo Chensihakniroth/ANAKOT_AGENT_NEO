@@ -11,10 +11,15 @@ const DOCX_MODEL: DocxPreviewModel = {
     { kind: 'paragraph', runs: [{ text: 'Hello ' }, { bold: true, text: 'world' }] },
     { kind: 'paragraph', list: true, runs: [{ text: 'First item' }] },
     {
+      bordered: true,
+      columnWidthsPt: [120, 90],
       kind: 'table',
       rows: [
-        ['Region', 'Sales'],
-        ['North', '120']
+        [
+          { runs: [{ bold: true, text: 'Region' }], text: 'Region' },
+          { runs: [{ bold: true, text: 'Sales' }], text: 'Sales' }
+        ],
+        [{ runs: [{ text: 'North' }], text: 'North' }, { runs: [{ text: '120' }], text: '120' }]
       ]
     }
   ],

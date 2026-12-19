@@ -40,7 +40,12 @@ import { isComposerChord } from '@/lib/keybinds/chords'
 import { normalizeOrLocalPreviewTarget } from '@/lib/local-preview'
 import { shikiLanguageForFilename } from '@/lib/markdown-code'
 import { normalizeFilePreviewMath } from '@/lib/markdown-preprocess'
-import { decodeOfficeDataUrl, type OfficePreviewKind, type OfficePreviewModel, parseOfficeDocument } from '@/lib/office-preview'
+import {
+  decodeOfficeDataUrl,
+  type OfficePreviewKind,
+  type OfficePreviewModel,
+  parseOfficeDocument
+} from '@/lib/office-preview'
 import {
   decodeHashFragment,
   noteDirectory,
@@ -85,8 +90,7 @@ const TONE_STYLES: Record<EmptyStateTone, { cube: string; primary: string }> = {
   },
   warning: {
     cube: 'text-ds-warning/70',
-    primary:
-      'border-ds-warning/40 bg-ds-warning/10 text-ds-warning hover:bg-ds-warning/15'
+    primary: 'border-ds-warning/40 bg-ds-warning/10 text-ds-warning hover:bg-ds-warning/15'
   }
 }
 
@@ -524,7 +528,7 @@ export function MarkdownPreview({ filePath, text }: { filePath?: string; text: s
   )
 }
 
-/** Inline .docx / .xlsx preview: load the bytes, then parse them into the block/sheet model. */
+/** Inline .docx / .xlsx preview: load the bytes, then render them. */
 export function OfficeFilePreview({
   onClose,
   reloadKey,
@@ -549,10 +553,10 @@ export function OfficeFilePreview({
     setPdfUrl(undefined)
 
     void (async () => {
-      // LibreOffice lays the file out the way Word / Calc would, and its PDF
-      // goes through the pane's PDF viewer. Without LibreOffice on this machine
-      // (or previewing a remote file) the in-app renderer below takes over.
-      const renderPdf = window.anakotDesktop?.renderOfficePdf
+      // Word documents are laid out by LibreOffice itself and shown page by page,
+      // which is the only way an in-app preview can claim it matches the real
+      // document. Spreadsheets keep the sheet grid: Excel has no pages to honour.
+      const renderPdf = target.previewKind === 'docx' ? window.anakotDesktop?.renderOfficePdf : undefined
 
       if (renderPdf) {
         const rendered = await renderPdf(filePath).catch(() => null)
@@ -595,11 +599,12 @@ export function OfficeFilePreview({
 
   if (pdfUrl) {
     return (
-      <div className="h-full w-full overflow-hidden bg-transparent">
+      <div className="h-full w-full overflow-hidden bg-neutral-200 dark:bg-neutral-800">
+        {/* No viewer chrome: the pane shows the LibreOffice pages and nothing else. */}
         <iframe
           aria-label={target.label}
-          className="h-full w-full border-0 bg-white"
-          src={pdfUrl}
+          className="h-full w-full border-0"
+          src={`${pdfUrl}#toolbar=0&navpanes=0&view=FitH`}
           title={target.label}
         />
       </div>
@@ -869,8 +874,17 @@ async function runCoordinatedFileSave(options: {
   saveTarget: PreviewTarget
   sessionId?: string
 }): Promise<{ kind: 'conflict' } | { kind: 'saved'; writtenDraft: string }> {
-  const { baseline, draftRef, filePath, filePathRef, force, saveScope, saveScopeChangedMessage, saveTarget, sessionId } =
-    options
+  const {
+    baseline,
+    draftRef,
+    filePath,
+    filePathRef,
+    force,
+    saveScope,
+    saveScopeChangedMessage,
+    saveTarget,
+    sessionId
+  } = options
   const saveRouteKey = desktopFsRequestRouteKey({ sessionScope: { sessionId } })
   const startFileRenameSeq = getFileRenameSeq()
 
@@ -912,7 +926,10 @@ async function runCoordinatedFileSave(options: {
           return { kind: 'conflict' }
         }
       } catch (error) {
-        if (error instanceof FileRenamedDuringSaveError || (error instanceof Error && error.message === saveScopeChangedMessage)) {
+        if (
+          error instanceof FileRenamedDuringSaveError ||
+          (error instanceof Error && error.message === saveScopeChangedMessage)
+        ) {
           throw error
         }
         // Couldn't re-read for the check — fall through after re-checking owner and rename state.
@@ -966,7 +983,14 @@ function useInPlaceRenameReset(
   }, [filePath, reloadKey])
 }
 
-export function LocalFilePreview({ autoReloadKey = 0, onClose, onSelectRendered, reloadKey, sessionId, target }: {
+export function LocalFilePreview({
+  autoReloadKey = 0,
+  onClose,
+  onSelectRendered,
+  reloadKey,
+  sessionId,
+  target
+}: {
   autoReloadKey?: number
   onClose?: () => void
   onSelectRendered?: () => void
@@ -1013,7 +1037,16 @@ export function LocalFilePreview({ autoReloadKey = 0, onClose, onSelectRendered,
   const isImage = target.previewKind === 'image'
   const isPdf = target.previewKind === 'pdf'
 
-  useLocalFileAutoRefresh(autoReloadKey, filePath, sessionId, editingRef, baselineRef, setConflict, setSelfReload, readTextPreview)
+  useLocalFileAutoRefresh(
+    autoReloadKey,
+    filePath,
+    sessionId,
+    editingRef,
+    baselineRef,
+    setConflict,
+    setSelfReload,
+    readTextPreview
+  )
 
   useInPlaceRenameReset(
     filePath,

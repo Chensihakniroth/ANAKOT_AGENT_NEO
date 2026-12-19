@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode, useState } from 'react'
+import { type CSSProperties, type ReactNode, useState } from 'react'
 
 import { useI18n } from '@/i18n'
 import {
@@ -8,18 +8,23 @@ import {
   type OfficePreviewModel,
   type OfficeTableBlock,
   type OfficeTextRun,
+  type XlsxCell,
   type XlsxPreviewModel,
   type XlsxSheet
 } from '@/lib/office-preview'
 import { cn } from '@/lib/utils'
 
-const HEADING_CLASSES: Record<number, string> = {
-  1: 'mb-3 mt-6 text-2xl font-semibold leading-tight tracking-tight first:mt-0',
-  2: 'mb-2.5 mt-5 text-xl font-semibold leading-snug first:mt-0',
-  3: 'mb-2 mt-4 text-lg font-semibold leading-snug first:mt-0',
-  4: 'mb-2 mt-3 text-base font-semibold leading-snug first:mt-0',
-  5: 'mb-1.5 mt-3 text-sm font-semibold leading-snug first:mt-0',
-  6: 'mb-1.5 mt-3 text-sm font-semibold leading-snug first:mt-0'
+const FONT_FALLBACK = 'Carlito, Calibri, "Segoe UI", Arial, sans-serif'
+const PAGE_WIDTH_PT = 595
+const GRID_LINE = '#e0e0e0'
+const STRONG_LINE = '#3f3f3f'
+const HEADER_BG = '#f3f3f3'
+const COLUMN_WIDTH_PX = 76
+const ROW_HEIGHT_PX = 22
+const ROW_NUMBER_WIDTH_PX = 46
+
+function fontStack(font: string | undefined): string {
+  return font ? `"${font}", ${FONT_FALLBACK}` : FONT_FALLBACK
 }
 
 function OfficeEmpty({ title }: { title: string }) {
@@ -31,82 +36,162 @@ function OfficeEmpty({ title }: { title: string }) {
 function Runs({ runs }: { runs: OfficeTextRun[] }) {
   return (
     <>
-      {runs.map((run, index) => {
-        let node: ReactNode = run.text
-
-        if (run.underline) {
-          node = <span className="underline">{node}</span>
-        }
-
-        if (run.italic) {
-          node = <em>{node}</em>
-        }
-
-        if (run.bold) {
-          node = <strong className="font-semibold">{node}</strong>
-        }
-
-        return <Fragment key={index}>{node}</Fragment>
-      })}
+      {runs.map((run, index) => (
+        <Run key={index} run={run} />
+      ))}
     </>
   )
 }
 
+function Run({ run }: { run: OfficeTextRun }) {
+  if (run.image) {
+    const image: CSSProperties = {
+      display: 'inline-block',
+      height: 'auto',
+      maxWidth: '100%',
+      ...(run.image.widthPx ? { width: run.image.widthPx } : {})
+    }
+
+    return <img alt={run.image.alt ?? ''} draggable={false} src={run.image.src} style={image} />
+  }
+
+  const style: CSSProperties = {
+    ...(run.highlight ? { backgroundColor: run.highlight } : {}),
+    ...(run.color ? { color: run.color } : {}),
+    ...(run.font ? { fontFamily: fontStack(run.font) } : {}),
+    ...(run.sizePt ? { fontSize: `${run.sizePt}pt` } : {}),
+    ...(run.vertAlign === 'super' ? { verticalAlign: 'super' } : {}),
+    ...(run.vertAlign === 'sub' ? { verticalAlign: 'sub' } : {})
+  }
+
+  let node: ReactNode = run.text
+
+  if (run.strike) {
+    node = <s>{node}</s>
+  }
+
+  if (run.underline) {
+    node = <u>{node}</u>
+  }
+
+  if (run.italic) {
+    node = <em>{node}</em>
+  }
+
+  if (run.bold) {
+    node = <strong className="font-semibold">{node}</strong>
+  }
+
+  return <span style={style}>{node}</span>
+}
+
+/** Word paragraph properties as CSS: spacing, alignment, indents — the layout users recognise. */
+function paragraphStyle(block: OfficeParagraphBlock): CSSProperties {
+  return {
+    ...(block.align ? { textAlign: block.align } : {}),
+    ...(block.spaceBeforePt !== undefined ? { marginTop: `${block.spaceBeforePt}pt` } : {}),
+    ...(block.spaceAfterPt !== undefined ? { marginBottom: `${block.spaceAfterPt}pt` } : {}),
+    ...(block.lineHeight ? { lineHeight: block.lineHeight } : {}),
+    ...(block.indentLeftPt !== undefined ? { paddingLeft: `${block.indentLeftPt}pt` } : {}),
+    ...(block.firstLinePt ? { textIndent: `${block.firstLinePt}pt` } : {}),
+    ...(block.shading ? { backgroundColor: block.shading } : {}),
+    overflowWrap: 'break-word',
+    whiteSpace: 'pre-wrap'
+  }
+}
+
 function DocxParagraph({ block }: { block: OfficeParagraphBlock }) {
+  const style = paragraphStyle(block)
+
+  if (block.list) {
+    return (
+      <div className="flex gap-[0.4em]" style={style}>
+        <span aria-hidden className="shrink-0">
+          •
+        </span>
+        <div className="min-w-0 flex-1">
+          <Runs runs={block.runs} />
+        </div>
+      </div>
+    )
+  }
+
   if (block.level) {
-    const Heading = `h${block.level}` as 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'h1'
+    const Heading = `h${block.level}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
 
     return (
-      <Heading className={HEADING_CLASSES[block.level]}>
+      <Heading className="m-0 font-normal" style={style}>
         <Runs runs={block.runs} />
       </Heading>
     )
   }
 
-  if (block.list) {
-    return (
-      <p className="mb-1.5 flex gap-2 text-sm leading-relaxed">
-        <span aria-hidden className="select-none text-muted-foreground">
-          •
-        </span>
-        <span className="min-w-0 whitespace-pre-wrap">
-          <Runs runs={block.runs} />
-        </span>
-      </p>
-    )
-  }
-
   return (
-    <p className="mb-3 whitespace-pre-wrap leading-relaxed last:mb-0">
+    <p className="m-0" style={style}>
       <Runs runs={block.runs} />
     </p>
   )
 }
 
 function DocxTable({ block }: { block: OfficeTableBlock }) {
+  const padding = block.padding
+  const bordered = block.bordered ? `1px solid #20221F` : undefined
+
   return (
-    <div className="mb-4 w-full overflow-x-auto rounded-md border border-border last:mb-0">
-      <table className="m-0 w-full border-collapse text-sm">
-        <tbody>
-          {block.rows.map((row, rowIndex) => (
-            <tr className="border-b border-border last:border-0" key={rowIndex}>
-              {row.map((cell, cellIndex) => (
-                <td
-                  className="border-r border-border px-3 py-1.5 align-top whitespace-pre-wrap last:border-r-0"
-                  key={cellIndex}
-                >
-                  {cell}
-                </td>
-              ))}
-            </tr>
+    <table
+      className="text-left"
+      style={{
+        borderCollapse: 'collapse',
+        ...(block.align === 'center' ? { marginLeft: 'auto', marginRight: 'auto' } : {}),
+        tableLayout: block.columnWidthsPt?.length ? 'fixed' : 'auto',
+        ...(block.columnWidthsPt?.length ? {} : { width: '100%' })
+      }}
+    >
+      {block.columnWidthsPt?.length ? (
+        <colgroup>
+          {block.columnWidthsPt.map((width, index) => (
+            <col key={index} style={{ width: `${width}pt` }} />
           ))}
-        </tbody>
-      </table>
-    </div>
+        </colgroup>
+      ) : null}
+      <tbody>
+        {block.rows.map((row, rowIndex) => (
+          <tr key={rowIndex}>
+            {row.map((cell, cellIndex) => {
+              const cellPadding = cell.padding ?? padding
+
+              return (
+                <td
+                  colSpan={cell.colSpan}
+                  key={cellIndex}
+                  rowSpan={cell.rowSpan}
+                  style={{
+                    border: bordered,
+                    ...(cell.shading ? { backgroundColor: cell.shading } : {}),
+                    ...(cellPadding
+                      ? {
+                          paddingBottom: `${cellPadding.bottomPt}pt`,
+                          paddingLeft: `${cellPadding.leftPt}pt`,
+                          paddingRight: `${cellPadding.rightPt}pt`,
+                          paddingTop: `${cellPadding.topPt}pt`
+                        }
+                      : { padding: '0 5.4pt' }),
+                    ...(cell.align ? { textAlign: cell.align } : {}),
+                    verticalAlign: 'top'
+                  }}
+                >
+                  <Runs runs={cell.runs} />
+                </td>
+              )
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }
 
-/** Word (.docx) documents: paragraphs, headings, lists and tables on a paper-like sheet. */
+/** Word (.docx) documents: the real page box, its fonts, spacing, tables and embedded pictures. */
 export function DocxPreview({ model }: { model: DocxPreviewModel }) {
   const { t } = useI18n()
 
@@ -114,59 +199,203 @@ export function DocxPreview({ model }: { model: DocxPreviewModel }) {
     return <OfficeEmpty title={t.preview.officeEmptyDocument} />
   }
 
+  const page = model.page
+  const pageWidth = page?.widthPt ?? PAGE_WIDTH_PT
+  const percent = (value: number) => `${Math.round((value / pageWidth) * 1000) / 10}%`
+
   return (
-    <div className="h-full overflow-auto">
-      <article className="mx-auto my-4 w-[min(100%,46rem)] rounded-lg border border-border bg-card px-8 py-6 text-sm leading-relaxed text-foreground shadow-xs">
+    <div className="h-full overflow-auto bg-neutral-200/70 px-2 py-4 dark:bg-neutral-900">
+      <article
+        className="mx-auto w-full bg-white text-black shadow-sm ring-1 ring-black/10"
+        style={{
+          color: model.defaultColor ?? '#000000',
+          fontFamily: fontStack(model.defaultFont),
+          fontSize: `${model.defaultSizePt ?? 11}pt`,
+          lineHeight: 1.15,
+          maxWidth: `${pageWidth}pt`,
+          paddingBottom: `${page?.marginBottomPt ?? 72}pt`,
+          // Scale the margins with a narrow pane, but never past Word's own size.
+          paddingLeft: `min(${percent(page?.marginLeftPt ?? 72)}, ${page?.marginLeftPt ?? 72}pt)`,
+          paddingRight: `min(${percent(page?.marginRightPt ?? 72)}, ${page?.marginRightPt ?? 72}pt)`,
+          paddingTop: `${page?.marginTopPt ?? 72}pt`
+        }}
+      >
         {model.blocks.map((block, index) =>
           block.kind === 'table' ? <DocxTable block={block} key={index} /> : <DocxParagraph block={block} key={index} />
         )}
-        {model.truncated && <p className="mt-4 text-xs text-muted-foreground">{t.preview.officeTruncated}</p>}
+        {model.truncated && <p className="mt-4 text-xs text-neutral-500">{t.preview.officeTruncated}</p>}
       </article>
     </div>
   )
 }
 
-function XlsxGrid({ sheet }: { sheet: XlsxSheet }) {
-  const { t } = useI18n()
-  const width = sheet.rows.reduce((max, row) => Math.max(max, row.length), 0)
+function stickyStyle(
+  sheet: XlsxSheet,
+  row: number,
+  column: number,
+  widths: number[],
+  heights: number[]
+): CSSProperties {
+  const frozenRows = sheet.frozenRows ?? 0
+  const frozenCols = sheet.frozenCols ?? 0
+  const inFrozenRow = row < frozenRows
+  const inFrozenColumn = column < frozenCols
 
-  if (sheet.rows.length === 0 || width === 0) {
-    return <OfficeEmpty title={t.preview.officeEmptySheet} />
+  if (!inFrozenRow && !inFrozenColumn) {
+    return {}
+  }
+
+  const style: CSSProperties = { position: 'sticky', zIndex: inFrozenRow && inFrozenColumn ? 6 : inFrozenRow ? 4 : 5 }
+
+  if (inFrozenRow) {
+    let top = ROW_HEIGHT_PX
+    for (let index = 0; index < row; index += 1) {
+      top += heights[index] ?? ROW_HEIGHT_PX
+    }
+    style.top = top
+  }
+
+  if (inFrozenColumn) {
+    let left = ROW_NUMBER_WIDTH_PX
+    for (let index = 0; index < column; index += 1) {
+      left += widths[index] ?? COLUMN_WIDTH_PX
+    }
+    style.left = left
+  }
+
+  return style
+}
+
+function cellStyle(cell: XlsxCell, sheet: XlsxSheet, row: number, column: number, widths: number[], heights: number[]) {
+  const gridLine = sheet.hideGridLines ? 'transparent' : GRID_LINE
+  const decoration = [cell.underline ? 'underline' : '', cell.strike ? 'line-through' : ''].filter(Boolean).join(' ')
+  const style: CSSProperties = {
+    ...stickyStyle(sheet, row, column, widths, heights),
+    backgroundColor: cell.fill ?? '#ffffff',
+    borderBottom: `1px solid ${cell.borders?.bottom ? STRONG_LINE : gridLine}`,
+    borderLeft: `1px solid ${cell.borders?.left ? STRONG_LINE : gridLine}`,
+    borderRight: `1px solid ${cell.borders?.right ? STRONG_LINE : gridLine}`,
+    borderTop: `1px solid ${cell.borders?.top ? STRONG_LINE : gridLine}`,
+    color: cell.color ?? '#1a1a1a',
+    fontFamily: cell.fontName ? fontStack(cell.fontName) : undefined,
+    fontSize: cell.fontSizePt ? `${cell.fontSizePt}pt` : '11px',
+    fontStyle: cell.italic ? 'italic' : undefined,
+    fontWeight: cell.bold ? 600 : undefined,
+    overflow: 'hidden',
+    padding: '0 4px',
+    textAlign: cell.align ?? (cell.numeric ? 'right' : 'left'),
+    textDecoration: decoration || undefined,
+    verticalAlign: cell.valign ?? 'bottom',
+    whiteSpace: cell.wrap ? 'pre-wrap' : 'nowrap'
+  }
+
+  return style
+}
+
+function XlsxGridCell({
+  cell,
+  column,
+  heights,
+  row,
+  sheet,
+  widths
+}: {
+  cell: XlsxCell
+  column: number
+  heights: number[]
+  row: number
+  sheet: XlsxSheet
+  widths: number[]
+}) {
+  if (cell.covered) {
+    return null
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto">
-      <table className="w-max border-collapse text-xs">
+    <td colSpan={cell.colSpan} rowSpan={cell.rowSpan} style={cellStyle(cell, sheet, row, column, widths, heights)}>
+      {cell.value}
+    </td>
+  )
+}
+
+/** One worksheet: Excel's column letters, row numbers, cell fills, borders and number formats. */
+function XlsxGrid({ sheet }: { sheet: XlsxSheet }) {
+  const { t } = useI18n()
+  const columnCount = sheet.rows.reduce((max, row) => Math.max(max, row.length), 0)
+
+  if (sheet.rows.length === 0 || columnCount === 0) {
+    return <OfficeEmpty title={t.preview.officeEmptySheet} />
+  }
+
+  const widths = Array.from({ length: columnCount }, (_, index) => sheet.columnWidths?.[index] ?? COLUMN_WIDTH_PX)
+  const heights = sheet.rows.map((_, index) => sheet.rowHeights?.[index] ?? ROW_HEIGHT_PX)
+  const header = 'px-1 text-[11px] font-normal text-neutral-600'
+  const headerStyle: CSSProperties = {
+    backgroundColor: HEADER_BG,
+    borderBottom: '1px solid #c9c9c9',
+    borderLeft: '1px solid #c9c9c9',
+    borderRight: '1px solid #c9c9c9',
+    color: '#555555',
+    fontWeight: 400,
+    padding: '0 4px',
+    textAlign: 'center',
+    verticalAlign: 'middle'
+  }
+
+  return (
+    <div className="min-h-0 flex-1 overflow-auto bg-white">
+      <table
+        className={cn('border-separate border-spacing-0 text-[11px] text-neutral-900')}
+        style={{ tableLayout: 'fixed' }}
+      >
+        <colgroup>
+          <col style={{ width: ROW_NUMBER_WIDTH_PX }} />
+          {widths.map((width, index) => (
+            <col key={index} style={{ width }} />
+          ))}
+        </colgroup>
         <thead>
-          <tr>
-            <th className="sticky top-0 left-0 z-20 w-10 border-r border-b border-border bg-muted/80 px-2 py-1" />
-            {Array.from({ length: width }, (_, column) => (
+          <tr style={{ height: ROW_HEIGHT_PX }}>
+            <th style={{ ...headerStyle, left: 0, position: 'sticky', top: 0, zIndex: 7 }} />
+            {widths.map((_, index) => (
               <th
-                className="sticky top-0 z-10 min-w-16 border-r border-b border-border bg-muted/80 px-2 py-1 text-center font-medium text-muted-foreground"
-                key={column}
+                className={header}
+                key={index}
+                scope="col"
+                style={{ ...headerStyle, position: 'sticky', top: 0, zIndex: 3 }}
               >
-                {officeColumnLabel(column)}
+                {officeColumnLabel(index)}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
           {sheet.rows.map((row, rowIndex) => (
-            <tr key={rowIndex}>
-              <th className="sticky left-0 z-10 border-r border-b border-border/60 bg-muted/50 px-2 py-0.5 text-right font-normal text-muted-foreground tabular-nums">
+            <tr key={rowIndex} style={{ height: heights[rowIndex] }}>
+              <th
+                className={header}
+                scope="row"
+                style={{
+                  ...headerStyle,
+                  height: heights[rowIndex],
+                  left: 0,
+                  position: 'sticky',
+                  textAlign: 'right',
+                  zIndex: 2
+                }}
+              >
                 {rowIndex + 1}
               </th>
               {row.map((cell, columnIndex) => (
-                <td
-                  className={cn(
-                    'max-w-88 truncate border-r border-b border-border/60 px-2 py-0.5',
-                    cell.numeric && 'text-right tabular-nums'
-                  )}
+                <XlsxGridCell
+                  cell={cell}
+                  column={columnIndex}
+                  heights={heights}
                   key={columnIndex}
-                  title={cell.value.length > 40 ? cell.value : undefined}
-                >
-                  {cell.value}
-                </td>
+                  row={rowIndex}
+                  sheet={sheet}
+                  widths={widths}
+                />
               ))}
             </tr>
           ))}
@@ -177,7 +406,7 @@ function XlsxGrid({ sheet }: { sheet: XlsxSheet }) {
   )
 }
 
-/** Excel (.xlsx) workbooks: one grid per sheet, with tabs when the workbook has several. */
+/** Excel (.xlsx) workbooks: the sheet grid with Excel's own sheet tabs along the bottom. */
 export function XlsxPreview({ model }: { model: XlsxPreviewModel }) {
   const { t } = useI18n()
   const [activeName, setActiveName] = useState<string | null>(null)
@@ -188,11 +417,12 @@ export function XlsxPreview({ model }: { model: XlsxPreviewModel }) {
   }
 
   return (
-    <div className="flex h-full flex-col overflow-hidden">
+    <div className="flex h-full flex-col overflow-hidden bg-white">
+      <XlsxGrid sheet={sheet} />
       {model.sheets.length > 1 && (
         <div
           aria-label={t.preview.officeSheets}
-          className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-border px-3 py-1.5"
+          className="flex shrink-0 items-center gap-0.5 overflow-x-auto border-t border-neutral-300 bg-neutral-100 px-1.5 py-1"
           role="tablist"
         >
           {model.sheets.map(entry => {
@@ -202,10 +432,10 @@ export function XlsxPreview({ model }: { model: XlsxPreviewModel }) {
               <button
                 aria-selected={active}
                 className={cn(
-                  'shrink-0 rounded-md px-2 py-0.5 text-xs font-medium transition-colors',
+                  'shrink-0 rounded-sm px-2.5 py-0.5 text-[11px] transition-colors',
                   active
-                    ? 'bg-accent text-foreground'
-                    : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'
+                    ? 'bg-white font-medium text-neutral-900 shadow-sm ring-1 ring-neutral-300'
+                    : 'text-neutral-600 hover:bg-white/70 hover:text-neutral-900'
                 )}
                 key={entry.name}
                 onClick={() => setActiveName(entry.name)}
@@ -218,12 +448,11 @@ export function XlsxPreview({ model }: { model: XlsxPreviewModel }) {
           })}
         </div>
       )}
-      <XlsxGrid sheet={sheet} />
     </div>
   )
 }
 
-/** The inline preview for a .docx or .xlsx file: a document sheet or a spreadsheet grid. */
+/** The inline preview for a .docx or .xlsx file: a Word page or an Excel sheet. */
 export function OfficePreview({ model }: { model: OfficePreviewModel }) {
   return model.kind === 'docx' ? <DocxPreview model={model} /> : <XlsxPreview model={model} />
 }

@@ -162,13 +162,12 @@ describe('OfficeFilePreview', () => {
     expect(readFileDataUrl).toHaveBeenCalledWith('/work/report.docx')
   })
 
-  it('shows the LibreOffice-laid PDF when the machine can render one', async () => {
-    const pdfBytes = '%PDF-1.4 libreoffice layout'
+  it('shows the Word file as LibreOffice pages, without a PDF viewer toolbar', async () => {
     const renderOfficePdf = vi.fn(async () => ({
-      dataUrl: `data:application/pdf;base64,${Buffer.from(pdfBytes).toString('base64')}`,
+      dataUrl: `data:application/pdf;base64,${Buffer.from('%PDF-1.4 pages').toString('base64')}`,
       ok: true as const
     }))
-    const createObjectURL = vi.fn(() => 'blob:office-pdf')
+    const createObjectURL = vi.fn(() => 'blob:office-pages')
     const revokeObjectURL = vi.fn()
 
     Object.defineProperty(window, 'anakotDesktop', { configurable: true, value: { renderOfficePdf } })
@@ -194,16 +193,16 @@ describe('OfficeFilePreview', () => {
     const frame = await screen.findByTitle('report.docx')
 
     expect(frame.tagName).toBe('IFRAME')
-    expect(frame.getAttribute('src')).toBe('blob:office-pdf')
+    expect(frame.getAttribute('src')).toBe('blob:office-pages#toolbar=0&navpanes=0&view=FitH')
     expect(renderOfficePdf).toHaveBeenCalledWith('/work/report.docx')
     expect(createObjectURL).toHaveBeenCalledTimes(1)
 
     unmount()
 
-    expect(revokeObjectURL).toHaveBeenCalledWith('blob:office-pdf')
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:office-pages')
   })
 
-  it('falls back to the in-app renderer when LibreOffice is missing', async () => {
+  it('falls back to the in-app Word renderer when LibreOffice cannot lay the file out', async () => {
     const bytes = zipSync({
       'word/document.xml': strToU8(
         '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
@@ -234,10 +233,51 @@ describe('OfficeFilePreview', () => {
       />
     )
 
-    const heading = await screen.findByRole('heading', { level: 1 })
-
-    expect(heading.textContent).toBe('Fallback Heading')
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toBe('Fallback Heading')
     expect(renderOfficePdf).toHaveBeenCalledWith('/work/report.docx')
+  })
+
+  it('keeps spreadsheets as a sheet grid even when LibreOffice is available', async () => {
+    const bytes = zipSync({
+      'xl/workbook.xml': strToU8(
+        '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+          '<sheets><sheet name="Sales" sheetId="1" r:id="rId1"/></sheets></workbook>'
+      ),
+      'xl/_rels/workbook.xml.rels': strToU8(
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+          '<Relationship Id="rId1" Type="worksheet" Target="worksheets/sheet1.xml"/></Relationships>'
+      ),
+      'xl/worksheets/sheet1.xml': strToU8(
+        '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' +
+          '<row r="1"><c r="A1" t="inlineStr"><is><t>Widget</t></is></c></row>' +
+          '</sheetData></worksheet>'
+      )
+    })
+    const renderOfficePdf = vi.fn()
+    const readFileDataUrl = vi.fn(
+      async () => `data:application/octet-stream;base64,${Buffer.from(bytes).toString('base64')}`
+    )
+
+    Object.defineProperty(window, 'anakotDesktop', { configurable: true, value: { readFileDataUrl, renderOfficePdf } })
+
+    render(
+      <OfficeFilePreview
+        reloadKey={0}
+        target={{
+          binary: true,
+          byteSize: 2048,
+          kind: 'file',
+          label: 'book.xlsx',
+          path: '/work/book.xlsx',
+          previewKind: 'xlsx',
+          source: '/work/book.xlsx',
+          url: 'file:///work/book.xlsx'
+        }}
+      />
+    )
+
+    expect(await screen.findByRole('cell', { name: 'Widget' })).toBeTruthy()
+    expect(renderOfficePdf).not.toHaveBeenCalled()
   })
 
   it('explains a .xlsx whose bytes are not a workbook instead of showing raw binary', async () => {

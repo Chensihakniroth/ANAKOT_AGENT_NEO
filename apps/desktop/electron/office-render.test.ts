@@ -31,7 +31,10 @@ test('findSoffice prefers an explicit override over the platform install paths',
     return candidate === 'C:\\Tools\\soffice.exe'
   }
 
-  assert.equal(findSoffice('win32', { ANAKOT_SOFFICE_PATH: 'C:\\Tools\\soffice.exe' }, exists), 'C:\\Tools\\soffice.exe')
+  assert.equal(
+    findSoffice('win32', { ANAKOT_SOFFICE_PATH: 'C:\\Tools\\soffice.exe' }, exists),
+    'C:\\Tools\\soffice.exe'
+  )
   assert.deepEqual(seen, ['C:\\Tools\\soffice.exe'])
 })
 
@@ -48,7 +51,10 @@ test('findSoffice probes the standard install paths, then PATH', () => {
 })
 
 test('findSoffice returns null when the machine has no LibreOffice', () => {
-  assert.equal(findSoffice('win32', { PATH: '', ProgramFiles: 'C:\\Program Files' }, () => false), null)
+  assert.equal(
+    findSoffice('win32', { PATH: '', ProgramFiles: 'C:\\Program Files' }, () => false),
+    null
+  )
 })
 
 test('renderOfficePdf answers missing-soffice instead of failing when LibreOffice is absent', async () => {

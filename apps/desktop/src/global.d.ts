@@ -374,7 +374,7 @@ declare global {
       readFileDataUrl: (filePath: string) => Promise<string | AnakotReadFileErrorResult>
       /** Remote non-image attach: higher dedicated cap than preview/Settings default. */
       readFileDataUrlForAttach?: (filePath: string) => Promise<string | AnakotReadFileErrorResult>
-      /** Lay a .docx/.xlsx out through LibreOffice and return it as a `data:` PDF URL. */
+      /** Lay a .docx out through LibreOffice and return it as a `data:` PDF URL (pages, exactly). */
       renderOfficePdf?: (
         filePath: string
       ) => Promise<{ dataUrl: string; ok: true } | { ok: false; reason: 'failed' | 'missing-soffice' | 'unsupported' }>

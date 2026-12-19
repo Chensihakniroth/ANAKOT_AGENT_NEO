@@ -429,7 +429,6 @@ import {
 } from './oauth-rest-request'
 import { requestWithSessionCookieRecovery, type SessionCookieOwner } from './oauth-session-recovery'
 import { wireOauthSessionResponse } from './oauth-session-response'
-import { registerOfficeRenderIpc } from './office-render-ipc'
 import { listWindowsProcesses, reapPackageRootedProcesses } from './package-process-reap'
 import {
   bundledPayload,
@@ -14730,7 +14729,6 @@ ipcMain.on('anakot:previewShortcutActive', (_event, active) => {
 })
 
 registerPreviewGuestIpc(owner => streamThrottle.holdWindow(owner))
-registerOfficeRenderIpc()
 // The in-app browser's real-profile sign-ins: main decides "local" from the route's own connection.
 registerPreviewSignins({
   userData: app.getPath('userData'),
