@@ -92,6 +92,45 @@ describe('PreviewStatusRow', () => {
     expect($previewTabs.get()).toEqual([])
   })
 
+  it('opens a local Word file in the pane, not through the browser bridge', async () => {
+    const localPath = '/Users/alice/q4.docx'
+    const openPreviewInBrowser = vi.fn(async () => undefined)
+
+    $connection.set({ mode: 'local' } as never)
+    Object.defineProperty(window, 'anakotDesktop', {
+      configurable: true,
+      value: {
+        normalizePreviewTarget: vi.fn(async () => ({
+          binary: true,
+          byteSize: 2048,
+          kind: 'file',
+          label: 'q4.docx',
+          path: localPath,
+          previewKind: 'docx',
+          source: localPath,
+          url: 'file:///Users/alice/q4.docx'
+        })),
+        openPreviewInBrowser
+      }
+    })
+
+    render(
+      <PreviewStatusRow
+        item={{ cwd: '/Users/alice', id: localPath, label: 'q4.docx', target: localPath }}
+        onDismiss={() => undefined}
+      />
+    )
+
+    fireEvent.click(screen.getByText('q4.docx'))
+
+    await waitFor(() => {
+      expect($previewTabs.get()).toEqual([
+        expect.objectContaining({ target: expect.objectContaining({ kind: 'file', path: localPath }) })
+      ])
+    })
+    expect(openPreviewInBrowser).not.toHaveBeenCalled()
+  })
+
   it('keeps remote HTML on the staged browser-open path, not the in-app pane', async () => {
     const remotePath = '/home/agent/index.html'
     const html = '<!doctype html><html><body>hi</body></html>'

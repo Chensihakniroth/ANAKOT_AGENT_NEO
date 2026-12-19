@@ -23,7 +23,7 @@ import {
   parseMaybeObject,
   unwrapToolPayload
 } from './format'
-import { findFirstUrl, hostnameOf, looksLikePath, looksLikeUrl } from './targets'
+import { findFirstUrl, hostnameOf, looksLikePath, looksLikeUrl, officePathFromResult } from './targets'
 import type {
   CountMetric,
   MessageRunningStateSlice,
@@ -788,6 +788,15 @@ function toolPreviewTarget(toolName: string, args: Record<string, unknown>, resu
 
   if (direct && (looksLikeUrl(direct) || looksLikePath(direct))) {
     return direct
+  }
+
+  // A script that builds the document (docx_create.py, xlsx_create.py, or a
+  // python one-off) names the file it wrote in its own output. That file is the
+  // deliverable even though the tool row is `terminal`, and the pane renders it.
+  const written = officePathFromResult(result)
+
+  if (written) {
+    return written
   }
 
   if (toolName === 'browser_navigate' || toolName === 'web_extract' || toolName === 'web_search') {

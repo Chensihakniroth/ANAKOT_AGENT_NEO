@@ -19,9 +19,32 @@ export function isPreviewableTarget(target: string): boolean {
   return Boolean(
     target &&
     (/^file:\/\//i.test(target) ||
-      (looksLikePath(target) && /\.html?$/i.test(target)) ||
+      // The pane renders these natively: HTML in a webview, Word and Excel
+      // through the office renderer (electron/preview-kind.ts).
+      (looksLikePath(target) && /\.(?:html?|docx|xlsx)$/i.test(target)) ||
       /^https?:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])/i.test(target))
   )
+}
+
+const WRITTEN_OFFICE_FILE = /(?:[A-Za-z]:)?[^\s"'`<>|]+\.(?:docx|xlsx)(?=\s|$|["'`])/gi
+
+/**
+ * The Office file a tool's own output says it wrote ("Saved: D:\work\q4.docx"),
+ * so a script-built document still reaches the preview chip. Last match wins:
+ * a script prints the final path after any intermediates.
+ */
+export function officePathFromText(value: unknown): string {
+  if (typeof value !== 'string' || !value) {
+    return ''
+  }
+
+  let found = ''
+
+  for (const match of value.matchAll(WRITTEN_OFFICE_FILE)) {
+    found = match[0]
+  }
+
+  return found
 }
 
 export function stableHash(value: string): string {
@@ -99,4 +122,19 @@ export function hostnameOf(value: string): string {
   } catch {
     return value
   }
+}
+
+const RESULT_TEXT_FIELDS = ['output', 'stdout', 'text', 'detail'] as const
+
+/** The Office file a deliverable tool's own output names, if any. */
+export function officePathFromResult(result: Record<string, unknown>): string {
+  for (const field of RESULT_TEXT_FIELDS) {
+    const written = officePathFromText(result[field])
+
+    if (written) {
+      return written
+    }
+  }
+
+  return ''
 }

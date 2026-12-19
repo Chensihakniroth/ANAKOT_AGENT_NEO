@@ -53,16 +53,20 @@ describe('buildToolView image handling', () => {
 
   it('refuses UNC and remote-host file:// image paths in tool results', () => {
     expect(
-      buildToolView(part({ result: { screenshot_path: '\\\\attacker.example\\share\\shot.png' }, toolName: 'browser_exec' }), '')
-        .imageUrl
+      buildToolView(
+        part({ result: { screenshot_path: '\\\\attacker.example\\share\\shot.png' }, toolName: 'browser_exec' }),
+        ''
+      ).imageUrl
     ).toBe('')
     expect(
-      buildToolView(part({ result: { screenshot_path: 'file://attacker.example/share/shot.png' }, toolName: 'browser_exec' }), '')
-        .imageUrl
+      buildToolView(
+        part({ result: { screenshot_path: 'file://attacker.example/share/shot.png' }, toolName: 'browser_exec' }),
+        ''
+      ).imageUrl
     ).toBe('')
-    expect(
-      buildToolView(part({ result: { image_path: '/\\attacker.example\\share\\shot.png' } }), '').imageUrl
-    ).toBe('')
+    expect(buildToolView(part({ result: { image_path: '/\\attacker.example\\share\\shot.png' } }), '').imageUrl).toBe(
+      ''
+    )
   })
 })
 
@@ -133,7 +137,10 @@ describe('buildToolView error confidence', () => {
         },
         'notice'
       ],
-      [{ toolName: 'skill_manage', result: { success: false, error: "batch aborted, ROLLBACK FAILED for 'demo'" } }, 'error'],
+      [
+        { toolName: 'skill_manage', result: { success: false, error: "batch aborted, ROLLBACK FAILED for 'demo'" } },
+        'error'
+      ],
       [{ result: { success: false, result: { output: { error: { message: 'Connection refused' } } } } }, 'error']
     ]
 
@@ -532,6 +539,48 @@ describe('Windows absolute preview targets', () => {
   it('keeps non-HTML Windows files out of the preview tag, like POSIX ones', () => {
     expect(isPreviewableTarget('C:\\Users\\me\\notes.txt')).toBe(isPreviewableTarget('/Users/me/notes.txt'))
     expect(isPreviewableTarget('C:\\Users\\me\\notes.txt')).toBe(false)
+  })
+})
+
+describe('Office deliverables reach the preview chip', () => {
+  it('tags a written Word or Excel file as previewable', () => {
+    expect(isPreviewableTarget('/work/reports/q4.docx')).toBe(true)
+    expect(isPreviewableTarget('C:\\work\\q4.xlsx')).toBe(true)
+    expect(isPreviewableTarget('/work/reports/q4.txt')).toBe(false)
+  })
+
+  it('reads the file a document script reported writing', () => {
+    const outcome = toolPreviewOutcome(
+      part({
+        args: { command: 'python docx_create.py spec.json out/report.docx' },
+        result: { output: 'Saved: D:\\work\\q4.docx\npages 3' },
+        toolName: 'terminal'
+      })
+    )
+
+    expect(outcome.previewTarget).toBe('D:\\work\\q4.docx')
+    expect(isPreviewableTarget(outcome.previewTarget)).toBe(true)
+  })
+
+  it('keeps a write_file Word path as the target', () => {
+    const outcome = toolPreviewOutcome(
+      part({ args: { content: 'x', path: '/work/q4.docx' }, result: { bytes_written: 10 }, toolName: 'write_file' })
+    )
+
+    expect(outcome.previewTarget).toBe('/work/q4.docx')
+    expect(isPreviewableTarget(outcome.previewTarget)).toBe(true)
+  })
+
+  it('ignores Office names that are not a written path', () => {
+    const outcome = toolPreviewOutcome(
+      part({
+        args: { command: 'ls' },
+        result: { output: 'reading docx spec.docx from the skill folder' },
+        toolName: 'terminal'
+      })
+    )
+
+    expect(isPreviewableTarget(outcome.previewTarget)).toBe(false)
   })
 })
 

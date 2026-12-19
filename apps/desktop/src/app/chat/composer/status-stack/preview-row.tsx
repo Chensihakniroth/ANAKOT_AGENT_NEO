@@ -24,6 +24,7 @@ export const PreviewStatusRow = memo(function PreviewStatusRow({ item, onDismiss
   const [opening, setOpening] = useState(false)
   // A tab open IS a pane in the tree now, so its presence is the whole answer.
   const isOpen = openSources.includes(item.target)
+  const office = /\.(?:docx|xlsx)(?:[?#].*)?$/i.test(item.target)
 
   const resolveTarget = async () => {
     const target = await normalizeOrLocalPreviewTarget(item.target, item.cwd || undefined)
@@ -61,6 +62,14 @@ export const PreviewStatusRow = memo(function PreviewStatusRow({ item, onDismiss
     try {
       const target = await resolveTarget()
 
+      // Word and Excel only render inside the pane; handing them to the browser
+      // would launch whatever the OS has registered for .docx/.xlsx instead.
+      if (target.kind === 'file' && (target.previewKind === 'docx' || target.previewKind === 'xlsx')) {
+        openPreview(target)
+
+        return
+      }
+
       // A file:// URL resolved in remote mode names a file on the backend
       // host, not on the machine running Electron. Keep local files and
       // ordinary URLs on the browser path, but route remote files through the
@@ -86,7 +95,7 @@ export const PreviewStatusRow = memo(function PreviewStatusRow({ item, onDismiss
         <Codicon
           aria-hidden
           className={cn('text-muted-foreground/70', opening && 'animate-pulse')}
-          name="globe"
+          name={office ? 'file' : 'globe'}
           size="0.8rem"
         />
       }
