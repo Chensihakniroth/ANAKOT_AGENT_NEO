@@ -1,4 +1,4 @@
-import { type CSSProperties, type ReactNode, useState } from 'react'
+import { type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode, useState } from 'react'
 
 import { useI18n } from '@/i18n'
 import {
@@ -14,6 +14,8 @@ import {
 } from '@/lib/office-preview'
 import { cn } from '@/lib/utils'
 
+import { useXlsxSelection } from './xlsx-selection'
+
 const FONT_FALLBACK = 'Carlito, Calibri, "Segoe UI", Arial, sans-serif'
 const PAGE_WIDTH_PT = 595
 const GRID_LINE = '#e0e0e0'
@@ -22,6 +24,8 @@ const HEADER_BG = '#f3f3f3'
 const COLUMN_WIDTH_PX = 76
 const ROW_HEIGHT_PX = 22
 const ROW_NUMBER_WIDTH_PX = 46
+const SELECTION_ANCHOR = 'inset 0 0 0 2px #107c41'
+const SELECTION_RANGE = 'inset 0 0 0 1px #107c41'
 
 function fontStack(font: string | undefined): string {
   return font ? `"${font}", ${FONT_FALLBACK}` : FONT_FALLBACK
@@ -296,14 +300,20 @@ function XlsxGridCell({
   cell,
   column,
   heights,
+  onMouseDown,
+  onMouseEnter,
   row,
+  selected,
   sheet,
   widths
 }: {
   cell: XlsxCell
   column: number
   heights: number[]
+  onMouseDown?: (event: ReactMouseEvent) => void
+  onMouseEnter?: () => void
   row: number
+  selected?: 'anchor' | 'range'
   sheet: XlsxSheet
   widths: number[]
 }) {
@@ -311,8 +321,20 @@ function XlsxGridCell({
     return null
   }
 
+  const style: CSSProperties = {
+    ...cellStyle(cell, sheet, row, column, widths, heights),
+    boxShadow: selected === 'anchor' ? SELECTION_ANCHOR : selected === 'range' ? SELECTION_RANGE : undefined,
+    cursor: 'cell'
+  }
+
   return (
-    <td colSpan={cell.colSpan} rowSpan={cell.rowSpan} style={cellStyle(cell, sheet, row, column, widths, heights)}>
+    <td
+      colSpan={cell.colSpan}
+      onMouseDown={onMouseDown}
+      onMouseEnter={onMouseEnter}
+      rowSpan={cell.rowSpan}
+      style={style}
+    >
       {cell.value}
     </td>
   )
@@ -322,6 +344,7 @@ function XlsxGridCell({
 function XlsxGrid({ sheet }: { sheet: XlsxSheet }) {
   const { t } = useI18n()
   const columnCount = sheet.rows.reduce((max, row) => Math.max(max, row.length), 0)
+  const selection = useXlsxSelection(sheet.rows, columnCount)
 
   if (sheet.rows.length === 0 || columnCount === 0) {
     return <OfficeEmpty title={t.preview.officeEmptySheet} />
@@ -343,7 +366,13 @@ function XlsxGrid({ sheet }: { sheet: XlsxSheet }) {
   }
 
   return (
-    <div className="min-h-0 flex-1 overflow-auto bg-white">
+    <div
+      className="min-h-0 flex-1 overflow-auto bg-white outline-none"
+      onKeyDown={selection.handleKeyDown}
+      onMouseUp={selection.endDrag}
+      ref={selection.containerRef}
+      tabIndex={0}
+    >
       <table
         className={cn('border-separate border-spacing-0 text-[11px] text-neutral-900')}
         style={{ tableLayout: 'fixed' }}
@@ -392,7 +421,15 @@ function XlsxGrid({ sheet }: { sheet: XlsxSheet }) {
                   column={columnIndex}
                   heights={heights}
                   key={columnIndex}
+                  onMouseDown={event => {
+                    // Keep focus on the scroll box so Ctrl/Cmd+C reaches it.
+                    event.preventDefault()
+                    selection.containerRef.current?.focus()
+                    selection.startDrag(rowIndex, columnIndex, event.shiftKey)
+                  }}
+                  onMouseEnter={() => selection.extendDrag(rowIndex, columnIndex)}
                   row={rowIndex}
+                  selected={selection.selectionAt(rowIndex, columnIndex)}
                   sheet={sheet}
                   widths={widths}
                 />
@@ -418,7 +455,7 @@ export function XlsxPreview({ model }: { model: XlsxPreviewModel }) {
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-white">
-      <XlsxGrid sheet={sheet} />
+      <XlsxGrid key={sheet.name} sheet={sheet} />
       {model.sheets.length > 1 && (
         <div
           aria-label={t.preview.officeSheets}

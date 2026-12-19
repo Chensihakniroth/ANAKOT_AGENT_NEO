@@ -1,9 +1,12 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { writeClipboardText } from '@/lib/clipboard'
 import type { DocxPreviewModel, XlsxPreviewModel } from '@/lib/office-preview'
 
 import { DocxPreview, OfficePreview, XlsxPreview } from './preview-office'
+
+vi.mock('@/lib/clipboard', () => ({ writeClipboardText: vi.fn(async () => undefined) }))
 
 const DOCX_MODEL: DocxPreviewModel = {
   blocks: [
@@ -19,7 +22,10 @@ const DOCX_MODEL: DocxPreviewModel = {
           { runs: [{ bold: true, text: 'Region' }], text: 'Region' },
           { runs: [{ bold: true, text: 'Sales' }], text: 'Sales' }
         ],
-        [{ runs: [{ text: 'North' }], text: 'North' }, { runs: [{ text: '120' }], text: '120' }]
+        [
+          { runs: [{ text: 'North' }], text: 'North' },
+          { runs: [{ text: '120' }], text: '120' }
+        ]
       ]
     }
   ],
@@ -94,6 +100,69 @@ describe('XlsxPreview', () => {
 
     expect(screen.queryByRole('tablist')).toBeNull()
     expect(screen.getByText('This sheet is empty')).toBeTruthy()
+  })
+})
+
+describe('XlsxPreview cell selection', () => {
+  afterEach(() => {
+    cleanup()
+    vi.mocked(writeClipboardText).mockClear()
+  })
+
+  const scrollBox = () => document.querySelector('[tabindex="0"]') as HTMLDivElement
+
+  const select = (name: string, init: { shiftKey?: boolean } = {}) => {
+    const cell = screen.getByRole('cell', { name })
+    fireEvent.mouseDown(cell, init)
+    return cell
+  }
+
+  it('marks a clicked cell and copies just that cell', () => {
+    render(<XlsxPreview model={XLSX_MODEL} />)
+
+    const cell = select('Widget')
+
+    expect(cell.style.boxShadow).toContain('#107c41')
+
+    fireEvent.keyDown(scrollBox(), { ctrlKey: true, key: 'c' })
+
+    expect(writeClipboardText).toHaveBeenCalledWith('Widget')
+  })
+
+  it('shift-clicks a range and copies it as TSV rows', () => {
+    render(<XlsxPreview model={XLSX_MODEL} />)
+
+    select('Item')
+    select('42', { shiftKey: true })
+
+    fireEvent.keyDown(scrollBox(), { ctrlKey: true, key: 'c' })
+
+    expect(writeClipboardText).toHaveBeenCalledWith('Item\tQty\nWidget\t42')
+  })
+
+  it('drags across cells to extend the range', () => {
+    render(<XlsxPreview model={XLSX_MODEL} />)
+
+    select('Widget')
+    fireEvent.mouseEnter(screen.getByRole('cell', { name: '42' }))
+    fireEvent.mouseUp(scrollBox())
+    fireEvent.keyDown(scrollBox(), { metaKey: true, key: 'c' })
+
+    expect(writeClipboardText).toHaveBeenCalledWith('Widget\t42')
+  })
+
+  it('moves the selection with the arrow keys and clears it with Escape', () => {
+    render(<XlsxPreview model={XLSX_MODEL} />)
+
+    select('Item')
+    fireEvent.keyDown(scrollBox(), { key: 'ArrowRight' })
+
+    expect(screen.getByRole('cell', { name: 'Qty' }).style.boxShadow).toContain('#107c41')
+    expect(screen.getByRole('cell', { name: 'Item' }).style.boxShadow).toBe('')
+
+    fireEvent.keyDown(scrollBox(), { key: 'Escape' })
+
+    expect(screen.getByRole('cell', { name: 'Qty' }).style.boxShadow).toBe('')
   })
 })
 
