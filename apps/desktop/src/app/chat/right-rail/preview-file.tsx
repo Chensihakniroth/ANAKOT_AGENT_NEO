@@ -547,6 +547,9 @@ export function OfficeFilePreview({
   const [pageCount, setPageCount] = useState(0)
   const [page, setPage] = useState(1)
   const [simplified, setSimplified] = useState(false)
+  const [findDraft, setFindDraft] = useState('')
+  const [findTerm, setFindTerm] = useState('')
+  const findRef = useRef<HTMLInputElement>(null)
   const filePath = filePathForTarget(target)
 
   useEffect(() => {
@@ -558,6 +561,8 @@ export function OfficeFilePreview({
     setPage(1)
     setPdfUrl(undefined)
     setSimplified(false)
+    setFindDraft('')
+    setFindTerm('')
 
     void (async () => {
       // Word documents are laid out by LibreOffice itself and shown page by page,
@@ -608,6 +613,24 @@ export function OfficeFilePreview({
     }
   }, [filePath, reloadKey, sessionId, target.dataUrl, target.previewKind])
 
+  useEffect(() => {
+    if (!pdfUrl) {
+      return
+    }
+
+    const focusFind = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
+        event.preventDefault()
+        findRef.current?.focus()
+        findRef.current?.select()
+      }
+    }
+
+    window.addEventListener('keydown', focusFind)
+
+    return () => window.removeEventListener('keydown', focusFind)
+  }, [pdfUrl])
+
   if (pdfUrl) {
     const goTo = (next: number) => setPage(Math.min(Math.max(1, next), Math.max(1, pageCount)))
 
@@ -617,9 +640,31 @@ export function OfficeFilePreview({
         <iframe
           aria-label={target.label}
           className="h-full w-full border-0"
-          src={`${pdfUrl}#page=${page}&toolbar=0&navpanes=0&view=FitH`}
+          src={`${pdfUrl}#page=${page}&toolbar=0&navpanes=0&view=FitH${
+            findTerm ? `&search=${encodeURIComponent(findTerm)}` : ''
+          }`}
           title={target.label}
         />
+        <div className="absolute bottom-3 left-3 flex items-center rounded-md border border-black/10 bg-background/90 px-1 shadow-sm backdrop-blur dark:border-white/10">
+          <input
+            aria-label={t.preview.officeFindInDocument}
+            className="h-6 w-40 bg-transparent px-1 text-[11px] text-foreground outline-none placeholder:text-muted-foreground"
+            onChange={event => setFindDraft(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter') {
+                setFindTerm(findDraft.trim())
+              }
+
+              if (event.key === 'Escape') {
+                setFindDraft('')
+                setFindTerm('')
+              }
+            }}
+            placeholder={t.preview.officeFindInDocument}
+            ref={findRef}
+            value={findDraft}
+          />
+        </div>
         {pageCount > 1 && (
           <div className="absolute right-3 bottom-3 flex items-center gap-0.5 rounded-md border border-black/10 bg-background/90 px-1 py-0.5 text-[11px] text-foreground shadow-sm backdrop-blur dark:border-white/10">
             <button

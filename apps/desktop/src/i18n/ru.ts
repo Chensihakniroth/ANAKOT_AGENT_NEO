@@ -3681,6 +3681,7 @@ officeZoomIn: 'Увеличить',
 officeZoomOut: 'Уменьшить',
 officeResetZoom: 'Сбросить масштаб',
 officeSimplifiedPreview: 'Упрощённый вид — LibreOffice недоступен, страницы могут отличаться от оригинала.',
+officeFindInDocument: 'Найти в документе',
     officeReadFailedTitle: 'Не удалось прочитать этот файл',
     officeReadFailed: label =>
       `Файл ${label} может быть повреждён или использовать формат, который Anakot пока не отображает.`,

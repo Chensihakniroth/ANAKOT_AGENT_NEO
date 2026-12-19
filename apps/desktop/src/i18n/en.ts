@@ -4608,6 +4608,7 @@ export const en: Translations = {
     officeZoomOut: 'Zoom out',
     officeResetZoom: 'Reset zoom',
     officeSimplifiedPreview: 'Simplified layout — LibreOffice is not available, so pages may not match the original.',
+    officeFindInDocument: 'Find in document',
     officeReadFailedTitle: "Couldn't read this file",
     officeReadFailed: label => `${label} may be damaged or use a format Anakot doesn't preview yet.`,
     edit: 'Edit',

@@ -248,6 +248,56 @@ describe('OfficeFilePreview', () => {
     expect((screen.getByRole('button', { name: 'Previous page' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
+  it('searches inside the Word pages with Ctrl+F', async () => {
+    const pdf = [
+      '%PDF-1.4',
+      '1 0 obj << /Type /Pages /Count 2 >> endobj',
+      '2 0 obj << /Type /Page >> endobj',
+      '3 0 obj << /Type /Page >> endobj'
+    ].join('\n')
+    const renderOfficePdf = vi.fn(async () => ({
+      dataUrl: `data:application/pdf;base64,${Buffer.from(pdf).toString('base64')}`,
+      ok: true as const
+    }))
+
+    Object.defineProperty(window, 'anakotDesktop', { configurable: true, value: { renderOfficePdf } })
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: vi.fn(() => 'blob:found') })
+    Object.defineProperty(URL, 'revokeObjectURL', { configurable: true, value: vi.fn() })
+
+    render(
+      <OfficeFilePreview
+        reloadKey={0}
+        target={{
+          binary: true,
+          byteSize: 2048,
+          kind: 'file',
+          label: 'report.docx',
+          path: '/work/report.docx',
+          previewKind: 'docx',
+          source: '/work/report.docx',
+          url: 'file:///work/report.docx'
+        }}
+      />
+    )
+
+    const frame = (await screen.findByTitle('report.docx')) as HTMLIFrameElement
+
+    fireEvent.keyDown(window, { ctrlKey: true, key: 'f' })
+
+    const input = screen.getByLabelText('Find in document') as HTMLInputElement
+
+    expect(document.activeElement).toBe(input)
+
+    fireEvent.change(input, { target: { value: 'Widget' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(frame.getAttribute('src')).toBe('blob:found#page=1&toolbar=0&navpanes=0&view=FitH&search=Widget')
+
+    fireEvent.keyDown(input, { key: 'Escape' })
+
+    expect(frame.getAttribute('src')).toBe('blob:found#page=1&toolbar=0&navpanes=0&view=FitH')
+  })
+
   it('falls back to the in-app Word renderer when LibreOffice cannot lay the file out', async () => {
     const bytes = zipSync({
       'word/document.xml': strToU8(
