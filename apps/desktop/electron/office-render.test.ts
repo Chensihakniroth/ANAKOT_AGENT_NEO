@@ -5,7 +5,7 @@ import path from 'node:path'
 
 import { afterEach, test } from 'vitest'
 
-import { findSoffice, renderOfficePdf } from './office-render'
+import { findSoffice, renderOfficePdf, sofficeEnv } from './office-render'
 
 const dirs: string[] = []
 
@@ -203,4 +203,12 @@ test('prunes the oldest cached PDFs once the cache passes its budget', async () 
 
   assert.equal(left.length, 2, 'only the newest render and one older entry fit in 130 bytes')
   assert.ok(!left.includes('old-a.pdf'), 'the oldest entry is evicted first')
+})
+
+test('disables LibreOffice printer probing, which stalls on an unreachable printer', () => {
+  const env = sofficeEnv({ PATH: '/usr/bin' })
+
+  assert.equal(env.SAL_DISABLE_DEFAULTPRINTER, '1')
+  assert.equal(env.SAL_DISABLE_PRINTERLIST, '1')
+  assert.equal(env.PATH, '/usr/bin')
 })

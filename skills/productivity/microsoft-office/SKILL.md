@@ -134,9 +134,16 @@ The per-format reference has the full flag table.
 When LibreOffice is installed, convert headlessly:
 
 ```bash
-soffice --headless --convert-to pdf --outdir out/ file.docx   # also .pptx, .xlsx
-soffice --headless --convert-to csv --outdir out/ report.xlsx # first sheet only
+SAL_DISABLE_DEFAULTPRINTER=1 SAL_DISABLE_PRINTERLIST=1 \
+  soffice --headless --convert-to pdf --outdir out/ file.docx   # also .pptx, .xlsx
+soffice --headless --convert-to csv --outdir out/ report.xlsx   # first sheet only
 ```
+
+Those two `SAL_` variables matter on Windows: with an unreachable default network
+printer, LibreOffice stops in the print spooler for ~50 s per file and pops
+"Please wait for printer connection" (LibreOffice bug 42673). A conversion never
+prints, so switch the probe off: `$env:SAL_DISABLE_DEFAULTPRINTER=1` and
+`$env:SAL_DISABLE_PRINTERLIST=1` in PowerShell.
 
 Check first with `command -v soffice || command -v libreoffice`. Fonts not on
 the host are substituted, so render-check decks before shipping. There is no
@@ -146,6 +153,11 @@ so rather than approximating. For other sheets use
 
 ## Pitfalls
 
+- **LibreOffice hangs on an offline printer.** A document open makes LibreOffice
+  query the default printer; when that is a disconnected network printer it
+  blocks ~50 s and shows a "printer connection" dialog (LibreOffice bug 42673).
+  Every script here sets `SAL_DISABLE_DEFAULTPRINTER=1` and
+  `SAL_DISABLE_PRINTERLIST=1`; do the same for any `soffice` call you write.
 - **Never unzip-and-edit the XML.** These files are zip packages; raw text
   substitution corrupts them. Edit through the helpers (or the libraries) and
   use `patch`/`write_file` only for JSON inputs.

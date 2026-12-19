@@ -9,6 +9,18 @@ import { pathToFileURL } from 'node:url'
 export const OFFICE_RENDER_EXTENSIONS = new Set(['.docx', '.xlsx'])
 
 const RENDER_TIMEOUT_MS = 120_000
+
+/**
+ * LibreOffice probes the system printer when it opens a document, and on a
+ * machine whose default printer is an unreachable network printer that probe
+ * blocks on the print spooler for ~50 s per file (and pops the "Please wait
+ * for printer connection" dialog — LibreOffice bug 42673). Neither flag costs
+ * the preview anything: a PDF export never prints.
+ */
+export const SOFFICE_ENV_FLAGS: Record<string, string> = {
+  SAL_DISABLE_DEFAULTPRINTER: '1',
+  SAL_DISABLE_PRINTERLIST: '1'
+}
 /** Room for a few dozen real documents; the cache is a convenience, not an archive. */
 const MAX_CACHE_BYTES = 256 * 1024 * 1024
 /** LibreOffice is heavy: two conversions at once is plenty for a preview pane. */
@@ -180,6 +192,11 @@ function dataUrlFor(filePath: string) {
   return `data:application/pdf;base64,${fs.readFileSync(filePath).toString('base64')}`
 }
 
+/** The child environment for a headless LibreOffice run (printer probing off). */
+export function sofficeEnv(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  return { ...base, ...SOFFICE_ENV_FLAGS }
+}
+
 function runSoffice(soffice: string, sourcePath: string, outDir: string, timeoutMs: number): Promise<void> {
   return new Promise((resolve, reject) => {
     // A throwaway profile per run: two conversions sharing one UserInstallation
@@ -193,6 +210,7 @@ function runSoffice(soffice: string, sourcePath: string, outDir: string, timeout
         '--norestore',
         '--nolockcheck',
         '--nodefault',
+        '--nofirststartwizard',
         '--convert-to',
         'pdf',
         '--outdir',
@@ -200,7 +218,7 @@ function runSoffice(soffice: string, sourcePath: string, outDir: string, timeout
         `-env:UserInstallation=${pathToFileURL(profileDir).href}`,
         sourcePath
       ],
-      { stdio: 'ignore', windowsHide: true }
+      { env: sofficeEnv(), stdio: 'ignore', windowsHide: true }
     )
 
     const timer = setTimeout(() => {

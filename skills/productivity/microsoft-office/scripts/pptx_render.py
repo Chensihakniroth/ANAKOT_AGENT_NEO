@@ -50,7 +50,11 @@ def render(pptx_path, out_dir, prefix, dpi):
             [soffice, "--headless", "--convert-to", "pdf",
              "--outdir", tmp, pptx_path],
             capture_output=True, text=True, encoding="utf-8",
-            errors="replace", timeout=300, check=False)
+            errors="replace", timeout=300, check=False,
+            # An unreachable default network printer stalls LibreOffice in the
+            # print spooler (~50 s per file, tdf#42673); exporting never prints.
+            env={**os.environ, "SAL_DISABLE_DEFAULTPRINTER": "1",
+                 "SAL_DISABLE_PRINTERLIST": "1"})
         pdfs = glob.glob(os.path.join(tmp, "*.pdf"))
         if proc.returncode != 0 or not pdfs:
             raise SystemExit(f"soffice PDF conversion failed: {proc.stderr}")

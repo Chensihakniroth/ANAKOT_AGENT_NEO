@@ -84,7 +84,11 @@ def main(argv=None):
             capture_output=True, text=True, encoding="utf-8",
             timeout=args.timeout,
             env={"HOME": tmp, "PATH": Path(soffice).parent.as_posix()
-                 + ":/usr/bin:/bin"}, check=False)
+                 + ":/usr/bin:/bin",
+                 # Skip the print-spooler probe that stalls on an unreachable
+                 # default network printer (tdf#42673); recalculating never prints.
+                 "SAL_DISABLE_DEFAULTPRINTER": "1",
+                 "SAL_DISABLE_PRINTERLIST": "1"}, check=False)
         produced = Path(tmp) / (src.stem + ".xlsx")
         if proc.returncode != 0 or not produced.exists():
             print(json.dumps({"ok": False,
