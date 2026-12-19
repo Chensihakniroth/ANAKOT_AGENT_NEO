@@ -26,6 +26,8 @@ const ROW_HEIGHT_PX = 22
 const ROW_NUMBER_WIDTH_PX = 46
 const SELECTION_ANCHOR = 'inset 0 0 0 2px #107c41'
 const SELECTION_RANGE = 'inset 0 0 0 1px #107c41'
+const ZOOM_STEPS = [75, 90, 100, 110, 125, 150]
+const ZOOM_DEFAULT_INDEX = 2
 
 function fontStack(font: string | undefined): string {
   return font ? `"${font}", ${FONT_FALLBACK}` : FONT_FALLBACK
@@ -341,7 +343,7 @@ function XlsxGridCell({
 }
 
 /** One worksheet: Excel's column letters, row numbers, cell fills, borders and number formats. */
-function XlsxGrid({ sheet }: { sheet: XlsxSheet }) {
+function XlsxGrid({ sheet, zoom }: { sheet: XlsxSheet; zoom: number }) {
   const { t } = useI18n()
   const columnCount = sheet.rows.reduce((max, row) => Math.max(max, row.length), 0)
   const selection = useXlsxSelection(sheet.rows, columnCount)
@@ -373,71 +375,73 @@ function XlsxGrid({ sheet }: { sheet: XlsxSheet }) {
       ref={selection.containerRef}
       tabIndex={0}
     >
-      <table
-        className={cn('border-separate border-spacing-0 text-[11px] text-neutral-900')}
-        style={{ tableLayout: 'fixed' }}
-      >
-        <colgroup>
-          <col style={{ width: ROW_NUMBER_WIDTH_PX }} />
-          {widths.map((width, index) => (
-            <col key={index} style={{ width }} />
-          ))}
-        </colgroup>
-        <thead>
-          <tr style={{ height: ROW_HEIGHT_PX }}>
-            <th style={{ ...headerStyle, left: 0, position: 'sticky', top: 0, zIndex: 7 }} />
-            {widths.map((_, index) => (
-              <th
-                className={header}
-                key={index}
-                scope="col"
-                style={{ ...headerStyle, position: 'sticky', top: 0, zIndex: 3 }}
-              >
-                {officeColumnLabel(index)}
-              </th>
+      <div style={{ zoom: `${zoom}%` }}>
+        <table
+          className={cn('border-separate border-spacing-0 text-[11px] text-neutral-900')}
+          style={{ tableLayout: 'fixed' }}
+        >
+          <colgroup>
+            <col style={{ width: ROW_NUMBER_WIDTH_PX }} />
+            {widths.map((width, index) => (
+              <col key={index} style={{ width }} />
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {sheet.rows.map((row, rowIndex) => (
-            <tr key={rowIndex} style={{ height: heights[rowIndex] }}>
-              <th
-                className={header}
-                scope="row"
-                style={{
-                  ...headerStyle,
-                  height: heights[rowIndex],
-                  left: 0,
-                  position: 'sticky',
-                  textAlign: 'right',
-                  zIndex: 2
-                }}
-              >
-                {rowIndex + 1}
-              </th>
-              {row.map((cell, columnIndex) => (
-                <XlsxGridCell
-                  cell={cell}
-                  column={columnIndex}
-                  heights={heights}
-                  key={columnIndex}
-                  onMouseDown={event => {
-                    // Keep focus on the scroll box so Ctrl/Cmd+C reaches it.
-                    event.preventDefault()
-                    selection.containerRef.current?.focus()
-                    selection.startDrag(rowIndex, columnIndex, event.shiftKey)
-                  }}
-                  onMouseEnter={() => selection.extendDrag(rowIndex, columnIndex)}
-                  row={rowIndex}
-                  selected={selection.selectionAt(rowIndex, columnIndex)}
-                  sheet={sheet}
-                  widths={widths}
-                />
+          </colgroup>
+          <thead>
+            <tr style={{ height: ROW_HEIGHT_PX }}>
+              <th style={{ ...headerStyle, left: 0, position: 'sticky', top: 0, zIndex: 7 }} />
+              {widths.map((_, index) => (
+                <th
+                  className={header}
+                  key={index}
+                  scope="col"
+                  style={{ ...headerStyle, position: 'sticky', top: 0, zIndex: 3 }}
+                >
+                  {officeColumnLabel(index)}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {sheet.rows.map((row, rowIndex) => (
+              <tr key={rowIndex} style={{ height: heights[rowIndex] }}>
+                <th
+                  className={header}
+                  scope="row"
+                  style={{
+                    ...headerStyle,
+                    height: heights[rowIndex],
+                    left: 0,
+                    position: 'sticky',
+                    textAlign: 'right',
+                    zIndex: 2
+                  }}
+                >
+                  {rowIndex + 1}
+                </th>
+                {row.map((cell, columnIndex) => (
+                  <XlsxGridCell
+                    cell={cell}
+                    column={columnIndex}
+                    heights={heights}
+                    key={columnIndex}
+                    onMouseDown={event => {
+                      // Keep focus on the scroll box so Ctrl/Cmd+C reaches it.
+                      event.preventDefault()
+                      selection.containerRef.current?.focus()
+                      selection.startDrag(rowIndex, columnIndex, event.shiftKey)
+                    }}
+                    onMouseEnter={() => selection.extendDrag(rowIndex, columnIndex)}
+                    row={rowIndex}
+                    selected={selection.selectionAt(rowIndex, columnIndex)}
+                    sheet={sheet}
+                    widths={widths}
+                  />
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {sheet.truncated && <p className="px-3 py-2 text-[0.7rem] text-muted-foreground">{t.preview.officeTruncated}</p>}
     </div>
   )
@@ -447,15 +451,46 @@ function XlsxGrid({ sheet }: { sheet: XlsxSheet }) {
 export function XlsxPreview({ model }: { model: XlsxPreviewModel }) {
   const { t } = useI18n()
   const [activeName, setActiveName] = useState<string | null>(null)
+  const [zoomIndex, setZoomIndex] = useState(ZOOM_DEFAULT_INDEX)
   const sheet = model.sheets.find(entry => entry.name === activeName) ?? model.sheets[0]
 
   if (!sheet) {
     return <OfficeEmpty title={t.preview.officeEmptySheet} />
   }
 
+  const zoom = ZOOM_STEPS[zoomIndex] ?? 100
+
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-white">
-      <XlsxGrid key={sheet.name} sheet={sheet} />
+    <div className="relative flex h-full flex-col overflow-hidden bg-white">
+      <div className="absolute top-2 right-2 z-10 flex items-center gap-0.5 rounded-md border border-neutral-300 bg-white/95 px-1 py-0.5 text-[11px] text-neutral-700 shadow-sm">
+        <button
+          aria-label={t.preview.officeZoomOut}
+          className="rounded px-1.5 py-0.5 hover:bg-neutral-100 disabled:opacity-40"
+          disabled={zoomIndex === 0}
+          onClick={() => setZoomIndex(index => Math.max(0, index - 1))}
+          type="button"
+        >
+          −
+        </button>
+        <button
+          aria-label={t.preview.officeResetZoom}
+          className="min-w-10 rounded px-1 py-0.5 text-center tabular-nums hover:bg-neutral-100"
+          onClick={() => setZoomIndex(ZOOM_DEFAULT_INDEX)}
+          type="button"
+        >
+          {zoom}%
+        </button>
+        <button
+          aria-label={t.preview.officeZoomIn}
+          className="rounded px-1.5 py-0.5 hover:bg-neutral-100 disabled:opacity-40"
+          disabled={zoomIndex === ZOOM_STEPS.length - 1}
+          onClick={() => setZoomIndex(index => Math.min(ZOOM_STEPS.length - 1, index + 1))}
+          type="button"
+        >
+          +
+        </button>
+      </div>
+      <XlsxGrid key={sheet.name} sheet={sheet} zoom={zoom} />
       {model.sheets.length > 1 && (
         <div
           aria-label={t.preview.officeSheets}

@@ -5037,6 +5037,9 @@ export const deOverrides = {
     officeTruncated: 'Der erste Teil dieser Datei wird angezeigt.',
     officePreviousPage: 'Vorherige Seite',
     officeNextPage: 'Nächste Seite',
+officeZoomIn: 'Vergrößern',
+officeZoomOut: 'Verkleinern',
+officeResetZoom: 'Zoom zurücksetzen',
     officeReadFailedTitle: 'Diese Datei konnte nicht gelesen werden',
     officeReadFailed: label =>
       `${label} ist möglicherweise beschädigt oder nutzt ein Format, das Anakot noch nicht anzeigt.`,

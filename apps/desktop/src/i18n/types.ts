@@ -3956,6 +3956,9 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
     officeTruncated: string
     officePreviousPage: string
     officeNextPage: string
+    officeZoomIn: string
+    officeZoomOut: string
+    officeResetZoom: string
     officeReadFailedTitle: string
     officeReadFailed: (label: string) => string
     edit: string

@@ -3677,6 +3677,9 @@ export const ruOverrides = {
     officeTruncated: 'Показана первая часть этого файла.',
     officePreviousPage: 'Предыдущая страница',
     officeNextPage: 'Следующая страница',
+officeZoomIn: 'Увеличить',
+officeZoomOut: 'Уменьшить',
+officeResetZoom: 'Сбросить масштаб',
     officeReadFailedTitle: 'Не удалось прочитать этот файл',
     officeReadFailed: label =>
       `Файл ${label} может быть повреждён или использовать формат, который Anakot пока не отображает.`,

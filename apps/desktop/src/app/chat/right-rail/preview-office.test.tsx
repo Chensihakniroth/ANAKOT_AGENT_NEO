@@ -166,6 +166,42 @@ describe('XlsxPreview cell selection', () => {
   })
 })
 
+describe('XlsxPreview zoom', () => {
+  afterEach(cleanup)
+
+  const zoomLabel = () => screen.getByRole('button', { name: 'Reset zoom' }).textContent
+
+  it('zooms the grid in and out and resets to 100%', () => {
+    render(<XlsxPreview model={XLSX_MODEL} />)
+
+    expect(zoomLabel()).toBe('100%')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+
+    expect(zoomLabel()).toBe('110%')
+    expect((document.querySelector('[style*="zoom"]') as HTMLElement).style.zoom).toBe('110%')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset zoom' }))
+
+    expect(zoomLabel()).toBe('100%')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }))
+
+    expect(zoomLabel()).toBe('90%')
+  })
+
+  it('stops at the ends of the zoom range', () => {
+    render(<XlsxPreview model={XLSX_MODEL} />)
+
+    for (let step = 0; step < 4; step += 1) {
+      fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }))
+    }
+
+    expect(zoomLabel()).toBe('75%')
+    expect((screen.getByRole('button', { name: 'Zoom out' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
 describe('OfficePreview', () => {
   afterEach(cleanup)
 
