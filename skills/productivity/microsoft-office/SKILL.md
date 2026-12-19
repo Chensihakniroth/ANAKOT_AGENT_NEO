@@ -16,9 +16,11 @@ metadata:
 
 Create, read, edit, and template Word (`.docx`), PowerPoint (`.pptx`), and
 Excel (`.xlsx`, `.csv`) files offline with small Python CLIs built on
-python-docx, python-pptx, and openpyxl. Office itself is never needed. It does
-not open legacy binary formats (`.doc`, `.ppt`, `.xls`) and does not render
-pages without LibreOffice.
+python-docx, python-pptx, and openpyxl. Office itself is never needed. The
+desktop app previews `.docx`/`.xlsx` in-app, so no Office suite or LibreOffice
+is required for the user to see a file; LibreOffice is only for PDF export,
+Excel recalculation and slide renders. It does not open legacy binary formats
+(`.doc`, `.ppt`, `.xls`).
 
 ## When to Use
 

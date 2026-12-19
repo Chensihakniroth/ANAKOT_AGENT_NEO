@@ -46,7 +46,6 @@ import {
   type OfficePreviewModel,
   parseOfficeDocument
 } from '@/lib/office-preview'
-import { countPdfPages } from '@/lib/pdf-pages'
 import {
   decodeHashFragment,
   noteDirectory,
@@ -529,7 +528,7 @@ export function MarkdownPreview({ filePath, text }: { filePath?: string; text: s
   )
 }
 
-/** Inline .docx / .xlsx preview: load the bytes, then render them. */
+/** Inline .docx / .xlsx preview: load the bytes, then render them in-app. */
 export function OfficeFilePreview({
   onClose,
   reloadKey,
@@ -543,58 +542,20 @@ export function OfficeFilePreview({
 }) {
   const { t } = useI18n()
   const [parsed, setParsed] = useState<{ model?: OfficePreviewModel; error?: true }>()
-  const [pdfUrl, setPdfUrl] = useState<string>()
-  const [pageCount, setPageCount] = useState(0)
-  const [page, setPage] = useState(1)
-  const [simplified, setSimplified] = useState(false)
-  const [findDraft, setFindDraft] = useState('')
-  const [findTerm, setFindTerm] = useState('')
-  const findRef = useRef<HTMLInputElement>(null)
   const filePath = filePathForTarget(target)
 
   useEffect(() => {
     let active = true
-    let objectUrl: string | undefined
 
     setParsed(undefined)
-    setPageCount(0)
-    setPage(1)
-    setPdfUrl(undefined)
-    setSimplified(false)
-    setFindDraft('')
-    setFindTerm('')
 
     void (async () => {
-      // Word documents are laid out by LibreOffice itself and shown page by page,
-      // which is the only way an in-app preview can claim it matches the real
-      // document. Spreadsheets keep the sheet grid: Excel has no pages to honour.
-      const renderPdf = target.previewKind === 'docx' ? window.anakotDesktop?.renderOfficePdf : undefined
-
-      if (renderPdf) {
-        const rendered = await renderPdf(filePath).catch(() => null)
-
-        if (!active) {
-          return
-        }
-
-        if (rendered?.ok) {
-          objectUrl = URL.createObjectURL(dataUrlToBlob(rendered.dataUrl))
-          setPageCount(countPdfPages(rendered.dataUrl))
-          setPdfUrl(objectUrl)
-
-          return
-        }
-      }
-
       try {
         const dataUrl = await resolveBinaryPreviewDataUrl(filePath, target.dataUrl, reloadKey > 0, sessionId)
         const kind: OfficePreviewKind = target.previewKind === 'xlsx' ? 'xlsx' : 'docx'
         const model = parseOfficeDocument(kind, decodeOfficeDataUrl(dataUrl))
 
         if (active) {
-          // A Word file rendered by the in-app parser is an approximation; say so
-          // rather than passing it off as the real page layout.
-          setSimplified(target.previewKind === 'docx')
           setParsed({ model })
         }
       } catch {
@@ -606,93 +567,8 @@ export function OfficeFilePreview({
 
     return () => {
       active = false
-
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl)
-      }
     }
   }, [filePath, reloadKey, sessionId, target.dataUrl, target.previewKind])
-
-  useEffect(() => {
-    if (!pdfUrl) {
-      return
-    }
-
-    const focusFind = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
-        event.preventDefault()
-        findRef.current?.focus()
-        findRef.current?.select()
-      }
-    }
-
-    window.addEventListener('keydown', focusFind)
-
-    return () => window.removeEventListener('keydown', focusFind)
-  }, [pdfUrl])
-
-  if (pdfUrl) {
-    const goTo = (next: number) => setPage(Math.min(Math.max(1, next), Math.max(1, pageCount)))
-
-    return (
-      <div className="relative h-full w-full overflow-hidden bg-neutral-200 dark:bg-neutral-800">
-        {/* No viewer chrome: the pane shows the LibreOffice pages and nothing else. */}
-        <iframe
-          aria-label={target.label}
-          className="h-full w-full border-0"
-          src={`${pdfUrl}#page=${page}&toolbar=0&navpanes=0&view=FitH${
-            findTerm ? `&search=${encodeURIComponent(findTerm)}` : ''
-          }`}
-          title={target.label}
-        />
-        <div className="absolute bottom-3 left-3 flex items-center rounded-md border border-black/10 bg-background/90 px-1 shadow-sm backdrop-blur dark:border-white/10">
-          <input
-            aria-label={t.preview.officeFindInDocument}
-            className="h-6 w-40 bg-transparent px-1 text-[11px] text-foreground outline-none placeholder:text-muted-foreground"
-            onChange={event => setFindDraft(event.target.value)}
-            onKeyDown={event => {
-              if (event.key === 'Enter') {
-                setFindTerm(findDraft.trim())
-              }
-
-              if (event.key === 'Escape') {
-                setFindDraft('')
-                setFindTerm('')
-              }
-            }}
-            placeholder={t.preview.officeFindInDocument}
-            ref={findRef}
-            value={findDraft}
-          />
-        </div>
-        {pageCount > 1 && (
-          <div className="absolute right-3 bottom-3 flex items-center gap-0.5 rounded-md border border-black/10 bg-background/90 px-1 py-0.5 text-[11px] text-foreground shadow-sm backdrop-blur dark:border-white/10">
-            <button
-              aria-label={t.preview.officePreviousPage}
-              className="rounded px-1.5 py-0.5 hover:bg-accent disabled:opacity-40"
-              disabled={page <= 1}
-              onClick={() => goTo(page - 1)}
-              type="button"
-            >
-              ‹
-            </button>
-            <span className="min-w-10 text-center tabular-nums">
-              {page} / {pageCount}
-            </span>
-            <button
-              aria-label={t.preview.officeNextPage}
-              className="rounded px-1.5 py-0.5 hover:bg-accent disabled:opacity-40"
-              disabled={page >= pageCount}
-              onClick={() => goTo(page + 1)}
-              type="button"
-            >
-              ›
-            </button>
-          </div>
-        )}
-      </div>
-    )
-  }
 
   if (!parsed) {
     return <PageLoader label={t.preview.loading} />
@@ -708,18 +584,7 @@ export function OfficeFilePreview({
     )
   }
 
-  return (
-    <div className="flex h-full flex-col overflow-hidden">
-      {simplified && (
-        <p className="shrink-0 border-b border-border bg-muted/60 px-3 py-1.5 text-[11px] leading-snug text-muted-foreground">
-          {t.preview.officeSimplifiedPreview}
-        </p>
-      )}
-      <div className="min-h-0 flex-1">
-        <OfficePreview model={parsed.model} />
-      </div>
-    </div>
-  )
+  return <OfficePreview model={parsed.model} />
 }
 
 export function PreviewModeSwitcher({
