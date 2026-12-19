@@ -60,7 +60,7 @@ export const ruOverrides = {
   simplifiedAgents: simplifiedAgentsCopy['ru'],
   gatewayGroupOpen: {
     opening: 'Открываем групповой чат…',
-    lookupFailed: "Не удалось найти эту группу на шлюзе. Попробуйте ещё раз.",
+    lookupFailed: 'Не удалось найти эту группу на шлюзе. Попробуйте ещё раз.',
     missing: 'Этот групповой чат больше не существует.'
   },
   catalog: ruCatalog,
@@ -1948,8 +1948,9 @@ export const ruOverrides = {
       installed: (name: string) => `${name} установлен`,
       installedDetail: 'Введите учётные данные, чтобы подключить его.',
       installFailed: (name: string) => `Не удалось установить ${name}`,
-      lazyOff: 'Автоматическая установка плагинов отключена (security.allow_lazy_installs), поэтому Anakot не устанавливает его отсюда.',
-      runCommand: 'Установите из терминала:',
+      lazyOff:
+        'Автоматическая установка плагинов отключена (security.allow_lazy_installs), поэтому Anakot не устанавливает его отсюда.',
+      runCommand: 'Установите из терминала:'
     },
     search: 'Поиск в сообщениях...',
     statusFilter: {
@@ -3660,6 +3661,13 @@ export const ruOverrides = {
     truncated: 'Показаны первые 512 КБ.',
     noInlineTitle: 'Нет inline-предпросмотра',
     noInlineBody: mimeType => `${mimeType || 'Этот тип файла'} всё равно можно прикрепить как контекст.`,
+    officeSheets: 'Листы',
+    officeEmptyDocument: 'В этом документе нет видимого текста',
+    officeEmptySheet: 'Этот лист пуст',
+    officeTruncated: 'Показана первая часть этого файла.',
+    officeReadFailedTitle: 'Не удалось прочитать этот файл',
+    officeReadFailed: label =>
+      `Файл ${label} может быть повреждён или использовать формат, который Anakot пока не отображает.`,
     edit: 'Изменить',
     editing: 'Изменение',
     unsavedChanges: 'Несохранённые изменения',

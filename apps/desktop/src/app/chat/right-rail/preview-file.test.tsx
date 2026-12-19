@@ -1,10 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { strToU8, zipSync } from 'fflate'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { setAlwaysExternalLinks } from '@/store/external-links'
 import { $previewTabs } from '@/store/preview'
 
-import { MarkdownPreview } from './preview-file'
+import { MarkdownPreview, OfficeFilePreview } from './preview-file'
 
 // Behavior tests for the .md file preview renderer: input markdown goes
 // through normalizeFilePreviewMath -> Streamdown (+ KaTeX math plugin) and must
@@ -115,5 +116,76 @@ describe('MarkdownPreview', () => {
 
     expect(container.querySelector('a[href^="javascript:"]')).toBeNull()
     expect($previewTabs.get()).toEqual([])
+  })
+})
+
+describe('OfficeFilePreview', () => {
+  afterEach(() => {
+    cleanup()
+    delete (window as never as { anakotDesktop?: unknown }).anakotDesktop
+  })
+
+  it('renders a .docx target as a document instead of refusing it as binary', async () => {
+    const bytes = zipSync({
+      'word/document.xml': strToU8(
+        '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+          '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Quarterly Report</w:t></w:r></w:p>' +
+          '</w:body></w:document>'
+      )
+    })
+    const readFileDataUrl = vi.fn(
+      async () => `data:application/octet-stream;base64,${Buffer.from(bytes).toString('base64')}`
+    )
+
+    Object.defineProperty(window, 'anakotDesktop', { configurable: true, value: { readFileDataUrl } })
+
+    render(
+      <OfficeFilePreview
+        reloadKey={0}
+        target={{
+          binary: true,
+          byteSize: 2048,
+          kind: 'file',
+          label: 'report.docx',
+          language: 'text',
+          path: '/work/report.docx',
+          previewKind: 'docx',
+          source: '/work/report.docx',
+          url: 'file:///work/report.docx'
+        }}
+      />
+    )
+
+    const heading = await screen.findByRole('heading', { level: 1 })
+
+    expect(heading.textContent).toBe('Quarterly Report')
+    expect(readFileDataUrl).toHaveBeenCalledWith('/work/report.docx')
+  })
+
+  it('explains a .xlsx whose bytes are not a workbook instead of showing raw binary', async () => {
+    const readFileDataUrl = vi.fn(
+      async () => `data:application/octet-stream;base64,${Buffer.from('broken').toString('base64')}`
+    )
+
+    Object.defineProperty(window, 'anakotDesktop', { configurable: true, value: { readFileDataUrl } })
+
+    render(
+      <OfficeFilePreview
+        reloadKey={0}
+        target={{
+          binary: true,
+          kind: 'file',
+          label: 'broken.xlsx',
+          path: '/work/broken.xlsx',
+          previewKind: 'xlsx',
+          source: '/work/broken.xlsx',
+          url: 'file:///work/broken.xlsx'
+        }}
+      />
+    )
+
+    expect(
+      await screen.findByText(`broken.xlsx may be damaged or use a format Anakot doesn't preview yet.`)
+    ).toBeTruthy()
   })
 })

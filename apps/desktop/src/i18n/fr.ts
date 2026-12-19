@@ -70,7 +70,7 @@ export const frOverrides = {
   simplifiedAgents: simplifiedAgentsCopy['fr'],
   gatewayGroupOpen: {
     opening: 'Ouverture de la discussion de groupe…',
-    lookupFailed: "Impossible de retrouver ce groupe sur la passerelle. Réessayez.",
+    lookupFailed: 'Impossible de retrouver ce groupe sur la passerelle. Réessayez.',
     missing: 'Cette discussion de groupe n’existe plus.'
   },
   sharedMetrics: frSharedMetrics,
@@ -1930,7 +1930,7 @@ export const frOverrides = {
       empty: 'Rien configuré dans cette catégorie pour le moment.',
       customTitle: 'Clés personnalisées',
       customHint:
-        'Variables d\'environnement du .env que Anakot ne définit pas lui-même. Utilisez-les pour des skills, des scripts, des serveurs MCP ou vos propres outils.',
+        "Variables d'environnement du .env que Anakot ne définit pas lui-même. Utilisez-les pour des skills, des scripts, des serveurs MCP ou vos propres outils.",
       addCustomKey: 'Ajouter une clé personnalisée',
       customKeyName: 'Nom de la variable',
       customKeyNamePlaceholder: 'ex. MY_SERVICE_API_KEY',
@@ -2330,7 +2330,8 @@ export const frOverrides = {
       signOutLocal: 'Se déconnecter sur cet appareil',
       disconnectAccount: 'Dissocier le compte',
       signOutConfirm: 'Les autres appareils connectés à ce compte restent connectés.',
-      disconnectConfirm: 'Cela révoque l\'accès de Anakot auprès du fournisseur et supprime les identifiants de cet appareil.',
+      disconnectConfirm:
+        "Cela révoque l'accès de Anakot auprès du fournisseur et supprime les identifiants de cet appareil.",
       failedRemove: provider => `Impossible de supprimer ${provider}`,
       noProviderKeys: 'Aucune clé API de fournisseur disponible.',
       searchKeys: 'Rechercher des fournisseurs…',
@@ -2504,7 +2505,7 @@ export const frOverrides = {
         signinsFailed: "Impossible d'importer les connexions dans le navigateur intégré",
         prompt: {
           title: 'Restez connecté à vos sites',
-          body: 'Autorisez Anakot à naviguer avec un instantané de votre profil de navigateur par défaut afin que les sites s\'ouvrent avec vos sessions déjà connectées, pour l\'agent et dans le navigateur intégré.',
+          body: "Autorisez Anakot à naviguer avec un instantané de votre profil de navigateur par défaut afin que les sites s'ouvrent avec vos sessions déjà connectées, pour l'agent et dans le navigateur intégré.",
           bulletSnapshot: 'Les cookies et identifiants de connexion sont copiés dans un instantané géré.',
           bulletLiveProfile: "Votre profil de navigateur actif n'est jamais ouvert directement.",
           bulletLocal: 'Rien ne quitte cet ordinateur.',
@@ -3058,8 +3059,9 @@ export const frOverrides = {
       installed: (name: string) => `${name} installé`,
       installedDetail: 'Saisissez ses identifiants pour le connecter.',
       installFailed: (name: string) => `Impossible d'installer ${name}`,
-      lazyOff: 'Les installations automatiques de plugins sont désactivées (security.allow_lazy_installs) : Anakot ne l\'installe donc pas d\'ici.',
-      runCommand: 'L\'installer depuis un terminal :',
+      lazyOff:
+        "Les installations automatiques de plugins sont désactivées (security.allow_lazy_installs) : Anakot ne l'installe donc pas d'ici.",
+      runCommand: "L'installer depuis un terminal :"
     },
     search: 'Rechercher dans la messagerie...',
     statusFilter: {
@@ -4095,7 +4097,8 @@ export const frOverrides = {
         'Afficher l’utilisation des jetons et les limites de débit ; `reset` utilise une réinitialisation de limite Codex en réserve',
       '/platform': 'Suspendre, reprendre ou lister une plateforme de gateway en échec',
       '/version': 'Afficher la version de Anakot Agent',
-      '/debug': 'Rapport de débogage (versions, clés de configuration, compteurs d’erreurs ; aucun texte de journal) : affiche d\'abord l\'avis de confidentialité ; /debug upload partage les liens',
+      '/debug':
+        "Rapport de débogage (versions, clés de configuration, compteurs d’erreurs ; aucun texte de journal) : affiche d'abord l'avis de confidentialité ; /debug upload partage les liens",
       '/model': 'Changer le modèle de cette session'
     },
     hotkeyDescs: {
@@ -5022,6 +5025,12 @@ export const frOverrides = {
     truncated: 'Affichage des 512 Ko premiers.',
     noInlineTitle: 'Aucun aperçu en ligne',
     noInlineBody: mimeType => `${mimeType || 'Ce type de fichier'} peut tout de même être joint en tant que contexte.`,
+    officeSheets: 'Feuilles',
+    officeEmptyDocument: 'Ce document ne contient aucun texte visible',
+    officeEmptySheet: 'Cette feuille est vide',
+    officeTruncated: 'Affichage de la première partie de ce fichier.',
+    officeReadFailedTitle: 'Impossible de lire ce fichier',
+    officeReadFailed: label => `${label} est peut-être endommagé ou utilise un format qu'Anakot n'affiche pas encore.`,
     edit: 'Modifier',
     editing: 'Modification',
     unsavedChanges: 'Modifications non enregistrées',

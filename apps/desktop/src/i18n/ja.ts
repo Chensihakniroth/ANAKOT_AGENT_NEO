@@ -65,7 +65,7 @@ export const jaOverrides = {
   },
   gatewayGroupOpen: {
     opening: 'グループチャットを開いています…',
-    lookupFailed: "ゲートウェイでこのグループを検索できませんでした。もう一度お試しください。",
+    lookupFailed: 'ゲートウェイでこのグループを検索できませんでした。もう一度お試しください。',
     missing: 'このグループチャットはもう存在しません。'
   },
   catalog: jaCatalog,
@@ -1771,8 +1771,9 @@ export const jaOverrides = {
       installed: (name: string) => `${name} をインストールしました`,
       installedDetail: '認証情報を入力して接続してください。',
       installFailed: (name: string) => `${name} をインストールできませんでした`,
-      lazyOff: 'プラグインの自動インストールがオフ (security.allow_lazy_installs) のため、ここからはインストールしません。',
-      runCommand: 'ターミナルでインストール:',
+      lazyOff:
+        'プラグインの自動インストールがオフ (security.allow_lazy_installs) のため、ここからはインストールしません。',
+      runCommand: 'ターミナルでインストール:'
     },
     search: 'メッセージングを検索...',
     statusFilter: {
@@ -3438,6 +3439,12 @@ export const jaOverrides = {
     truncated: '最初の 512 KB を表示しています。',
     noInlineTitle: 'インラインプレビューなし',
     noInlineBody: mimeType => `${mimeType || 'このファイルタイプ'} はコンテキストとして添付できます。`,
+    officeSheets: 'シート',
+    officeEmptyDocument: 'このドキュメントには表示できるテキストがありません',
+    officeEmptySheet: 'このシートは空です',
+    officeTruncated: 'このファイルの先頭部分を表示しています。',
+    officeReadFailedTitle: 'このファイルを読み込めませんでした',
+    officeReadFailed: label => `${label} は破損しているか、Anakot がまだ対応していない形式の可能性があります。`,
     edit: '編集',
     editing: '編集中',
     unsavedChanges: '未保存の変更',

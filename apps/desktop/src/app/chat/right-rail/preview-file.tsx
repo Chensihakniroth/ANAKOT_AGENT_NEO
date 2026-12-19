@@ -40,6 +40,7 @@ import { isComposerChord } from '@/lib/keybinds/chords'
 import { normalizeOrLocalPreviewTarget } from '@/lib/local-preview'
 import { shikiLanguageForFilename } from '@/lib/markdown-code'
 import { normalizeFilePreviewMath } from '@/lib/markdown-preprocess'
+import { decodeOfficeDataUrl, type OfficePreviewKind, type OfficePreviewModel, parseOfficeDocument } from '@/lib/office-preview'
 import {
   decodeHashFragment,
   noteDirectory,
@@ -62,6 +63,7 @@ import { $connection, $currentCwd } from '@/store/session'
 import { notifyWorkspaceChanged } from '@/store/workspace-events'
 
 import { resolveBinaryPreviewDataUrl, useLocalFileAutoRefresh } from './preview-file-watch'
+import { OfficePreview } from './preview-office'
 
 const SHIKI_THEME = { dark: 'github-dark-default', light: 'github-light-default' } as const
 const TEXT_PREVIEW_MAX_BYTES = 512 * 1024
@@ -520,6 +522,64 @@ export function MarkdownPreview({ filePath, text }: { filePath?: string; text: s
       </div>
     </PreviewNoteContext.Provider>
   )
+}
+
+/** Inline .docx / .xlsx preview: load the bytes, then parse them into the block/sheet model. */
+export function OfficeFilePreview({
+  onClose,
+  reloadKey,
+  sessionId,
+  target
+}: {
+  onClose?: () => void
+  reloadKey: number
+  sessionId?: string
+  target: PreviewTarget
+}) {
+  const { t } = useI18n()
+  const [parsed, setParsed] = useState<{ model?: OfficePreviewModel; error?: true }>()
+  const filePath = filePathForTarget(target)
+
+  useEffect(() => {
+    let active = true
+    setParsed(undefined)
+
+    void (async () => {
+      try {
+        const dataUrl = await resolveBinaryPreviewDataUrl(filePath, target.dataUrl, reloadKey > 0, sessionId)
+        const kind: OfficePreviewKind = target.previewKind === 'xlsx' ? 'xlsx' : 'docx'
+        const model = parseOfficeDocument(kind, decodeOfficeDataUrl(dataUrl))
+
+        if (active) {
+          setParsed({ model })
+        }
+      } catch {
+        if (active) {
+          setParsed({ error: true })
+        }
+      }
+    })()
+
+    return () => {
+      active = false
+    }
+  }, [filePath, reloadKey, sessionId, target.dataUrl, target.previewKind])
+
+  if (!parsed) {
+    return <PageLoader label={t.preview.loading} />
+  }
+
+  if (parsed.error || !parsed.model) {
+    return (
+      <PreviewEmptyState
+        body={t.preview.officeReadFailed(target.label)}
+        primaryAction={onClose ? { label: t.common.close, onClick: onClose } : undefined}
+        title={t.preview.officeReadFailedTitle}
+      />
+    )
+  }
+
+  return <OfficePreview model={parsed.model} />
 }
 
 export function PreviewModeSwitcher({

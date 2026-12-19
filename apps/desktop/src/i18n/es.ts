@@ -70,7 +70,7 @@ export const esOverrides = {
   simplifiedAgents: simplifiedAgentsCopy['es'],
   gatewayGroupOpen: {
     opening: 'Abriendo el chat de grupo…',
-    lookupFailed: "No se pudo encontrar este grupo en la pasarela. Inténtalo de nuevo.",
+    lookupFailed: 'No se pudo encontrar este grupo en la pasarela. Inténtalo de nuevo.',
     missing: 'Este chat de grupo ya no existe.'
   },
   sharedMetrics: esSharedMetrics,
@@ -3043,8 +3043,9 @@ export const esOverrides = {
       installed: (name: string) => `${name} instalado`,
       installedDetail: 'Introduce sus credenciales para conectarlo.',
       installFailed: (name: string) => `No se pudo instalar ${name}`,
-      lazyOff: 'Las instalaciones automáticas de plugins están desactivadas (security.allow_lazy_installs), así que Anakot no lo instala desde aquí.',
-      runCommand: 'Instálalo desde una terminal:',
+      lazyOff:
+        'Las instalaciones automáticas de plugins están desactivadas (security.allow_lazy_installs), así que Anakot no lo instala desde aquí.',
+      runCommand: 'Instálalo desde una terminal:'
     },
     search: 'Buscar mensajería...',
     statusFilter: {
@@ -4996,6 +4997,12 @@ export const esOverrides = {
     truncated: 'Mostrando los primeros 512 KB.',
     noInlineTitle: 'Sin vista previa inline',
     noInlineBody: mimeType => `${mimeType || 'Este tipo de archivo'} aún puede adjuntarse como contexto.`,
+    officeSheets: 'Hojas',
+    officeEmptyDocument: 'Este documento no tiene texto visible',
+    officeEmptySheet: 'Esta hoja está vacía',
+    officeTruncated: 'Se muestra la primera parte de este archivo.',
+    officeReadFailedTitle: 'No se pudo leer este archivo',
+    officeReadFailed: label => `${label} puede estar dañado o usar un formato que Anakot aún no muestra.`,
     edit: 'Editar',
     editing: 'Edición',
     unsavedChanges: 'Cambios no guardados',

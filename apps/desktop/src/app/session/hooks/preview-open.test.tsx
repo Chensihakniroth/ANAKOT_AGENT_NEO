@@ -124,6 +124,23 @@ describe('preview routing', () => {
       expect($previewTarget.get()?.path).toBe('/tmp/artifact-test.html')
     })
 
+    it('opens an Office file as an office tab, not as text', async () => {
+      // No bridge: the renderer classifies locally, exactly as it does for an
+      // agent's desktop_preview(action="open", url=<report.docx|book.xlsx>).
+      Object.defineProperty(window, 'anakotDesktop', { configurable: true, value: {} })
+      render(<Harness />)
+
+      for (const [path, kind] of [
+        ['/work/reports/q4.docx', 'docx'],
+        ['/work/reports/q4.xlsx', 'xlsx']
+      ] as const) {
+        await emitPreviewOpen(path)
+
+        await waitFor(() => expect($previewTarget.get()?.path).toBe(path))
+        expect($previewTarget.get()?.previewKind).toBe(kind)
+      }
+    })
+
     it('ignores an open from a session that is not the one on screen', async () => {
       render(<Harness />)
 

@@ -70,7 +70,7 @@ export const deOverrides = {
   simplifiedAgents: simplifiedAgentsCopy['de'],
   gatewayGroupOpen: {
     opening: 'Gruppenchat wird geöffnet…',
-    lookupFailed: "Diese Gruppe konnte auf dem Gateway nicht gefunden werden. Versuche es erneut.",
+    lookupFailed: 'Diese Gruppe konnte auf dem Gateway nicht gefunden werden. Versuche es erneut.',
     missing: 'Dieser Gruppenchat existiert nicht mehr.'
   },
   sharedMetrics: deSharedMetrics,
@@ -3049,8 +3049,9 @@ export const deOverrides = {
       installed: (name: string) => `${name} installiert`,
       installedDetail: 'Gib die Zugangsdaten ein, um es zu verbinden.',
       installFailed: (name: string) => `${name} konnte nicht installiert werden`,
-      lazyOff: 'Automatische Plugin-Installationen sind aus (security.allow_lazy_installs), daher installiert Anakot es nicht von hier.',
-      runCommand: 'Im Terminal installieren:',
+      lazyOff:
+        'Automatische Plugin-Installationen sind aus (security.allow_lazy_installs), daher installiert Anakot es nicht von hier.',
+      runCommand: 'Im Terminal installieren:'
     },
     search: 'Messaging durchsuchen...',
     statusFilter: {
@@ -5012,6 +5013,13 @@ export const deOverrides = {
     truncated: 'Die ersten 512 KB werden angezeigt.',
     noInlineTitle: 'Keine Inline-Vorschau',
     noInlineBody: mimeType => `${mimeType || 'Dieser Dateityp'} kann trotzdem als Kontext angehängt werden.`,
+    officeSheets: 'Blätter',
+    officeEmptyDocument: 'Dieses Dokument enthält keinen sichtbaren Text',
+    officeEmptySheet: 'Dieses Blatt ist leer',
+    officeTruncated: 'Der erste Teil dieser Datei wird angezeigt.',
+    officeReadFailedTitle: 'Diese Datei konnte nicht gelesen werden',
+    officeReadFailed: label =>
+      `${label} ist möglicherweise beschädigt oder nutzt ein Format, das Anakot noch nicht anzeigt.`,
     edit: 'Bearbeiten',
     editing: 'Wird bearbeitet',
     unsavedChanges: 'Nicht gespeicherte Änderungen',

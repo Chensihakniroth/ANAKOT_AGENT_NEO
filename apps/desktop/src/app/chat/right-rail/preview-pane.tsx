@@ -80,7 +80,7 @@ import {
 import { type ConsoleEntry, type PreviewConsoleState } from './preview-console-state'
 import { previewConsoleState } from './preview-console-store'
 import { runPreviewGuestScript, usePreviewDriveChannels, withPreviewDeadline } from './preview-drive-channels'
-import { LocalFilePreview, PreviewEmptyState, PreviewModeSwitcher } from './preview-file'
+import { LocalFilePreview, OfficeFilePreview, PreviewEmptyState, PreviewModeSwitcher } from './preview-file'
 import { usePreviewFileWatch, usePreviewReloads, useRemoteHtmlPreviewData } from './preview-file-watch'
 import { usePreviewGuestOffscreen } from './preview-guest-offscreen'
 import { type PreviewInputEvent } from './preview-input'
@@ -288,11 +288,26 @@ export function PreviewLoadError({
 
 /** The body of a tab that is not a web page: a generated artifact or a file. */
 function PreviewDocumentBody(props: ComponentProps<typeof LocalFilePreview>) {
-  return props.target.kind === 'artifact' ? (
-    <ArtifactPreview onClose={props.onClose} target={props.target} />
-  ) : (
-    <LocalFilePreview {...props} />
-  )
+  if (props.target.kind === 'artifact') {
+    return <ArtifactPreview onClose={props.onClose} target={props.target} />
+  }
+
+  const kind = props.target.previewKind
+
+  // Word and Excel keep their own body: they parse a binary package instead of
+  // reading text, so they never enter the text editor's state machine.
+  if (kind === 'docx' || kind === 'xlsx') {
+    return (
+      <OfficeFilePreview
+        onClose={props.onClose}
+        reloadKey={props.reloadKey}
+        sessionId={props.sessionId}
+        target={props.target}
+      />
+    )
+  }
+
+  return <LocalFilePreview {...props} />
 }
 
 /** The in-app browser cookie jar for the tab owned by `sessionId`: its owning profile's partition,

@@ -84,6 +84,9 @@ Deeper notes: `references/revisions-and-comments.md` (Word review markup) and
 - Optional: LibreOffice (`soffice`) for PDF export, Excel recalculation, and
   slide rendering, plus poppler (`pdftoppm` or `pdftocairo`) for slide PNGs.
   The helpers that need them report what is missing and exit 0.
+- Optional: the `desktop_preview` tool (Anakot desktop app sessions only). When
+  it is in the toolset, the file you wrote opens in the preview pane beside the
+  chat instead of the user hunting for the path.
 
 ## How to Run
 
@@ -117,8 +120,14 @@ The per-format reference has the full flag table.
 2. Set `PY` with the Prerequisites block once per session.
 3. Create, edit, or read with that format's helpers; pass an output path to
    keep the original whenever the helper supports one.
-4. Verify the result as the reference's Verification section says, then give
-   the user the exact output path.
+4. Verify the result as the reference's Verification section says.
+5. Show the result beside the chat when the session has `desktop_preview`:
+   `desktop_preview(action="open", url=<absolute output path>, label=<file name>)`.
+   Word and Excel files render natively in the right rail; re-open after each
+   edit so the pane repaints instead of showing the previous version. This is
+   the user's live view of the file — open it as part of the work, without
+   asking first, and never open a `.pptx` (no inline renderer).
+6. Give the user the exact output path.
 
 ## Converting to PDF
 
@@ -143,6 +152,11 @@ so rather than approximating. For other sheets use
 - **Text is split into runs.** Word and PowerPoint fragment text at edit
   boundaries; the replace helpers merge equal-format runs first, but a match
   across differently formatted runs takes the first run's formatting.
+- **Only `.docx` and `.xlsx` render in the preview pane.** `.pptx`, and the
+  legacy `.doc`/`.ppt`/`.xls`, fall back to a binary notice there — hand back
+  the path instead of opening them. `desktop_preview` is in the toolset for
+  desktop-app sessions only; in a CLI, TUI or messaging session skip step 5 and
+  give the path.
 - **Nothing computes fields or formulas.** Word TOC/page fields and Excel
   formulas are filled in by the office app on open (or by `xlsx_recalc.py`).
 - **Encoding.** Write specs as UTF-8; the helpers read UTF-8 explicitly.

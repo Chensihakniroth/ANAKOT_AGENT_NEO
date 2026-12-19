@@ -3,6 +3,10 @@ import { isWindowsAbsolutePath } from '@/lib/path-compare'
 const HTML_EXTENSIONS = new Set(['.htm', '.html'])
 const IMAGE_EXTENSIONS = new Set(['.bmp', '.gif', '.jpeg', '.jpg', '.png', '.svg', '.webp'])
 const PDF_EXTENSIONS = new Set(['.pdf'])
+const DOCX_EXTENSIONS = new Set(['.docx'])
+const XLSX_EXTENSIONS = new Set(['.xlsx'])
+
+export type LocalPreviewFileKind = 'docx' | 'html' | 'image' | 'pdf' | 'text' | 'xlsx'
 
 const LANGUAGE_BY_EXT: Record<string, string> = {
   '.c': 'c',
@@ -59,7 +63,7 @@ export function fileExtension(value: string): string {
 export function classifyLocalPreviewFile(path: string): {
   label: string
   language: string
-  previewKind: 'html' | 'image' | 'pdf' | 'text'
+  previewKind: LocalPreviewFileKind
 } {
   const ext = fileExtension(path)
   const previewKind = HTML_EXTENSIONS.has(ext)
@@ -68,7 +72,11 @@ export function classifyLocalPreviewFile(path: string): {
       ? 'image'
       : PDF_EXTENSIONS.has(ext)
         ? 'pdf'
-        : 'text'
+        : DOCX_EXTENSIONS.has(ext)
+          ? 'docx'
+          : XLSX_EXTENSIONS.has(ext)
+            ? 'xlsx'
+            : 'text'
 
   return {
     label: fileBasename(path),

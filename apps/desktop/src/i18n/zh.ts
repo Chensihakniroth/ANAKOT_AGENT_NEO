@@ -61,7 +61,7 @@ export const zhOverrides = {
   simplifiedAgents: simplifiedAgentsCopy['zh'],
   gatewayGroupOpen: {
     opening: '正在打开群聊…',
-    lookupFailed: "无法在网关上查找此群组，请重试。",
+    lookupFailed: '无法在网关上查找此群组，请重试。',
     missing: '此群聊已不存在。'
   },
   catalog: zhCatalog,
@@ -2589,7 +2589,7 @@ export const zhOverrides = {
       installedDetail: '填写凭据以完成连接。',
       installFailed: (name: string) => `无法安装 ${name}`,
       lazyOff: '插件自动安装已关闭（security.allow_lazy_installs），因此 Anakot 不会在此安装。',
-      runCommand: '在终端中安装：',
+      runCommand: '在终端中安装：'
     },
     search: '搜索消息平台…',
     statusFilter: {
@@ -4424,6 +4424,12 @@ export const zhOverrides = {
     truncated: '显示前 512 KB。',
     noInlineTitle: '没有内联预览',
     noInlineBody: mimeType => `${mimeType || '此文件类型'} 仍可作为上下文附件。`,
+    officeSheets: '工作表',
+    officeEmptyDocument: '此文档没有可见文本',
+    officeEmptySheet: '此工作表为空',
+    officeTruncated: '仅显示此文件的第一部分。',
+    officeReadFailedTitle: '无法读取此文件',
+    officeReadFailed: label => `${label} 可能已损坏，或使用了 Anakot 尚不支持预览的格式。`,
     edit: '编辑',
     editing: '编辑中',
     unsavedChanges: '未保存的更改',

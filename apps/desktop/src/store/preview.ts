@@ -83,7 +83,7 @@ export interface PreviewTarget {
   /** `directory`/`missing` are typed non-previewable results from main-process
    * normalization (#101683): they never reach `openPreview` — callers branch on
    * them for the native folder action / not-found reporting instead. */
-  previewKind?: 'binary' | 'directory' | 'html' | 'image' | 'missing' | 'pdf' | 'text'
+  previewKind?: 'binary' | 'directory' | 'docx' | 'html' | 'image' | 'missing' | 'pdf' | 'text' | 'xlsx'
   renderMode?: PreviewRenderMode
   /** Tombstone set when a read/watch confirmed the file is gone. The tab stays
    *  open for the session showing an explicit "file no longer exists" state,
@@ -171,20 +171,47 @@ function isPdfFileTarget(target: PreviewTarget): boolean {
   }
 }
 
-/** Upgrade tabs persisted by builds that classified PDFs as generic binary.
- * Without this restore-time migration, an already-open PDF keeps taking the
- * obsolete raw-binary path after Desktop itself has been upgraded. */
+/** Upgrade tabs persisted by builds that classified Office files as generic binary. Like PDFs,
+ *  an already-open .docx/.xlsx tab keeps taking the obsolete raw-binary path without this. */
+function legacyOfficeKind(target: PreviewTarget): 'docx' | 'xlsx' | null {
+  if (target.kind !== 'file' || target.previewKind !== 'binary') {
+    return null
+  }
+
+  const probe = [target.path, target.source, target.url].find(value => typeof value === 'string' && value.length > 0)
+  const ext = probe ? fileExtension(probe) : ''
+
+  if (ext === '.docx') {
+    return 'docx'
+  }
+
+  return ext === '.xlsx' ? 'xlsx' : null
+}
+
+function upgradePersistedPreviewKind(target: PreviewTarget): PreviewTarget {
+  if (isPdfFileTarget(target) && target.previewKind === 'binary') {
+    return { ...target, previewKind: 'pdf' }
+  }
+
+  const officeKind = legacyOfficeKind(target)
+
+  return officeKind ? { ...target, previewKind: officeKind } : target
+}
+
+/** Upgrade tabs persisted by builds that classified PDFs (and now Office files) as generic binary.
+ * Without this restore-time migration, an already-open file keeps taking the obsolete raw-binary
+ * path after Desktop itself has been upgraded. */
 export function decodePreviewTabs(raw: string): PreviewTab[] {
   return parseTabList(JSON.parse(raw) as unknown)
 }
 
 function parseTabList(parsed: unknown): PreviewTab[] {
-  const pdfUpgraded = (Array.isArray(parsed) ? parsed.filter(isPreviewTab) : [])
-    .map(tab =>
-      isPdfFileTarget(tab.target) && tab.target.previewKind === 'binary'
-        ? { ...tab, target: { ...tab.target, previewKind: 'pdf' as const } }
-        : tab
-    )
+  const upgraded = (Array.isArray(parsed) ? parsed.filter(isPreviewTab) : [])
+    .map(tab => {
+      const target = upgradePersistedPreviewKind(tab.target)
+
+      return target === tab.target ? tab : { ...tab, target }
+    })
     // Drop tombstoned file tabs (a previous session confirmed the file is
     // gone). Keeping them would re-probe a known-dead path on every boot.
     .filter(tab => !tab.target.missing)
@@ -193,9 +220,7 @@ function parseTabList(parsed: unknown): PreviewTab[] {
   // recover one — keep them as workspace-pinned rather than dropping them or
   // dumping every stale tab into one chat. Ids are kept verbatim: a Browser's
   // minted id is how the pop-out window finds its tab (#119850).
-  return pdfUpgraded.map(tab =>
-    tab.sessionId !== undefined || tab.pinned !== undefined ? tab : { ...tab, pinned: true }
-  )
+  return upgraded.map(tab => (tab.sessionId !== undefined || tab.pinned !== undefined ? tab : { ...tab, pinned: true }))
 }
 
 /** The tabs a profile's rail is showing, keyed by profile. */

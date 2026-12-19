@@ -94,4 +94,28 @@ describe('persisted preview migration', () => {
 
     expect(restored?.target.previewKind).toBe('text')
   })
+
+  it.each([
+    ['/work/report.docx', 'docx'],
+    ['/work/book.xlsx', 'xlsx']
+  ] as const)('upgrades a persisted binary tab for %s to %s', (source, expected) => {
+    const [restored] = decodePreviewTabs(
+      JSON.stringify([
+        {
+          id: `file:file://${source}`,
+          target: {
+            binary: true,
+            kind: 'file',
+            label: source.split('/').pop(),
+            path: source,
+            previewKind: 'binary',
+            source,
+            url: `file://${source}`
+          }
+        }
+      ])
+    )
+
+    expect(restored?.target.previewKind).toBe(expected)
+  })
 })

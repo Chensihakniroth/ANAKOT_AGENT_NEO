@@ -53,6 +53,7 @@ describe('PreviewPane console state', () => {
   afterEach(() => {
     cleanup()
     globalThis.document.documentElement.removeAttribute('data-hermes-desktop-host')
+    globalThis.document.documentElement.removeAttribute('data-anakot-desktop-host')
     $previewTabs.set([])
     $rightRailActiveTabId.set(null)
     $connection.set(null)
@@ -1441,6 +1442,7 @@ describe('PreviewPane browser-hosted auto-refresh', () => {
   afterEach(() => {
     cleanup()
     globalThis.document.documentElement.removeAttribute('data-hermes-desktop-host')
+    globalThis.document.documentElement.removeAttribute('data-anakot-desktop-host')
     $connection.set(null)
     delete desktopWindow.anakotDesktop
     vi.unstubAllGlobals()

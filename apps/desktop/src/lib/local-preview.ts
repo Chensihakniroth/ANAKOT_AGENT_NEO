@@ -824,7 +824,9 @@ async function enrichPreviewTarget(target: PreviewTarget | null, scope?: Desktop
     !target ||
     target.kind !== 'file' ||
     target.previewKind === 'image' ||
-    target.previewKind === 'pdf'
+    target.previewKind === 'pdf' ||
+    target.previewKind === 'docx' ||
+    target.previewKind === 'xlsx'
   ) {
     return target
   }

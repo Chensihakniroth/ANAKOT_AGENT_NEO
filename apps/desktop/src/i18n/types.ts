@@ -3949,6 +3949,12 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
     truncated: string
     noInlineTitle: string
     noInlineBody: (mimeType: string) => string
+    officeSheets: string
+    officeEmptyDocument: string
+    officeEmptySheet: string
+    officeTruncated: string
+    officeReadFailedTitle: string
+    officeReadFailed: (label: string) => string
     edit: string
     editing: string
     unsavedChanges: string
