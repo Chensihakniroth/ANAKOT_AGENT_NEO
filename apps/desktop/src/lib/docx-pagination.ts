@@ -4,31 +4,34 @@ export interface BlockMetric {
   breakBefore?: boolean
   height: number
   keepWithNext?: boolean
-  /** A table's measured row heights: its rows may be split across pages. */
-  rows?: TableRows
+  /** Parts the block can break into: a table's rows, or a paragraph's lines. */
+  parts?: BlockParts
 }
 
-export interface TableRows {
-  /** Leading rows Word repeats on every page the table spans (`w:tblHeader`). */
-  headerRows: number
+export interface BlockParts {
+  /** Leading parts kept together on every page the block spans (`w:tblHeader` rows). */
+  headerParts: number
   heights: number[]
+  /** Word's widow/orphan floor: never leave fewer parts than this on either side of a break. */
+  minParts?: number
 }
 
-/** A table block that broke across pages: only rows `from`..`to` land on this page. */
-export interface TableSlice {
+/** A block that broke across pages: only parts `from`..`to` of it land on this page. */
+export interface BlockSlice {
   block: number
   from: number
   to: number
 }
 
-/** A page holds whole blocks by index, or the rows of a table that spans pages. */
-export type PageEntry = number | TableSlice
+/** A page holds whole blocks by index, or the parts of a block that spans pages. */
+export type PageEntry = number | BlockSlice
 
 /**
  * Split a document's blocks into pages the way a word processor would: fill a
  * page until the next block would not fit, and always honour a break the
  * document asks for. A block taller than a page keeps a page to itself; a table
- * taller than the space left breaks between rows and repeats its header rows.
+ * breaks between rows (repeating its header rows) and a paragraph breaks between
+ * lines, keeping Word's widow/orphan floor on both sides of the break.
  */
 export function paginateBlocks(metrics: BlockMetric[], contentHeight: number): PageEntry[][] {
   if (metrics.length === 0) {
@@ -53,24 +56,33 @@ export function paginateBlocks(metrics: BlockMetric[], contentHeight: number): P
     state.used = 0
   }
 
-  const placeTable = (index: number, table: TableRows) => {
-    const { headerRows, heights } = table
-    const headerHeight = heights.slice(0, headerRows).reduce((total, height) => total + Math.max(0, height), 0)
+  const placeParts = (index: number, parts: BlockParts) => {
+    const { headerParts, heights, minParts = 0 } = parts
+    const total = heights.length
+    const headerHeight = heights.slice(0, headerParts).reduce((sum, height) => sum + Math.max(0, height), 0)
+    const span = (from: number, to: number) =>
+      heights.slice(from, to).reduce((sum, height) => sum + Math.max(0, height), 0)
     let from = 0
 
-    while (from < heights.length) {
+    while (from < total) {
       // Word repeats the header rows on every page the table continues onto.
-      const repeatHeader = headerRows > 0 && from >= headerRows ? headerHeight : 0
+      const repeatHeader = headerParts > 0 && from >= headerParts ? headerHeight : 0
       const available = contentHeight - state.used - repeatHeader
-      const rowHeight = Math.max(0, heights[from] ?? 0)
+      let to = from
+      let taken = 0
 
-      if (available < rowHeight) {
+      while (to < total && taken + Math.max(0, heights[to] ?? 0) <= available) {
+        taken += Math.max(0, heights[to] ?? 0)
+        to += 1
+      }
+
+      if (to === from) {
         if (state.page.length > 0) {
           closePage()
           continue
         }
 
-        // A row taller than a page keeps a page of its own.
+        // A single part taller than a page keeps a page of its own.
         state.page.push({ block: index, from, to: from + 1 })
         pages.push(state.page)
         state.page = []
@@ -79,19 +91,23 @@ export function paginateBlocks(metrics: BlockMetric[], contentHeight: number): P
         continue
       }
 
-      let to = from
-      let taken = 0
+      if (to < total) {
+        // Widow/orphan floor: the page keeps at least `minParts`, and so does the next one.
+        if (total - to < minParts) {
+          to = Math.max(from, total - minParts)
+        }
 
-      while (to < heights.length && taken + Math.max(0, heights[to] ?? 0) <= available) {
-        taken += Math.max(0, heights[to] ?? 0)
-        to += 1
+        if (to - from < minParts && state.page.length > 0) {
+          closePage()
+          continue
+        }
       }
 
-      state.page.push(from === 0 && to === heights.length ? index : { block: index, from, to })
-      state.used += repeatHeader + taken
+      state.page.push(from === 0 && to === total ? index : { block: index, from, to })
+      state.used += repeatHeader + span(from, to)
       from = to
 
-      if (from < heights.length) {
+      if (from < total) {
         closePage()
       }
     }
@@ -100,10 +116,10 @@ export function paginateBlocks(metrics: BlockMetric[], contentHeight: number): P
   let index = 0
 
   while (index < metrics.length) {
-    const rows = metrics[index]?.rows
+    const parts = metrics[index]?.parts
 
-    if (rows && rows.heights.length > 1) {
-      placeTable(index, rows)
+    if (parts && parts.heights.length > 1) {
+      placeParts(index, parts)
       index += 1
       continue
     }
@@ -154,18 +170,18 @@ export function pageEntryHeight(entry: PageEntry, metric: BlockMetric | undefine
     return Math.max(0, metric?.height ?? 0)
   }
 
-  const heights = metric?.rows?.heights ?? []
-  const headerRows = metric?.rows?.headerRows ?? 0
+  const heights = metric?.parts?.heights ?? []
+  const headerParts = metric?.parts?.headerParts ?? 0
   let total = 0
 
-  if (entry.from >= headerRows) {
-    for (let row = 0; row < Math.min(headerRows, heights.length); row += 1) {
-      total += Math.max(0, heights[row] ?? 0)
+  if (entry.from >= headerParts) {
+    for (let part = 0; part < Math.min(headerParts, heights.length); part += 1) {
+      total += Math.max(0, heights[part] ?? 0)
     }
   }
 
-  for (let row = entry.from; row < entry.to; row += 1) {
-    total += Math.max(0, heights[row] ?? 0)
+  for (let part = entry.from; part < entry.to; part += 1) {
+    total += Math.max(0, heights[part] ?? 0)
   }
 
   return total

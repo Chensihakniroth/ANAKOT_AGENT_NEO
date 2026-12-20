@@ -330,6 +330,106 @@ function blockNode(block: DocxBlock): ReactNode {
   return block.kind === 'table' ? <DocxTable block={block} /> : <DocxParagraph block={block} />
 }
 
+/** Where a paragraph's line boxes sit inside its block, measured in CSS pixels. */
+interface ParagraphLines {
+  bottom: number
+  count: number
+  height: number
+  pitch: number
+  top: number
+}
+
+const LINE_HEIGHT_CACHE = new Map<string, number>()
+
+/** The height `line-height: normal` gives a font — the single-line height Word multiplies. */
+function probeLineHeight(style: CSSStyleDeclaration): number {
+  const key = `${style.fontFamily}|${style.fontSize}|${style.fontStyle}|${style.fontWeight}`
+  const cached = LINE_HEIGHT_CACHE.get(key)
+
+  if (cached !== undefined) {
+    return cached
+  }
+
+  const probe = document.createElement('div')
+  probe.textContent = 'x'
+  probe.style.cssText = 'position:absolute;left:-99999px;top:0;visibility:hidden;white-space:pre'
+  probe.style.fontFamily = style.fontFamily
+  probe.style.fontSize = style.fontSize
+  probe.style.fontStyle = style.fontStyle
+  probe.style.fontWeight = style.fontWeight
+  probe.style.lineHeight = 'normal'
+  document.body.appendChild(probe)
+  const height = probe.getBoundingClientRect().height
+  probe.remove()
+  LINE_HEIGHT_CACHE.set(key, height)
+
+  return height
+}
+
+/**
+ * A paragraph's lines as CSS pixels under a uniform line pitch. Returns nothing
+ * when the block is not a plain text paragraph (an inline image, mixed sizes), so
+ * the block is never sliced through content it cannot predict.
+ */
+function measureParagraphLines(wrapper: HTMLElement): ParagraphLines | undefined {
+  const paragraph = wrapper.firstElementChild as HTMLElement | null
+
+  if (!paragraph) {
+    return undefined
+  }
+
+  const style = getComputedStyle(paragraph)
+  const top = Number.parseFloat(style.marginTop) || 0
+  const bottom = Number.parseFloat(style.marginBottom) || 0
+  const height = wrapper.getBoundingClientRect().height
+  const content = height - top - bottom
+
+  if (!(content > 0)) {
+    return undefined
+  }
+
+  let pitch = Number.parseFloat(style.lineHeight)
+
+  if (!(pitch > 0)) {
+    pitch = probeLineHeight(style)
+  }
+
+  if (!(pitch > 0)) {
+    return undefined
+  }
+
+  const count = Math.round(content / pitch)
+
+  if (count < 2 || Math.abs(content - count * pitch) > 1.5) {
+    return undefined
+  }
+
+  return { bottom, count, height, pitch, top }
+}
+
+/** The lines `from`..`to` of a paragraph that broke across two pages. */
+function DocxParagraphSlice({
+  block,
+  from,
+  lines,
+  to
+}: {
+  block: OfficeParagraphBlock
+  from: number
+  lines: ParagraphLines
+  to: number
+}) {
+  // The first slice keeps the paragraph's own space before; the last keeps its space after.
+  const clipTop = from === 0 ? 0 : lines.top + from * lines.pitch
+  const clipBottom = to >= lines.count ? lines.height : lines.top + to * lines.pitch
+
+  return (
+    <div style={{ height: Math.max(0, clipBottom - clipTop), overflow: 'hidden' }}>
+      <div style={{ display: 'flow-root', marginTop: -clipTop }}>{blockNode(block)}</div>
+    </div>
+  )
+}
+
 /** One page sheet: its running band, the column of blocks that landed on it, its footer. */
 function DocxPage({
   blocks,
@@ -338,6 +438,7 @@ function DocxPage({
   entries,
   footer,
   header,
+  lines,
   page,
   sheet,
   total
@@ -348,6 +449,7 @@ function DocxPage({
   entries: PageEntry[]
   footer?: DocxSectionBand
   header?: DocxSectionBand
+  lines: Record<number, ParagraphLines>
   page: number
   sheet: { height: number; width: number }
   total: number
@@ -380,14 +482,15 @@ function DocxPage({
         >
           {entries.map((entry, entryIndex) => {
             const block = blocks[typeof entry === 'number' ? entry : entry.block]
-            const node =
-              typeof entry === 'number' || block?.kind !== 'table' ? (
-                block ? (
-                  blockNode(block)
-                ) : null
-              ) : (
-                <DocxTable block={block} from={entry.from} to={entry.to} />
-              )
+            const slice = typeof entry === 'number' ? undefined : entry
+            const sliceLines = slice ? lines[slice.block] : undefined
+            let node: ReactNode = block ? blockNode(block) : null
+
+            if (slice && block?.kind === 'table') {
+              node = <DocxTable block={block} from={slice.from} to={slice.to} />
+            } else if (slice && block?.kind === 'paragraph' && sliceLines) {
+              node = <DocxParagraphSlice block={block} from={slice.from} lines={sliceLines} to={slice.to} />
+            }
 
             return (
               <div key={entryIndex} style={{ display: 'flow-root' }}>
@@ -445,9 +548,15 @@ function DocxPages({ model }: { model: DocxPreviewModel }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const measureRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(MIN_PAGE_SCALE)
-  const [layout, setLayout] = useState<{ contentHeights: number[]; model: DocxPreviewModel; pages: PageEntry[][] }>()
+  const [layout, setLayout] = useState<{
+    contentHeights: number[]
+    lineMetrics: Record<number, ParagraphLines>
+    model: DocxPreviewModel
+    pages: PageEntry[][]
+  }>()
   const pages = layout?.model === model ? layout.pages : undefined
   const contentHeights = layout?.model === model ? layout.contentHeights : undefined
+  const lineMetrics = layout?.model === model ? layout.lineMetrics : undefined
   const pageStyle: CSSProperties = {
     color: model.defaultColor ?? '#000000',
     fontFamily: fontStack(model.defaultFont),
@@ -482,6 +591,7 @@ function DocxPages({ model }: { model: DocxPreviewModel }) {
       return
     }
 
+    const lineMetrics: Record<number, ParagraphLines> = {}
     const measured: BlockMetric[] = model.blocks.map((block, index) => {
       const element = surface.children[index] as HTMLElement | undefined
       const metric: BlockMetric = {
@@ -496,7 +606,21 @@ function DocxPages({ model }: { model: DocxPreviewModel }) {
         const heights = [...element.querySelectorAll('tbody > tr')].map(row => row.getBoundingClientRect().height)
 
         if (heights.length > 1) {
-          metric.rows = { headerRows: block.headerRows ?? 0, heights }
+          metric.parts = { headerParts: block.headerRows ?? 0, heights }
+        }
+      }
+
+      if (block.kind === 'paragraph' && element && !block.level) {
+        const lines = measureParagraphLines(element)
+
+        if (lines) {
+          lineMetrics[index] = lines
+
+          // Word breaks a paragraph between lines, keeping at least two on each side.
+          const heights = Array.from({ length: lines.count }, () => lines.pitch)
+          heights[0] = (heights[0] ?? 0) + lines.top
+          heights[lines.count - 1] = (heights[lines.count - 1] ?? 0) + lines.bottom
+          metric.parts = { headerParts: 0, heights, minParts: 2 }
         }
       }
 
@@ -511,7 +635,7 @@ function DocxPages({ model }: { model: DocxPreviewModel }) {
       )
     )
 
-    setLayout({ contentHeights, model, pages })
+    setLayout({ contentHeights, lineMetrics, model, pages })
   }, [content.height, model])
 
   const total = pages?.length ?? 1
@@ -530,6 +654,7 @@ function DocxPages({ model }: { model: DocxPreviewModel }) {
                 footer={index === 0 && model.titlePage ? model.firstPage?.footer : model.footer}
                 header={index === 0 && model.titlePage ? model.firstPage?.header : model.header}
                 key={index}
+                lines={lineMetrics ?? {}}
                 page={index + 1}
                 sheet={sheet}
                 total={total}
