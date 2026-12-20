@@ -90,7 +90,7 @@ describe('parseOfficeDocument docx', () => {
 
     expect(model.kind).toBe('docx')
     expect(model.truncated).toBe(false)
-    expect(model.blocks.map(block => block.kind)).toEqual(['paragraph', 'paragraph', 'paragraph', 'table'])
+    expect(model.blocks.map(block => block.kind)).toEqual(['paragraph', 'paragraph', 'paragraph', 'paragraph', 'table'])
 
     const heading = model.blocks[0]
 
@@ -120,7 +120,15 @@ describe('parseOfficeDocument docx', () => {
 
     expect(list.list).toBe(true)
 
-    const table = model.blocks[3]
+    const blank = model.blocks[3]
+
+    if (blank.kind !== 'paragraph') {
+      throw new Error('expected empty paragraph')
+    }
+
+    expect(blank.runs).toEqual([])
+
+    const table = model.blocks[4]
 
     if (table.kind !== 'table') {
       throw new Error('expected table block')
@@ -290,7 +298,9 @@ describe('parseOfficeDocument docx formatting', () => {
     const model = parseOfficeDocument('docx', styledDocxBytes()) as DocxPreviewModel
 
     expect(model.page).toEqual({
+      footerDistancePt: 36,
       heightPt: 841.7,
+      headerDistancePt: 36,
       marginBottomPt: 43.2,
       marginLeftPt: 51.85,
       marginRightPt: 51.85,
@@ -485,5 +495,46 @@ describe('parseOfficeDocument xlsx hidden rows and columns', () => {
 
     // width 10 → 10*7+5 = 75; width 30 → 215. The hidden column's 20 is gone.
     expect(sheet.columnWidths).toEqual([75, 215])
+  })
+})
+
+describe('parseOfficeDocument docx numbering, breaks and footer', () => {
+  const numberedBytes = () =>
+    zipSync({
+      'word/_rels/document.xml.rels': strToU8(`<Relationships xmlns="${PACKAGE_REL_NS}">
+  <Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>
+</Relationships>`),
+      'word/document.xml': strToU8(`<w:document xmlns:w="${WORD_NS}" xmlns:r="${REL_NS}"><w:body>
+  <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>First</w:t></w:r></w:p>
+  <w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>Second</w:t></w:r></w:p>
+  <w:p><w:r><w:t>Before break</w:t></w:r><w:r><w:br w:type="page"/></w:r></w:p>
+  <w:p><w:r><w:lastRenderedPageBreak/><w:t>Fresh page</w:t></w:r></w:p>
+  <w:sectPr><w:footerReference w:type="default" r:id="rId9"/></w:sectPr>
+</w:body></w:document>`),
+      'word/footer1.xml': strToU8(`<w:ftr xmlns:w="${WORD_NS}"><w:p>
+  <w:r><w:t xml:space="preserve">Page </w:t></w:r>
+  <w:r><w:fldChar w:fldCharType="begin"/><w:instrText> PAGE </w:instrText><w:fldChar w:fldCharType="separate"/><w:t>1</w:t><w:fldChar w:fldCharType="end"/></w:r>
+</w:p></w:ftr>`),
+      'word/numbering.xml': strToU8(`<w:numbering xmlns:w="${WORD_NS}">
+  <w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum>
+  <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+</w:numbering>`)
+    })
+
+  it('numbers a list the way Word does and follows its page breaks', () => {
+    const model = parseOfficeDocument('docx', numberedBytes()) as DocxPreviewModel
+    const paragraphs = model.blocks.filter(block => block.kind === 'paragraph')
+
+    expect(paragraphs.map(block => block.listMarker)).toEqual(['1.', '2.', undefined, undefined])
+    expect(paragraphs[2]?.pageBreakAfter).toBe(true)
+    expect(paragraphs[2]?.runs.map(run => run.text).join('')).toBe('Before break')
+    expect(paragraphs[3]?.pageBreakBefore).toBe(true)
+  })
+
+  it('keeps the running footer with its page-number field live', () => {
+    const model = parseOfficeDocument('docx', numberedBytes()) as DocxPreviewModel
+    const footerRuns = model.footer?.blocks.flatMap(block => (block.kind === 'paragraph' ? block.runs : [])) ?? []
+
+    expect(footerRuns.map(run => run.field ?? run.text)).toEqual(['Page ', 'page'])
   })
 })

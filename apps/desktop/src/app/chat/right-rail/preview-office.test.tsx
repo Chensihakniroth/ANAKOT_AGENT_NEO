@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { writeClipboardText } from '@/lib/clipboard'
 import type { DocxPreviewModel, XlsxPreviewModel } from '@/lib/office-preview'
 
-import { DocxPreview, OfficePreview, XlsxPreview } from './preview-office'
+import { DocxPreview } from './docx-preview'
+import { OfficePreview, XlsxPreview } from './preview-office'
 
 vi.mock('@/lib/clipboard', () => ({ writeClipboardText: vi.fn(async () => undefined) }))
 
@@ -59,6 +60,46 @@ describe('DocxPreview', () => {
     expect(screen.getByText('First item')).toBeTruthy()
     expect(screen.getByText('North')).toBeTruthy()
     expect(container.querySelectorAll('table tr')).toHaveLength(2)
+  })
+
+  it('lays the document out as pages with a live page number in the footer', () => {
+    const { container } = render(
+      <DocxPreview
+        model={{
+          ...DOCX_MODEL,
+          footer: {
+            blocks: [
+              {
+                kind: 'paragraph',
+                runs: [
+                  { text: 'Page ' },
+                  { field: 'page', text: '' },
+                  { text: ' of ' },
+                  { field: 'totalPages', text: '' }
+                ]
+              }
+            ]
+          }
+        }}
+      />
+    )
+
+    // The footer's runs are separate spans; read the line they form.
+    expect(screen.getByText(/^Page$/).parentElement?.textContent).toBe('Page 1 of 1')
+    // The footer sits on a page sheet (white, shadowed) of its own.
+    expect(screen.getByText(/^Page$/).closest('div[class*="shadow-sm"]')).not.toBeNull()
+  })
+
+  it('re-lays out the newly opened document instead of reusing the previous page map', async () => {
+    const { rerender } = render(<DocxPreview model={DOCX_MODEL} />)
+    const next: DocxPreviewModel = {
+      ...DOCX_MODEL,
+      blocks: [...DOCX_MODEL.blocks, { kind: 'paragraph', runs: [{ text: 'New document tail' }] }]
+    }
+
+    rerender(<DocxPreview model={next} />)
+
+    expect(await screen.findByText('New document tail')).toBeTruthy()
   })
 
   it('says so when the document has no visible text', () => {

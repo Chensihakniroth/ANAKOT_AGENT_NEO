@@ -1,23 +1,19 @@
-import { type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode, useState } from 'react'
+import { type CSSProperties, type MouseEvent as ReactMouseEvent, useState } from 'react'
 
 import { useI18n } from '@/i18n'
 import {
-  type DocxPreviewModel,
   officeColumnLabel,
-  type OfficeParagraphBlock,
   type OfficePreviewModel,
-  type OfficeTableBlock,
-  type OfficeTextRun,
   type XlsxCell,
   type XlsxPreviewModel,
   type XlsxSheet
 } from '@/lib/office-preview'
 import { cn } from '@/lib/utils'
 
+import { DocxPreview, OfficeEmpty } from './docx-preview'
 import { useXlsxSelection } from './xlsx-selection'
 
 const FONT_FALLBACK = 'Carlito, Calibri, "Segoe UI", Arial, sans-serif'
-const PAGE_WIDTH_PT = 595
 const GRID_LINE = '#e0e0e0'
 const STRONG_LINE = '#3f3f3f'
 const HEADER_BG = '#f3f3f3'
@@ -31,208 +27,6 @@ const ZOOM_DEFAULT_INDEX = 2
 
 function fontStack(font: string | undefined): string {
   return font ? `"${font}", ${FONT_FALLBACK}` : FONT_FALLBACK
-}
-
-function OfficeEmpty({ title }: { title: string }) {
-  return (
-    <div className="grid h-full place-items-center px-8 py-10 text-center text-xs text-muted-foreground">{title}</div>
-  )
-}
-
-function Runs({ runs }: { runs: OfficeTextRun[] }) {
-  return (
-    <>
-      {runs.map((run, index) => (
-        <Run key={index} run={run} />
-      ))}
-    </>
-  )
-}
-
-function Run({ run }: { run: OfficeTextRun }) {
-  if (run.image) {
-    const image: CSSProperties = {
-      display: 'inline-block',
-      height: 'auto',
-      maxWidth: '100%',
-      ...(run.image.widthPx ? { width: run.image.widthPx } : {})
-    }
-
-    return <img alt={run.image.alt ?? ''} draggable={false} src={run.image.src} style={image} />
-  }
-
-  const style: CSSProperties = {
-    ...(run.highlight ? { backgroundColor: run.highlight } : {}),
-    ...(run.color ? { color: run.color } : {}),
-    ...(run.font ? { fontFamily: fontStack(run.font) } : {}),
-    ...(run.sizePt ? { fontSize: `${run.sizePt}pt` } : {}),
-    ...(run.vertAlign === 'super' ? { verticalAlign: 'super' } : {}),
-    ...(run.vertAlign === 'sub' ? { verticalAlign: 'sub' } : {})
-  }
-
-  let node: ReactNode = run.text
-
-  if (run.strike) {
-    node = <s>{node}</s>
-  }
-
-  if (run.underline) {
-    node = <u>{node}</u>
-  }
-
-  if (run.italic) {
-    node = <em>{node}</em>
-  }
-
-  if (run.bold) {
-    node = <strong className="font-semibold">{node}</strong>
-  }
-
-  return <span style={style}>{node}</span>
-}
-
-/** Word paragraph properties as CSS: spacing, alignment, indents — the layout users recognise. */
-function paragraphStyle(block: OfficeParagraphBlock): CSSProperties {
-  return {
-    ...(block.align ? { textAlign: block.align } : {}),
-    ...(block.spaceBeforePt !== undefined ? { marginTop: `${block.spaceBeforePt}pt` } : {}),
-    ...(block.spaceAfterPt !== undefined ? { marginBottom: `${block.spaceAfterPt}pt` } : {}),
-    ...(block.lineHeight ? { lineHeight: block.lineHeight } : {}),
-    ...(block.indentLeftPt !== undefined ? { paddingLeft: `${block.indentLeftPt}pt` } : {}),
-    ...(block.firstLinePt ? { textIndent: `${block.firstLinePt}pt` } : {}),
-    ...(block.shading ? { backgroundColor: block.shading } : {}),
-    overflowWrap: 'break-word',
-    whiteSpace: 'pre-wrap'
-  }
-}
-
-function DocxParagraph({ block }: { block: OfficeParagraphBlock }) {
-  const style = paragraphStyle(block)
-
-  if (block.list) {
-    return (
-      <div className="flex gap-[0.4em]" style={style}>
-        <span aria-hidden className="shrink-0">
-          •
-        </span>
-        <div className="min-w-0 flex-1">
-          <Runs runs={block.runs} />
-        </div>
-      </div>
-    )
-  }
-
-  if (block.level) {
-    const Heading = `h${block.level}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
-
-    return (
-      <Heading className="m-0 font-normal" style={style}>
-        <Runs runs={block.runs} />
-      </Heading>
-    )
-  }
-
-  return (
-    <p className="m-0" style={style}>
-      <Runs runs={block.runs} />
-    </p>
-  )
-}
-
-function DocxTable({ block }: { block: OfficeTableBlock }) {
-  const padding = block.padding
-  const bordered = block.bordered ? `1px solid #20221F` : undefined
-
-  return (
-    <table
-      className="text-left"
-      style={{
-        borderCollapse: 'collapse',
-        ...(block.align === 'center' ? { marginLeft: 'auto', marginRight: 'auto' } : {}),
-        tableLayout: block.columnWidthsPt?.length ? 'fixed' : 'auto',
-        ...(block.columnWidthsPt?.length ? {} : { width: '100%' })
-      }}
-    >
-      {block.columnWidthsPt?.length ? (
-        <colgroup>
-          {block.columnWidthsPt.map((width, index) => (
-            <col key={index} style={{ width: `${width}pt` }} />
-          ))}
-        </colgroup>
-      ) : null}
-      <tbody>
-        {block.rows.map((row, rowIndex) => (
-          <tr key={rowIndex}>
-            {row.map((cell, cellIndex) => {
-              const cellPadding = cell.padding ?? padding
-
-              return (
-                <td
-                  colSpan={cell.colSpan}
-                  key={cellIndex}
-                  rowSpan={cell.rowSpan}
-                  style={{
-                    border: bordered,
-                    ...(cell.shading ? { backgroundColor: cell.shading } : {}),
-                    ...(cellPadding
-                      ? {
-                          paddingBottom: `${cellPadding.bottomPt}pt`,
-                          paddingLeft: `${cellPadding.leftPt}pt`,
-                          paddingRight: `${cellPadding.rightPt}pt`,
-                          paddingTop: `${cellPadding.topPt}pt`
-                        }
-                      : { padding: '0 5.4pt' }),
-                    ...(cell.align ? { textAlign: cell.align } : {}),
-                    verticalAlign: 'top'
-                  }}
-                >
-                  <Runs runs={cell.runs} />
-                </td>
-              )
-            })}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
-}
-
-/** Word (.docx) documents: the real page box, its fonts, spacing, tables and embedded pictures. */
-export function DocxPreview({ model }: { model: DocxPreviewModel }) {
-  const { t } = useI18n()
-
-  if (model.blocks.length === 0) {
-    return <OfficeEmpty title={t.preview.officeEmptyDocument} />
-  }
-
-  const page = model.page
-  const pageWidth = page?.widthPt ?? PAGE_WIDTH_PT
-  const percent = (value: number) => `${Math.round((value / pageWidth) * 1000) / 10}%`
-
-  return (
-    <div className="h-full overflow-auto bg-neutral-200/70 px-2 py-4 dark:bg-neutral-900">
-      <article
-        className="mx-auto w-full bg-white text-black shadow-sm ring-1 ring-black/10"
-        style={{
-          color: model.defaultColor ?? '#000000',
-          fontFamily: fontStack(model.defaultFont),
-          fontSize: `${model.defaultSizePt ?? 11}pt`,
-          lineHeight: 1.15,
-          maxWidth: `${pageWidth}pt`,
-          paddingBottom: `${page?.marginBottomPt ?? 72}pt`,
-          // Scale the margins with a narrow pane, but never past Word's own size.
-          paddingLeft: `min(${percent(page?.marginLeftPt ?? 72)}, ${page?.marginLeftPt ?? 72}pt)`,
-          paddingRight: `min(${percent(page?.marginRightPt ?? 72)}, ${page?.marginRightPt ?? 72}pt)`,
-          paddingTop: `${page?.marginTopPt ?? 72}pt`
-        }}
-      >
-        {model.blocks.map((block, index) =>
-          block.kind === 'table' ? <DocxTable block={block} key={index} /> : <DocxParagraph block={block} key={index} />
-        )}
-        {model.truncated && <p className="mt-4 text-xs text-neutral-500">{t.preview.officeTruncated}</p>}
-      </article>
-    </div>
-  )
 }
 
 function stickyStyle(

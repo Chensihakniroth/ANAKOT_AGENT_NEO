@@ -1,0 +1,436 @@
+import {
+  createContext,
+  type CSSProperties,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState
+} from 'react'
+
+import { useI18n } from '@/i18n'
+import { paginateBlocks } from '@/lib/docx-pagination'
+import type {
+  DocxBlock,
+  DocxPreviewModel,
+  DocxSectionBand,
+  OfficePageGeometry,
+  OfficeParagraphBlock,
+  OfficeTableBlock,
+  OfficeTextRun
+} from '@/lib/office-preview'
+
+const FONT_FALLBACK = 'Carlito, Calibri, "Segoe UI", Arial, sans-serif'
+const DEFAULT_PAGE: OfficePageGeometry = {
+  heightPt: 842,
+  marginBottomPt: 72,
+  marginLeftPt: 72,
+  marginRightPt: 72,
+  marginTopPt: 72,
+  widthPt: 595
+}
+/** Word's unit (pt) to CSS pixels; page boxes and type sizes both use it. */
+const PT_TO_PX = 96 / 72
+const PAGE_GAP_PX = 16
+const MIN_PAGE_SCALE = 0.3
+
+/** What page a block is being drawn on, so page-number fields can read live values. */
+const PageContext = createContext({ page: 1, total: 1 })
+
+function fontStack(font: string | undefined): string {
+  return font ? `"${font}", ${FONT_FALLBACK}` : FONT_FALLBACK
+}
+
+export function OfficeEmpty({ title }: { title: string }) {
+  return (
+    <div className="grid h-full place-items-center px-8 py-10 text-center text-xs text-muted-foreground">{title}</div>
+  )
+}
+
+function Runs({ runs }: { runs: OfficeTextRun[] }) {
+  return (
+    <>
+      {runs.map((run, index) => (
+        <Run key={index} run={run} />
+      ))}
+    </>
+  )
+}
+
+function Run({ run }: { run: OfficeTextRun }) {
+  const { page, total } = useContext(PageContext)
+
+  if (run.field) {
+    return <span>{run.field === 'page' ? page : total}</span>
+  }
+
+  if (run.image) {
+    const image: CSSProperties = {
+      display: 'inline-block',
+      maxWidth: '100%',
+      ...(run.image.widthPx ? { width: run.image.widthPx } : {}),
+      ...(run.image.heightPx ? { height: run.image.heightPx } : { height: 'auto' })
+    }
+
+    return <img alt={run.image.alt ?? ''} draggable={false} src={run.image.src} style={image} />
+  }
+
+  const style: CSSProperties = {
+    ...(run.highlight ? { backgroundColor: run.highlight } : {}),
+    ...(run.color ? { color: run.color } : {}),
+    ...(run.font ? { fontFamily: fontStack(run.font) } : {}),
+    ...(run.sizePt ? { fontSize: `${run.sizePt}pt` } : {}),
+    ...(run.vertAlign === 'super' ? { verticalAlign: 'super' } : {}),
+    ...(run.vertAlign === 'sub' ? { verticalAlign: 'sub' } : {})
+  }
+
+  let node: ReactNode = run.text
+
+  if (run.strike) {
+    node = <s>{node}</s>
+  }
+
+  if (run.underline) {
+    node = <u>{node}</u>
+  }
+
+  if (run.italic) {
+    node = <em>{node}</em>
+  }
+
+  if (run.bold) {
+    node = <strong className="font-semibold">{node}</strong>
+  }
+
+  return <span style={style}>{node}</span>
+}
+
+/** Word paragraph properties as CSS: spacing, alignment, indents — the layout users recognise. */
+function paragraphStyle(block: OfficeParagraphBlock): CSSProperties {
+  return {
+    ...(block.align ? { textAlign: block.align } : {}),
+    ...(block.spaceBeforePt !== undefined ? { marginTop: `${block.spaceBeforePt}pt` } : {}),
+    ...(block.spaceAfterPt !== undefined ? { marginBottom: `${block.spaceAfterPt}pt` } : {}),
+    ...(block.lineHeight ? { lineHeight: block.lineHeight } : {}),
+    ...(block.indentLeftPt !== undefined ? { paddingLeft: `${block.indentLeftPt}pt` } : {}),
+    ...(block.firstLinePt && !block.list ? { textIndent: `${block.firstLinePt}pt` } : {}),
+    ...(block.shading ? { backgroundColor: block.shading } : {}),
+    ...(block.borderTop ? { borderTop: block.borderTop } : {}),
+    ...(block.borderBottom ? { borderBottom: block.borderBottom } : {}),
+    overflowWrap: 'break-word',
+    whiteSpace: 'pre-wrap'
+  }
+}
+
+/** A bulleted/numbered paragraph: the marker Word would draw, hung outside the text. */
+function DocxListParagraph({ block }: { block: OfficeParagraphBlock }) {
+  const indent = block.indentLeftPt ?? 18
+  const hanging = block.firstLinePt && block.firstLinePt < 0 ? -block.firstLinePt : 18
+  const style = paragraphStyle({ ...block, firstLinePt: undefined, indentLeftPt: undefined })
+  const marker = block.listMarker ?? '•'
+
+  return (
+    <div style={style}>
+      <div style={{ display: 'flex', marginLeft: `${Math.max(0, indent - hanging)}pt` }}>
+        <span aria-hidden style={{ flex: '0 0 auto', width: `${hanging}pt` }}>
+          {marker}
+        </span>
+        <div style={{ flex: '1 1 auto', minWidth: 0 }}>
+          <Runs runs={block.runs} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function DocxParagraph({ block }: { block: OfficeParagraphBlock }) {
+  if (block.list) {
+    return <DocxListParagraph block={block} />
+  }
+
+  const style = paragraphStyle(block)
+
+  if (block.level) {
+    const Heading = `h${block.level}` as 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6'
+
+    return (
+      <Heading className="m-0 font-normal" style={style}>
+        <Runs runs={block.runs} />
+      </Heading>
+    )
+  }
+
+  return (
+    <p className="m-0" style={style}>
+      <Runs runs={block.runs} />
+    </p>
+  )
+}
+
+function DocxTable({ block }: { block: OfficeTableBlock }) {
+  const padding = block.padding
+  const bordered = block.bordered ? '1px solid #20221F' : undefined
+
+  return (
+    <table
+      className="text-left"
+      style={{
+        borderCollapse: 'collapse',
+        ...(block.align === 'center' ? { marginLeft: 'auto', marginRight: 'auto' } : {}),
+        tableLayout: block.columnWidthsPt?.length ? 'fixed' : 'auto',
+        ...(block.columnWidthsPt?.length ? {} : { width: '100%' })
+      }}
+    >
+      {block.columnWidthsPt?.length ? (
+        <colgroup>
+          {block.columnWidthsPt.map((width, index) => (
+            <col key={index} style={{ width: `${width}pt` }} />
+          ))}
+        </colgroup>
+      ) : null}
+      <tbody>
+        {block.rows.map((row, rowIndex) => (
+          <tr key={rowIndex}>
+            {row.map((cell, cellIndex) => {
+              const cellPadding = cell.padding ?? padding
+
+              return (
+                <td
+                  colSpan={cell.colSpan}
+                  key={cellIndex}
+                  rowSpan={cell.rowSpan}
+                  style={{
+                    border: bordered,
+                    ...(cell.shading ? { backgroundColor: cell.shading } : {}),
+                    ...(cellPadding
+                      ? {
+                          paddingBottom: `${cellPadding.bottomPt}pt`,
+                          paddingLeft: `${cellPadding.leftPt}pt`,
+                          paddingRight: `${cellPadding.rightPt}pt`,
+                          paddingTop: `${cellPadding.topPt}pt`
+                        }
+                      : { padding: '0 5.4pt' }),
+                    ...(cell.align ? { textAlign: cell.align } : {}),
+                    verticalAlign: 'top'
+                  }}
+                >
+                  <Runs runs={cell.runs} />
+                </td>
+              )
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function blockNode(block: DocxBlock): ReactNode {
+  return block.kind === 'table' ? <DocxTable block={block} /> : <DocxParagraph block={block} />
+}
+
+/** One page sheet: its running band, the column of blocks that landed on it, its footer. */
+function DocxPage({
+  blocks,
+  content,
+  contentHeight,
+  footer,
+  header,
+  indexes,
+  page,
+  sheet,
+  total
+}: {
+  blocks: DocxBlock[]
+  content: { footerDistance: number; headerDistance: number; height: number; left: number; top: number; width: number }
+  contentHeight: number
+  footer?: DocxSectionBand
+  header?: DocxSectionBand
+  indexes: number[]
+  page: number
+  sheet: { height: number; width: number }
+  total: number
+}) {
+  const pageContentHeight = Math.max(content.height, contentHeight)
+  const pageHeight = sheet.height + pageContentHeight - content.height
+
+  return (
+    <PageContext.Provider value={{ page, total }}>
+      <div
+        className="relative mb-4 overflow-hidden bg-white text-black shadow-sm ring-1 ring-black/10 last:mb-0"
+        style={{ height: pageHeight, marginBottom: PAGE_GAP_PX, width: sheet.width }}
+      >
+        {header ? (
+          <div style={{ left: content.left, position: 'absolute', top: content.headerDistance, width: content.width }}>
+            {header.blocks.map((block, index) => (
+              <div key={index}>{blockNode(block)}</div>
+            ))}
+          </div>
+        ) : null}
+        <div
+          style={{
+            height: pageContentHeight,
+            left: content.left,
+            overflow: 'hidden',
+            position: 'absolute',
+            top: content.top,
+            width: content.width
+          }}
+        >
+          {indexes.map(index => (
+            <div key={index} style={{ display: 'flow-root' }}>
+              {blocks[index] ? blockNode(blocks[index]) : null}
+            </div>
+          ))}
+        </div>
+        {footer ? (
+          <div
+            style={{
+              bottom: content.footerDistance,
+              left: content.left,
+              position: 'absolute',
+              width: content.width
+            }}
+          >
+            {footer.blocks.map((block, index) => (
+              <div key={index}>{blockNode(block)}</div>
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </PageContext.Provider>
+  )
+}
+
+/**
+ * Word documents as pages: the document's own page box, margins and running
+ * header/footer, with its blocks laid out at that width and split into pages.
+ */
+export function DocxPreview({ model }: { model: DocxPreviewModel }) {
+  const { t } = useI18n()
+
+  if (model.blocks.length === 0) {
+    return <OfficeEmpty title={t.preview.officeEmptyDocument} />
+  }
+
+  return <DocxPages model={model} />
+}
+
+function DocxPages({ model }: { model: DocxPreviewModel }) {
+  const { t } = useI18n()
+  const geometry = { ...DEFAULT_PAGE, ...model.page }
+  const sheet = { height: geometry.heightPt * PT_TO_PX, width: geometry.widthPt * PT_TO_PX }
+  const content = {
+    footerDistance: (geometry.footerDistancePt ?? 36) * PT_TO_PX,
+    headerDistance: (geometry.headerDistancePt ?? 36) * PT_TO_PX,
+    height: sheet.height - (geometry.marginTopPt + geometry.marginBottomPt) * PT_TO_PX,
+    left: geometry.marginLeftPt * PT_TO_PX,
+    top: geometry.marginTopPt * PT_TO_PX,
+    width: sheet.width - (geometry.marginLeftPt + geometry.marginRightPt) * PT_TO_PX
+  }
+
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const measureRef = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(MIN_PAGE_SCALE)
+  const [layout, setLayout] = useState<{ contentHeights: number[]; model: DocxPreviewModel; pages: number[][] }>()
+  const pages = layout?.model === model ? layout.pages : undefined
+  const contentHeights = layout?.model === model ? layout.contentHeights : undefined
+  const pageStyle: CSSProperties = {
+    color: model.defaultColor ?? '#000000',
+    fontFamily: fontStack(model.defaultFont),
+    fontSize: `${model.defaultSizePt ?? 11}pt`,
+    lineHeight: 1.15
+  }
+
+  // Fit the sheet into the pane; the document itself is always laid out at its
+  // natural width, so its pagination never depends on the pane.
+  useLayoutEffect(() => {
+    const element = scrollRef.current
+
+    if (!element) {
+      return
+    }
+
+    const fit = () => setScale(Math.min(1, Math.max(MIN_PAGE_SCALE, (element.clientWidth - 24) / sheet.width)))
+
+    fit()
+
+    const observer = new ResizeObserver(fit)
+    observer.observe(element)
+
+    return () => observer.disconnect()
+  }, [sheet.width])
+
+  useEffect(() => {
+    const surface = measureRef.current
+
+    if (!surface) {
+      return
+    }
+
+    const measured = model.blocks.map((block, index) => {
+      const element = surface.children[index] as HTMLElement | undefined
+
+      return {
+        breakAfter: block.kind === 'paragraph' ? block.pageBreakAfter : undefined,
+        breakBefore: block.kind === 'paragraph' ? block.pageBreakBefore : undefined,
+        height: element ? element.getBoundingClientRect().height : 0
+      }
+    })
+
+    const pages = paginateBlocks(measured, content.height)
+    const contentHeights = pages.map(indexes =>
+      indexes.reduce((height, index) => height + (measured[index]?.height ?? 0), 0)
+    )
+
+    setLayout({ contentHeights, model, pages })
+  }, [content.height, model])
+
+  const total = pages?.length ?? 1
+
+  return (
+    <div className="relative h-full overflow-auto bg-neutral-200/70 px-2 py-4 dark:bg-neutral-900" ref={scrollRef}>
+      {pages ? (
+        <div className="mx-auto" style={{ width: sheet.width, zoom: scale } as CSSProperties}>
+          <div style={pageStyle}>
+            {pages.map((indexes, index) => (
+              <DocxPage
+                blocks={model.blocks}
+                content={content}
+                contentHeight={contentHeights?.[index] ?? content.height}
+                footer={model.footer}
+                header={model.header}
+                indexes={indexes}
+                key={index}
+                page={index + 1}
+                sheet={sheet}
+                total={total}
+              />
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div className="grid h-full place-items-center text-xs text-muted-foreground">{t.preview.loading}</div>
+      )}
+      {model.truncated ? (
+        <p className="mt-2 text-center text-[11px] text-muted-foreground">{t.preview.officeTruncated}</p>
+      ) : null}
+      {/* Measured once at the page's natural width, then dropped from the DOM. */}
+      {pages ? null : (
+        <div
+          aria-hidden
+          className="pointer-events-none absolute opacity-0"
+          ref={measureRef}
+          style={{ ...pageStyle, left: -20000, top: 0, width: content.width }}
+        >
+          {model.blocks.map((block, index) => (
+            <div key={index} style={{ display: 'flow-root' }}>
+              {blockNode(block)}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

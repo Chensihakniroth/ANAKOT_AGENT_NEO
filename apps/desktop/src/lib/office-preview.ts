@@ -33,18 +33,26 @@ export interface OfficeImage {
 }
 
 export interface OfficeTextRun extends OfficeRunStyle {
+  /** A Word field the page renderer fills with the live value (page numbers). */
+  field?: 'page' | 'totalPages'
   image?: OfficeImage
   text: string
 }
 
 export interface OfficeParagraphBlock {
   align?: OfficeAlign
+  borderBottom?: string
+  borderTop?: string
   firstLinePt?: number
   indentLeftPt?: number
   kind: 'paragraph'
   level?: 1 | 2 | 3 | 4 | 5 | 6
   lineHeight?: number
   list?: boolean
+  /** The list number/bullet Word itself would draw at this position. */
+  listMarker?: string
+  pageBreakAfter?: boolean
+  pageBreakBefore?: boolean
   runs: OfficeTextRun[]
   shading?: string
   spaceAfterPt?: number
@@ -81,7 +89,9 @@ export type DocxBlock = OfficeParagraphBlock | OfficeTableBlock
 
 /** The page box from `w:sectPr`, in PostScript points (Word's own unit after twips). */
 export interface OfficePageGeometry {
+  footerDistancePt?: number
   heightPt: number
+  headerDistancePt?: number
   marginBottomPt: number
   marginLeftPt: number
   marginRightPt: number
@@ -89,11 +99,18 @@ export interface OfficePageGeometry {
   widthPt: number
 }
 
+/** A running header or footer repeated on every page of the section. */
+export interface DocxSectionBand {
+  blocks: DocxBlock[]
+}
+
 export interface DocxPreviewModel {
   blocks: DocxBlock[]
   defaultColor?: string
   defaultFont?: string
   defaultSizePt?: number
+  footer?: DocxSectionBand
+  header?: DocxSectionBand
   kind: 'docx'
   page?: OfficePageGeometry
   truncated: boolean
