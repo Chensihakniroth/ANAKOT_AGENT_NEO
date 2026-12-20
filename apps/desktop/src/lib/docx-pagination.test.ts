@@ -31,6 +31,31 @@ describe('paginateBlocks', () => {
     expect(paginateBlocks(blocks(10, 400, 10), 100)).toEqual([[0], [1], [2]])
   })
 
+  it('keeps a heading with the block it introduces instead of stranding it at the foot of a page', () => {
+    const metrics = [{ height: 60 }, { height: 20, keepWithNext: true }, { height: 40 }, { height: 20 }]
+
+    // 60 fits alone; the heading (20) plus its paragraph (40) do not, so both move down.
+    expect(paginateBlocks(metrics, 70)).toEqual([[0], [1, 2], [3]])
+  })
+
+  it('chains keepWithNext blocks and starts a new page after a break they carry', () => {
+    const metrics = [
+      { height: 30, keepWithNext: true },
+      { height: 30, keepWithNext: true },
+      { breakBefore: true, height: 30 },
+      { height: 30 }
+    ]
+
+    expect(paginateBlocks(metrics, 100)).toEqual([
+      [0, 1],
+      [2, 3]
+    ])
+  })
+
+  it('leaves no empty page when a break lands at the end of the document', () => {
+    expect(paginateBlocks([{ height: 10 }, { breakAfter: true, height: 10 }], 100)).toEqual([[0, 1]])
+  })
+
   it('falls back to one page when nothing could be measured', () => {
     expect(paginateBlocks(blocks(0, 0, 0), 100)).toEqual([[0, 1, 2]])
     expect(paginateBlocks(blocks(10), 0)).toEqual([[0]])

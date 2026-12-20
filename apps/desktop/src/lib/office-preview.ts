@@ -36,6 +36,7 @@ export interface OfficeTextRun extends OfficeRunStyle {
   /** A Word field the page renderer fills with the live value (page numbers). */
   field?: 'page' | 'totalPages'
   image?: OfficeImage
+  pageBreak?: boolean
   text: string
 }
 
@@ -43,6 +44,8 @@ export interface OfficeParagraphBlock {
   align?: OfficeAlign
   borderBottom?: string
   borderTop?: string
+  /** `w:contextualSpacing`: no space between paragraphs of the same style. */
+  contextualSpacing?: boolean
   firstLinePt?: number
   indentLeftPt?: number
   kind: 'paragraph'
@@ -51,12 +54,22 @@ export interface OfficeParagraphBlock {
   list?: boolean
   /** The list number/bullet Word itself would draw at this position. */
   listMarker?: string
+  keepWithNext?: boolean
   pageBreakAfter?: boolean
   pageBreakBefore?: boolean
   runs: OfficeTextRun[]
   shading?: string
   spaceAfterPt?: number
   spaceBeforePt?: number
+  /** The paragraph style this block came from, so neighbours of one style can share spacing rules. */
+  styleId?: string
+  /** Custom tab stops (`w:tabs`), in points from the content edge. */
+  tabStops?: OfficeTabStop[]
+}
+
+export interface OfficeTabStop {
+  align: 'center' | 'left' | 'right'
+  positionPt: number
 }
 
 export interface OfficeTablePadding {
@@ -68,12 +81,18 @@ export interface OfficeTablePadding {
 
 export interface OfficeTableCell {
   align?: OfficeAlign
+  borderBottom?: string
+  borderLeft?: string
+  borderRight?: string
+  borderTop?: string
+  blocks?: DocxBlock[]
   colSpan?: number
   padding?: OfficeTablePadding
   rowSpan?: number
   runs: OfficeTextRun[]
   shading?: string
   text: string
+  verticalAlign?: OfficeVerticalAlign
 }
 
 export interface OfficeTableBlock {
@@ -110,9 +129,12 @@ export interface DocxPreviewModel {
   defaultFont?: string
   defaultSizePt?: number
   footer?: DocxSectionBand
+  /** Bands Word shows on page 1 when the section sets `w:titlePg`. */
+  firstPage?: { footer?: DocxSectionBand; header?: DocxSectionBand }
   header?: DocxSectionBand
   kind: 'docx'
   page?: OfficePageGeometry
+  titlePage?: boolean
   truncated: boolean
 }
 

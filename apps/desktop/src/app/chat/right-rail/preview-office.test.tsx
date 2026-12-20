@@ -62,6 +62,77 @@ describe('DocxPreview', () => {
     expect(container.querySelectorAll('table tr')).toHaveLength(2)
   })
 
+  it('preserves styled paragraphs and nested tables inside Word table cells', () => {
+    const model: DocxPreviewModel = {
+      blocks: [
+        {
+          kind: 'table',
+          rows: [
+            [
+              {
+                blocks: [
+                  { kind: 'paragraph', runs: [{ italic: true, text: 'Cell paragraph' }] },
+                  {
+                    kind: 'table',
+                    rows: [[{ runs: [{ text: 'Nested cell' }], text: 'Nested cell' }]]
+                  }
+                ],
+                runs: [{ italic: true, text: 'Cell paragraph' }, { text: 'Nested cell' }],
+                text: 'Cell paragraph\nNested cell'
+              }
+            ]
+          ]
+        }
+      ],
+      kind: 'docx',
+      truncated: false
+    }
+    const { container } = render(<DocxPreview model={model} />)
+
+    expect(container.querySelector('td em')?.textContent).toBe('Cell paragraph')
+    expect(container.querySelector('td table td')?.textContent).toBe('Nested cell')
+  })
+
+  it('aligns a running header on its tab stops instead of a default tab', () => {
+    const model: DocxPreviewModel = {
+      blocks: [
+        {
+          kind: 'paragraph',
+          runs: [{ text: 'Linux Administration I' }, { text: '\t' }, { text: 'Midterm report' }],
+          tabStops: [{ align: 'right', positionPt: 491.75 }]
+        }
+      ],
+      kind: 'docx',
+      truncated: false
+    }
+    render(<DocxPreview model={model} />)
+
+    const trailing = screen.getByText('Midterm report').parentElement
+
+    expect(trailing?.style.textAlign).toBe('right')
+    expect(trailing?.style.flex).toBe('1 1 auto')
+    expect(screen.getByText('Linux Administration I').parentElement?.style.flex).toBe('0 0 auto')
+  })
+
+  it('preserves image proportions when the available cell width constrains the image', () => {
+    const model: DocxPreviewModel = {
+      blocks: [
+        {
+          kind: 'paragraph',
+          runs: [{ image: { heightPx: 100, src: 'data:image/png;base64,AA==', widthPx: 200 }, text: '' }]
+        }
+      ],
+      kind: 'docx',
+      truncated: false
+    }
+    const { container } = render(<DocxPreview model={model} />)
+    const image = container.querySelector('img')
+
+    expect(image?.style.width).toBe('200px')
+    expect(image?.style.height).toBe('auto')
+    expect(image?.style.maxWidth).toBe('100%')
+  })
+
   it('lays the document out as pages with a live page number in the footer', () => {
     const { container } = render(
       <DocxPreview

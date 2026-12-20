@@ -11,6 +11,7 @@ import type {
   OfficeTableBlock,
   OfficeTableCell,
   OfficeTablePadding,
+  OfficeTabStop,
   OfficeTextRun
 } from './office-preview'
 import { OFFICE_PREVIEW_MAX_BLOCKS } from './office-preview-limits'
@@ -78,16 +79,20 @@ interface DocxParagraphProps {
   align?: OfficeAlign
   borderBottom?: string
   borderTop?: string
+  contextualSpacing?: boolean
   firstLinePt?: number
   ilvl?: number
   indentLeftPt?: number
+  keepWithNext?: boolean
   lineHeight?: number
   list?: boolean
   numId?: string
+  pageBreakAfter?: boolean
   pageBreakBefore?: boolean
   shading?: string
   spaceAfterPt?: number
   spaceBeforePt?: number
+  tabStops?: OfficeTabStop[]
 }
 
 interface DocxStyleDef {
@@ -187,31 +192,56 @@ function docxParagraphProps(pPr: Element): DocxParagraphProps {
   docxParagraphBorders(pPr, props)
   docxParagraphNumberingProps(pPr, props)
 
+  if (childElements(pPr, 'keepNext').length > 0) {
+    props.keepWithNext = true
+  }
+
   if (childElements(pPr, 'pageBreakBefore').length > 0) {
     props.pageBreakBefore = true
+  }
+
+  if (childElements(pPr, 'pageBreakAfter').length > 0) {
+    props.pageBreakAfter = true
+  }
+
+  if (childElements(pPr, 'contextualSpacing').length > 0) {
+    props.contextualSpacing = true
+  }
+
+  const tabStops = docxTabStops(pPr)
+
+  if (tabStops.length > 0) {
+    props.tabStops = tabStops
   }
 
   return props
 }
 
-function docxParagraphBorders(pPr: Element, props: DocxParagraphProps): void {
-  const borders = childElements(pPr, 'pBdr')[0]
-  const border = (edge: 'bottom' | 'top'): string | undefined => {
-    const element = childElements(borders, edge)[0]
-    const value = attr(element, 'val')
+function docxTabStops(pPr: Element): OfficeTabStop[] {
+  const tabs = childElements(childElements(pPr, 'tabs')[0], 'tab')
+  const stops: OfficeTabStop[] = []
 
-    if (!element || !value || value === 'nil' || value === 'none') {
-      return undefined
+  for (const tab of tabs) {
+    const position = twipsToPt(attr(tab, 'pos'))
+    const value = attr(tab, 'val') ?? 'left'
+
+    if (position === undefined || value === 'bar' || value === 'clear' || value === 'none') {
+      continue
     }
 
-    const size = Number(attr(element, 'sz'))
-    const color = hexColor(attr(element, 'color')) ?? '#000000'
-    const width = Number.isFinite(size) && size > 0 ? size / 8 : 0.75
-
-    return `${width}pt solid ${color}`
+    stops.push({
+      align: value === 'right' ? 'right' : value === 'center' ? 'center' : 'left',
+      positionPt: position
+    })
   }
-  const top = border('top')
-  const bottom = border('bottom')
+
+  return stops.sort((left, right) => left.positionPt - right.positionPt)
+}
+
+function docxParagraphBorders(pPr: Element, props: DocxParagraphProps): void {
+  const borders = childElements(pPr, 'pBdr')[0]
+  const top = docxBorderStyle(childElements(borders, 'top')[0])
+  const bottom = docxBorderStyle(childElements(borders, 'bottom')[0])
 
   if (top) {
     props.borderTop = top
@@ -220,6 +250,21 @@ function docxParagraphBorders(pPr: Element, props: DocxParagraphProps): void {
   if (bottom) {
     props.borderBottom = bottom
   }
+}
+
+/** One `w:*` border element (`val`, `sz` in eighths of a point, `color`) as a CSS border. */
+function docxBorderStyle(element: Element | undefined): string | undefined {
+  const value = attr(element, 'val')
+
+  if (!element || !value || value === 'nil' || value === 'none') {
+    return undefined
+  }
+
+  const size = Number(attr(element, 'sz'))
+  const color = hexColor(attr(element, 'color')) ?? '#000000'
+  const width = Number.isFinite(size) && size > 0 ? size / 8 : 0.75
+
+  return `${width}pt solid ${color}`
 }
 
 function docxParagraphNumberingProps(pPr: Element, props: DocxParagraphProps): void {
@@ -465,6 +510,10 @@ export function parseDocx(bytes: Uint8Array): DocxPreviewModel {
 
   const { blocks, truncated } = docxBody(body, ctx)
   const bands = docxBands(body, ctx, files, relationships)
+  const firstPage = {
+    ...(bands.firstFooter ? { footer: bands.firstFooter } : {}),
+    ...(bands.firstHeader ? { header: bands.firstHeader } : {})
+  }
 
   return {
     blocks,
@@ -472,11 +521,21 @@ export function parseDocx(bytes: Uint8Array): DocxPreviewModel {
     defaultFont: styles.defaultRun.font,
     defaultSizePt: styles.defaultRun.sizePt,
     ...(bands.footer ? { footer: bands.footer } : {}),
+    ...(Object.keys(firstPage).length > 0 ? { firstPage } : {}),
     ...(bands.header ? { header: bands.header } : {}),
+    ...(bands.titlePage ? { titlePage: true } : {}),
     kind: 'docx',
     page: docxPageGeometry(body),
     truncated
   }
+}
+
+interface DocxBands {
+  firstFooter?: DocxSectionBand
+  firstHeader?: DocxSectionBand
+  footer?: DocxSectionBand
+  header?: DocxSectionBand
+  titlePage: boolean
 }
 
 /** The running header/footer of the last section, in Word's own block model. */
@@ -485,13 +544,13 @@ function docxBands(
   ctx: DocxContext,
   files: Record<string, Uint8Array>,
   relationships: Map<string, string>
-): { footer?: DocxSectionBand; header?: DocxSectionBand } {
+): DocxBands {
   const section = allElements(body, 'sectPr').at(-1)
 
-  const band = (kind: 'footer' | 'header'): DocxSectionBand | undefined => {
+  const band = (kind: 'footer' | 'header', type: 'default' | 'first'): DocxSectionBand | undefined => {
     const reference = childElements(section, `${kind}Reference`)
       .map(element => ({ id: attr(element, 'id'), type: attr(element, 'type') || 'default' }))
-      .find(entry => entry.type === 'default' && entry.id)
+      .find(entry => entry.type === type && entry.id)
 
     const target = reference?.id ? relationships.get(reference.id) : undefined
 
@@ -514,20 +573,24 @@ function docxBands(
 
     for (const child of childElements(root)) {
       if (child.localName === 'p') {
-        const block = docxParagraph(child, bandCtx)
-
-        if (block) {
-          blocks.push(block)
-        }
+        blocks.push(...docxParagraph(child, bandCtx))
       } else if (child.localName === 'tbl') {
         blocks.push(docxTable(child, bandCtx))
       }
     }
 
+    applyContextualSpacing(blocks)
+
     return blocks.length > 0 ? { blocks } : undefined
   }
 
-  return { footer: band('footer'), header: band('header') }
+  return {
+    firstFooter: band('footer', 'first'),
+    firstHeader: band('header', 'first'),
+    footer: band('footer', 'default'),
+    header: band('header', 'default'),
+    titlePage: childElements(section, 'titlePg').length > 0
+  }
 }
 
 function docxBody(body: Element, ctx: DocxContext): { blocks: DocxBlock[]; truncated: boolean } {
@@ -552,7 +615,9 @@ function docxBody(body: Element, ctx: DocxContext): { blocks: DocxBlock[]; trunc
     for (const child of childElements(container)) {
       switch (child.localName) {
         case 'p':
-          push(docxParagraph(child, ctx))
+          for (const block of docxParagraph(child, ctx)) {
+            push(block)
+          }
           break
         case 'tbl':
           push(docxTable(child, ctx))
@@ -576,10 +641,35 @@ function docxBody(body: Element, ctx: DocxContext): { blocks: DocxBlock[]; trunc
 
   visit(body)
 
+  applyContextualSpacing(blocks)
+
   return { blocks, truncated }
 }
 
-function docxParagraph(element: Element, ctx: DocxContext): OfficeParagraphBlock | null {
+/** Word drops the space between two paragraphs of one style when `w:contextualSpacing` is on. */
+function applyContextualSpacing(blocks: DocxBlock[]): void {
+  for (let index = 0; index < blocks.length - 1; index += 1) {
+    const current = blocks[index]
+    const next = blocks[index + 1]
+
+    if (current?.kind !== 'paragraph' || next?.kind !== 'paragraph') {
+      continue
+    }
+
+    if (!current.styleId || current.styleId !== next.styleId) {
+      continue
+    }
+
+    if (!current.contextualSpacing && !next.contextualSpacing) {
+      continue
+    }
+
+    current.spaceAfterPt = 0
+    next.spaceBeforePt = 0
+  }
+}
+
+function docxParagraph(element: Element, ctx: DocxContext): OfficeParagraphBlock[] {
   const pPr = childElements(element, 'pPr')[0]
   const styleId = attr(childElements(pPr, 'pStyle')[0], 'val')
   const style = styleId ? docxResolvedStyle(ctx.styles, styleId) : undefined
@@ -587,35 +677,100 @@ function docxParagraph(element: Element, ctx: DocxContext): OfficeParagraphBlock
   const merged: DocxParagraphProps = { ...ctx.styles.defaultParagraph, ...style?.p, ...own }
   const baseRun: OfficeRunStyle = { ...ctx.styles.defaultRun, ...style?.r }
   const runs = docxRuns(element, ctx, baseRun)
-
-  const block: OfficeParagraphBlock = { kind: 'paragraph', ...docxParagraphBlockProps(merged), runs }
   const level = style?.level ?? headingLevel(styleId)
+  const marker = merged.numId ? numberingMarker(ctx.numbering, merged.numId, merged.ilvl ?? 0) : undefined
 
-  if (level) {
-    block.level = level
-  }
+  return paragraphRunSegments(runs).map((segment, index, segments) => {
+    const props = { ...merged }
 
-  if (merged.numId) {
-    const marker = numberingMarker(ctx.numbering, merged.numId, merged.ilvl ?? 0)
+    if (index > 0) {
+      props.firstLinePt = undefined
+      props.spaceBeforePt = undefined
+    }
 
-    if (marker !== undefined) {
+    if (index < segments.length - 1) {
+      props.keepWithNext = undefined
+      props.spaceAfterPt = undefined
+    }
+
+    const block: OfficeParagraphBlock = {
+      kind: 'paragraph',
+      ...docxParagraphBlockProps(props),
+      runs: segment.runs
+    }
+
+    if (styleId) {
+      block.styleId = styleId
+    }
+
+    if (merged.contextualSpacing) {
+      block.contextualSpacing = true
+    }
+
+    if (level) {
+      block.level = level
+    }
+
+    if (index === 0 && marker !== undefined) {
       block.listMarker = marker
+    }
+
+    if (segment.breakBefore || (index === 0 && merged.pageBreakBefore)) {
+      block.pageBreakBefore = true
+    }
+
+    if (segment.breakAfter || (index === segments.length - 1 && merged.pageBreakAfter)) {
+      block.pageBreakAfter = true
+    }
+
+    return block
+  })
+}
+
+interface ParagraphRunSegment {
+  breakAfter: boolean
+  breakBefore: boolean
+  runs: OfficeTextRun[]
+}
+
+function paragraphRunSegments(runs: OfficeTextRun[]): ParagraphRunSegment[] {
+  const segments: ParagraphRunSegment[] = [{ breakAfter: false, breakBefore: false, runs: [] }]
+
+  for (const run of runs) {
+    const current = segments.at(-1)
+
+    if (!current) {
+      break
+    }
+
+    if (!run.pageBreak) {
+      current.runs.push(run)
+      continue
+    }
+
+    if (current.runs.length > 0) {
+      // A page break mid-paragraph splits it: the rest starts on a fresh page.
+      current.breakAfter = true
+      segments.push({ breakAfter: false, breakBefore: true, runs: [] })
+    } else if (segments.length === 1) {
+      current.breakBefore = true
     }
   }
 
-  // Word records where its last layout broke pages; honouring those keeps the
-  // preview's pagination close to the document's own.
-  const breaksBefore = own.pageBreakBefore === true || allElements(element, 'lastRenderedPageBreak').length > 0
+  const last = segments.at(-1)
 
-  if (breaksBefore) {
-    block.pageBreakBefore = true
+  if (last && segments.length > 1 && last.runs.length === 0) {
+    // A break at the very end of the paragraph only pushes the next block.
+    segments.pop()
+
+    const previous = segments.at(-1)
+
+    if (previous) {
+      previous.breakAfter = true
+    }
   }
 
-  if (allElements(element, 'br').some(br => attr(br, 'type') === 'page')) {
-    block.pageBreakAfter = true
-  }
-
-  return block
+  return segments
 }
 
 function docxParagraphBlockProps(props: DocxParagraphProps & { level?: number }) {
@@ -653,12 +808,20 @@ function docxParagraphBlockProps(props: DocxParagraphProps & { level?: number })
     out.list = true
   }
 
+  if (props.keepWithNext) {
+    out.keepWithNext = true
+  }
+
   if (props.borderTop) {
     out.borderTop = props.borderTop
   }
 
   if (props.borderBottom) {
     out.borderBottom = props.borderBottom
+  }
+
+  if (props.tabStops?.length) {
+    out.tabStops = props.tabStops
   }
 
   return out
@@ -914,10 +1077,16 @@ function docxRunOtherChild(child: Element, ctx: DocxContext, state: DocxRunOutpu
       break
     case 'br':
     case 'cr':
-      // A page break ends the page rather than adding a line inside it.
-      if (attr(child, 'type') !== 'page') {
+      if (attr(child, 'type') === 'page') {
+        flushDocxRunText(state, style)
+        state.out.push({ pageBreak: true, text: '' })
+      } else {
         state.text += '\n'
       }
+      break
+    case 'lastRenderedPageBreak':
+      flushDocxRunText(state, style)
+      state.out.push({ pageBreak: true, text: '' })
       break
     case 'noBreakHyphen':
       state.text += '-'
@@ -1180,35 +1349,59 @@ function docxTableCell(cell: Element, ctx: DocxContext, colSpan: number): Office
   const tcPr = childElements(cell, 'tcPr')[0]
   const shading = hexColor(attr(childElements(tcPr, 'shd')[0], 'fill'))
   const padding = docxTablePadding(childElements(tcPr, 'tcMar')[0])
-  const runs: OfficeTextRun[] = []
-  let align: OfficeAlign | undefined
+  const cellBorders = childElements(tcPr, 'tcBorders')[0]
+  const borderTop = docxBorderStyle(childElements(cellBorders, 'top')[0])
+  const borderBottom = docxBorderStyle(childElements(cellBorders, 'bottom')[0])
+  const borderLeft = docxBorderStyle(childElements(cellBorders, 'left')[0] ?? childElements(cellBorders, 'start')[0])
+  const borderRight = docxBorderStyle(childElements(cellBorders, 'right')[0] ?? childElements(cellBorders, 'end')[0])
+  const blocks: DocxBlock[] = []
 
-  for (const paragraph of childElements(cell, 'p')) {
-    const block = docxParagraph(paragraph, ctx)
-
-    if (!block) {
-      continue
+  for (const child of childElements(cell)) {
+    if (child.localName === 'p') {
+      blocks.push(...docxParagraph(child, ctx))
+    } else if (child.localName === 'tbl') {
+      blocks.push(docxTable(child, ctx))
     }
-
-    if (runs.length > 0) {
-      runs.push({ text: '\n' })
-    }
-
-    runs.push(...block.runs)
-    align = align ?? block.align
   }
 
-  const text = runs
-    .map(run => run.text)
-    .join('')
-    .replace(/\n+$/, '')
+  applyContextualSpacing(blocks)
+
+  const runs = blocks.flatMap(docxBlockRuns)
+  const align = blocks.find(
+    (block): block is OfficeParagraphBlock => block.kind === 'paragraph' && !!block.align
+  )?.align
+  const verticalAlignValue = attr(childElements(tcPr, 'vAlign')[0], 'val')
+  const verticalAlign = verticalAlignValue === 'center' ? 'middle' : verticalAlignValue === 'bottom' ? 'bottom' : 'top'
+  const text = blocks.map(docxBlockText).join('\n').replace(/\n+$/, '')
 
   return {
+    ...(borderBottom ? { borderBottom } : {}),
+    ...(borderLeft ? { borderLeft } : {}),
+    ...(borderRight ? { borderRight } : {}),
+    ...(borderTop ? { borderTop } : {}),
+    blocks,
     ...(align ? { align } : {}),
     ...(colSpan > 1 ? { colSpan } : {}),
     ...(padding ? { padding } : {}),
     runs,
     ...(shading ? { shading } : {}),
-    text
+    text,
+    verticalAlign
   }
+}
+
+function docxBlockRuns(block: DocxBlock): OfficeTextRun[] {
+  if (block.kind === 'paragraph') {
+    return block.runs
+  }
+
+  return block.rows.flatMap(row => row.flatMap(cell => cell.blocks?.flatMap(docxBlockRuns) ?? cell.runs))
+}
+
+function docxBlockText(block: DocxBlock): string {
+  if (block.kind === 'paragraph') {
+    return block.runs.map(run => run.text).join('')
+  }
+
+  return block.rows.map(row => row.map(cell => cell.text).join('\t')).join('\n')
 }

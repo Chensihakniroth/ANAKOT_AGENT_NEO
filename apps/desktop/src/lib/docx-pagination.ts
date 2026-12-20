@@ -3,6 +3,7 @@ export interface BlockMetric {
   breakAfter?: boolean
   breakBefore?: boolean
   height: number
+  keepWithNext?: boolean
 }
 
 /**
@@ -23,20 +24,47 @@ export function paginateBlocks(metrics: BlockMetric[], contentHeight: number): n
   const pages: number[][] = []
   let page: number[] = []
   let used = 0
+  let index = 0
 
-  metrics.forEach((metric, index) => {
-    const height = Math.max(0, metric.height)
-    const forced = metric.breakBefore === true || (index > 0 && metrics[index - 1]?.breakAfter === true)
+  while (index < metrics.length) {
+    const groupStart = index
+    const group: number[] = [index]
+    let groupHeight = Math.max(0, metrics[index]?.height ?? 0)
 
-    if (page.length > 0 && (forced || used + height > contentHeight)) {
+    while (metrics[index]?.keepWithNext && index + 1 < metrics.length) {
+      const next = metrics[index + 1]
+
+      if (next?.breakBefore || metrics[index]?.breakAfter) {
+        break
+      }
+
+      index += 1
+      group.push(index)
+      groupHeight += Math.max(0, next?.height ?? 0)
+    }
+
+    const forced =
+      metrics[groupStart]?.breakBefore === true || (groupStart > 0 && metrics[groupStart - 1]?.breakAfter === true)
+
+    if (page.length > 0 && (forced || used + groupHeight > contentHeight)) {
       pages.push(page)
       page = []
       used = 0
     }
 
-    page.push(index)
-    used += height
-  })
+    for (const blockIndex of group) {
+      page.push(blockIndex)
+      used += Math.max(0, metrics[blockIndex]?.height ?? 0)
+
+      if (metrics[blockIndex]?.breakAfter) {
+        pages.push(page)
+        page = []
+        used = 0
+      }
+    }
+
+    index += 1
+  }
 
   if (page.length > 0) {
     pages.push(page)

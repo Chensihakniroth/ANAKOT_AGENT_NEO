@@ -21,7 +21,7 @@ import type {
   OfficeTextRun
 } from '@/lib/office-preview'
 
-const FONT_FALLBACK = 'Carlito, Calibri, "Segoe UI", Arial, sans-serif'
+const FONT_FALLBACK = 'Calibri, Carlito, "Segoe UI", Arial, sans-serif'
 const DEFAULT_PAGE: OfficePageGeometry = {
   heightPt: 842,
   marginBottomPt: 72,
@@ -69,8 +69,11 @@ function Run({ run }: { run: OfficeTextRun }) {
     const image: CSSProperties = {
       display: 'inline-block',
       maxWidth: '100%',
-      ...(run.image.widthPx ? { width: run.image.widthPx } : {}),
-      ...(run.image.heightPx ? { height: run.image.heightPx } : { height: 'auto' })
+      ...(run.image.widthPx
+        ? { height: 'auto', width: run.image.widthPx }
+        : run.image.heightPx
+          ? { height: run.image.heightPx, width: 'auto' }
+          : { height: 'auto', width: 'auto' })
     }
 
     return <img alt={run.image.alt ?? ''} draggable={false} src={run.image.src} style={image} />
@@ -123,6 +126,79 @@ function paragraphStyle(block: OfficeParagraphBlock): CSSProperties {
   }
 }
 
+/** Runs split at Word tab characters so each piece can land on the paragraph's tab stop. */
+function splitRunsOnTabs(runs: OfficeTextRun[]): OfficeTextRun[][] {
+  const segments: OfficeTextRun[][] = [[]]
+
+  for (const run of runs) {
+    const current = segments.at(-1)
+
+    if (!current) {
+      break
+    }
+
+    if (!run.text.includes('\t') || run.image || run.field) {
+      current.push(run)
+      continue
+    }
+
+    run.text.split('\t').forEach((part, index) => {
+      if (index > 0) {
+        segments.push([])
+      }
+
+      if (part) {
+        segments.at(-1)?.push({ ...run, text: part })
+      }
+    })
+  }
+
+  return segments
+}
+
+/**
+ * A paragraph with custom tab stops (`w:tabs`) — how Word lays out running
+ * headers, footers and "title ... page" lines. Each tab moves to the next stop,
+ * and the text that follows is aligned the way that stop asks.
+ */
+function DocxTabbedParagraph({ block }: { block: OfficeParagraphBlock }) {
+  const stops = block.tabStops ?? []
+  const segments = splitRunsOnTabs(block.runs)
+  const style = paragraphStyle({ ...block, firstLinePt: undefined })
+
+  return (
+    <div style={style}>
+      <div style={{ display: 'flex' }}>
+        {segments.map((runs, index) => {
+          const stop = index === 0 ? undefined : stops[index - 1]
+          const previousStop = index < 2 ? 0 : (stops[index - 2]?.positionPt ?? 0)
+          const last = index === segments.length - 1
+          const width = stop ? Math.max(0, stop.positionPt - previousStop) : 0
+          const sizing: CSSProperties = !stop
+            ? { flex: '0 0 auto' }
+            : last
+              ? { flex: '1 1 auto' }
+              : { flex: `0 0 ${width}pt` }
+
+          return (
+            <span
+              key={index}
+              style={{
+                ...sizing,
+                minWidth: 0,
+                ...(stop ? { textAlign: stop.align } : {}),
+                whiteSpace: 'pre-wrap'
+              }}
+            >
+              <Runs runs={runs} />
+            </span>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 /** A bulleted/numbered paragraph: the marker Word would draw, hung outside the text. */
 function DocxListParagraph({ block }: { block: OfficeParagraphBlock }) {
   const indent = block.indentLeftPt ?? 18
@@ -147,6 +223,10 @@ function DocxListParagraph({ block }: { block: OfficeParagraphBlock }) {
 function DocxParagraph({ block }: { block: OfficeParagraphBlock }) {
   if (block.list) {
     return <DocxListParagraph block={block} />
+  }
+
+  if (block.tabStops?.length && block.runs.some(run => run.text.includes('\t'))) {
+    return <DocxTabbedParagraph block={block} />
   }
 
   const style = paragraphStyle(block)
@@ -202,6 +282,10 @@ function DocxTable({ block }: { block: OfficeTableBlock }) {
                   rowSpan={cell.rowSpan}
                   style={{
                     border: bordered,
+                    ...(cell.borderBottom ? { borderBottom: cell.borderBottom } : {}),
+                    ...(cell.borderLeft ? { borderLeft: cell.borderLeft } : {}),
+                    ...(cell.borderRight ? { borderRight: cell.borderRight } : {}),
+                    ...(cell.borderTop ? { borderTop: cell.borderTop } : {}),
                     ...(cell.shading ? { backgroundColor: cell.shading } : {}),
                     ...(cellPadding
                       ? {
@@ -212,10 +296,14 @@ function DocxTable({ block }: { block: OfficeTableBlock }) {
                         }
                       : { padding: '0 5.4pt' }),
                     ...(cell.align ? { textAlign: cell.align } : {}),
-                    verticalAlign: 'top'
+                    verticalAlign: cell.verticalAlign ?? 'top'
                   }}
                 >
-                  <Runs runs={cell.runs} />
+                  {cell.blocks?.length ? (
+                    cell.blocks.map((nestedBlock, nestedIndex) => <div key={nestedIndex}>{blockNode(nestedBlock)}</div>)
+                  ) : (
+                    <Runs runs={cell.runs} />
+                  )}
                 </td>
               )
             })}
@@ -340,7 +428,8 @@ function DocxPages({ model }: { model: DocxPreviewModel }) {
     color: model.defaultColor ?? '#000000',
     fontFamily: fontStack(model.defaultFont),
     fontSize: `${model.defaultSizePt ?? 11}pt`,
-    lineHeight: 1.15
+    // Single spacing: the font's own metrics, the way Word measures a line.
+    lineHeight: 'normal'
   }
 
   // Fit the sheet into the pane; the document itself is always laid out at its
@@ -375,7 +464,8 @@ function DocxPages({ model }: { model: DocxPreviewModel }) {
       return {
         breakAfter: block.kind === 'paragraph' ? block.pageBreakAfter : undefined,
         breakBefore: block.kind === 'paragraph' ? block.pageBreakBefore : undefined,
-        height: element ? element.getBoundingClientRect().height : 0
+        height: element ? element.getBoundingClientRect().height : 0,
+        keepWithNext: block.kind === 'paragraph' ? block.keepWithNext : undefined
       }
     })
 
@@ -399,8 +489,8 @@ function DocxPages({ model }: { model: DocxPreviewModel }) {
                 blocks={model.blocks}
                 content={content}
                 contentHeight={contentHeights?.[index] ?? content.height}
-                footer={model.footer}
-                header={model.header}
+                footer={index === 0 && model.titlePage ? model.firstPage?.footer : model.footer}
+                header={index === 0 && model.titlePage ? model.firstPage?.header : model.header}
                 indexes={indexes}
                 key={index}
                 page={index + 1}

@@ -243,15 +243,15 @@ const STYLED_DOCX_DOCUMENT = `<?xml version="1.0" encoding="UTF-8" standalone="y
       </w:tblPr>
       <w:tblGrid><w:gridCol w:w="2400"/><w:gridCol w:w="3600"/></w:tblGrid>
       <w:tr>
-        <w:tc><w:tcPr><w:shd w:val="clear" w:fill="EEF3EC"/><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t>Merged header</w:t></w:r></w:p></w:tc>
+        <w:tc><w:tcPr><w:shd w:val="clear" w:fill="EEF3EC"/><w:gridSpan w:val="2"/></w:tcPr><w:p><w:pPr><w:jc w:val="center"/><w:spacing w:after="120"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>Merged header</w:t></w:r></w:p></w:tc>
       </w:tr>
       <w:tr>
         <w:tc><w:tcPr><w:vMerge w:val="restart"/></w:tcPr><w:p><w:r><w:t>Tall</w:t></w:r></w:p></w:tc>
-        <w:tc><w:p><w:r><w:t>Right</w:t></w:r></w:p></w:tc>
+        <w:tc><w:tcPr><w:vAlign w:val="center"/></w:tcPr><w:p><w:r><w:t>Right</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Nested</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:tc>
       </w:tr>
       <w:tr>
         <w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc>
-        <w:tc><w:p><w:r><w:t>Below</w:t></w:r></w:p></w:tc>
+        <w:tc><w:tcPr><w:tcBorders><w:bottom w:val="single" w:sz="4" w:color="D8D2C5"/><w:top w:val="nil"/></w:tcBorders></w:tcPr><w:p><w:r><w:t>Below</w:t></w:r></w:p></w:tc>
       </w:tr>
     </w:tbl>
     <w:sectPr>
@@ -360,9 +360,19 @@ describe('parseOfficeDocument docx formatting', () => {
     expect(table.align).toBe('center')
     expect(table.columnWidthsPt).toEqual([120, 180])
     expect(table.rows[0][0]).toMatchObject({ colSpan: 2, shading: '#eef3ec', text: 'Merged header' })
+    expect(table.rows[0][0].blocks?.[0]).toMatchObject({
+      align: 'center',
+      kind: 'paragraph',
+      runs: [{ bold: true, text: 'Merged header' }],
+      spaceAfterPt: 6
+    })
     expect(table.rows[1][0]).toMatchObject({ rowSpan: 2, text: 'Tall' })
     expect(table.rows[2]).toHaveLength(1)
     expect(table.rows[2][0].text).toBe('Below')
+    expect(table.rows[2][0]).toMatchObject({ borderBottom: '0.5pt solid #d8d2c5' })
+    expect(table.rows[2][0].borderTop).toBeUndefined()
+    expect(table.rows[1][1]).toMatchObject({ text: 'Right\nNested', verticalAlign: 'middle' })
+    expect(table.rows[1][1].blocks?.[1]).toMatchObject({ kind: 'table', rows: [[{ text: 'Nested' }]] })
   })
 })
 
@@ -536,5 +546,125 @@ describe('parseOfficeDocument docx numbering, breaks and footer', () => {
     const footerRuns = model.footer?.blocks.flatMap(block => (block.kind === 'paragraph' ? block.runs : [])) ?? []
 
     expect(footerRuns.map(run => run.field ?? run.text)).toEqual(['Page ', 'page'])
+  })
+})
+
+describe('parseOfficeDocument docx layout hints', () => {
+  const layoutBytes = (body: string) =>
+    zipSync({
+      'word/document.xml': strToU8(`<w:document xmlns:w="${WORD_NS}"><w:body>${body}</w:body></w:document>`)
+    })
+
+  it('splits a paragraph that carries a page break so each half paginates on its own', () => {
+    const model = parseOfficeDocument(
+      'docx',
+      layoutBytes(
+        '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Before</w:t></w:r><w:r><w:br w:type="page"/></w:r><w:r><w:t>After</w:t></w:r></w:p>'
+      )
+    ) as DocxPreviewModel
+
+    expect(model.blocks).toHaveLength(2)
+    expect(
+      model.blocks.map(block => (block.kind === 'paragraph' ? block.runs.map(run => run.text).join('') : ''))
+    ).toEqual(['Before', 'After'])
+    expect(model.blocks[0]).toMatchObject({ kind: 'paragraph', pageBreakAfter: true })
+    expect(model.blocks[1]).toMatchObject({ kind: 'paragraph', pageBreakBefore: true })
+    // The first half keeps its own formatting; the second does not repeat the trailing break.
+    expect(model.blocks[0]?.kind === 'paragraph' && model.blocks[0].runs[0]?.bold).toBe(true)
+    expect(model.blocks[1]?.kind === 'paragraph' && model.blocks[1].pageBreakAfter).toBeFalsy()
+  })
+
+  it('carries keepNext from the paragraph and from the style it inherits', () => {
+    const model = parseOfficeDocument(
+      'docx',
+      zipSync({
+        'word/styles.xml': strToU8(`<w:styles xmlns:w="${WORD_NS}">
+  <w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:pPr><w:keepNext/></w:pPr></w:style>
+</w:styles>`),
+        'word/document.xml': strToU8(`<w:document xmlns:w="${WORD_NS}"><w:body>
+  <w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Styled heading</w:t></w:r></w:p>
+  <w:p><w:pPr><w:keepNext/><w:pageBreakAfter/></w:pPr><w:r><w:t>Direct paragraph</w:t></w:r></w:p>
+</w:body></w:document>`)
+      })
+    ) as DocxPreviewModel
+
+    expect(model.blocks[0]).toMatchObject({ keepWithNext: true, kind: 'paragraph', level: 1 })
+    expect(model.blocks[1]).toMatchObject({ keepWithNext: true, kind: 'paragraph', pageBreakAfter: true })
+  })
+
+  it('reads custom tab stops, the way Word lays out running headers and footers', () => {
+    const model = parseOfficeDocument(
+      'docx',
+      layoutBytes(
+        '<w:p><w:pPr><w:tabs><w:tab w:val="right" w:pos="9835"/><w:tab w:val="center" w:pos="4680"/></w:tabs></w:pPr>' +
+          '<w:r><w:t>Linux Administration I</w:t></w:r><w:r><w:tab/></w:r><w:r><w:t>Midterm report</w:t></w:r></w:p>'
+      )
+    ) as DocxPreviewModel
+
+    // Stops come back in document order regardless of how the file listed them.
+    expect(model.blocks[0]).toMatchObject({
+      kind: 'paragraph',
+      tabStops: [
+        { align: 'center', positionPt: 234 },
+        { align: 'right', positionPt: 491.75 }
+      ]
+    })
+  })
+
+  it('drops the space between two list paragraphs of one style when contextual spacing is on', () => {
+    const model = parseOfficeDocument(
+      'docx',
+      zipSync({
+        'word/styles.xml': strToU8(`<w:styles xmlns:w="${WORD_NS}">
+  <w:docDefaults><w:pPrDefault><w:pPr><w:spacing w:after="200"/></w:pPr></w:pPrDefault></w:docDefaults>
+  <w:style w:type="paragraph" w:styleId="ListBullet"><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr><w:contextualSpacing/></w:pPr></w:style>
+</w:styles>`),
+        'word/numbering.xml': strToU8(`<w:numbering xmlns:w="${WORD_NS}">
+  <w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/></w:lvl></w:abstractNum>
+  <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+</w:numbering>`),
+        'word/document.xml': strToU8(`<w:document xmlns:w="${WORD_NS}"><w:body>
+  <w:p><w:pPr><w:pStyle w:val="ListBullet"/></w:pPr><w:r><w:t>First point</w:t></w:r></w:p>
+  <w:p><w:pPr><w:pStyle w:val="ListBullet"/></w:pPr><w:r><w:t>Second point</w:t></w:r></w:p>
+  <w:p><w:r><w:t>After the list</w:t></w:r></w:p>
+</w:body></w:document>`)
+      })
+    ) as DocxPreviewModel
+    const paragraphs = model.blocks.filter(block => block.kind === 'paragraph')
+
+    // Neighbours in the list share a style with contextual spacing → no gap between them.
+    expect(paragraphs[0]).toMatchObject({ contextualSpacing: true, spaceAfterPt: 0 })
+    expect(paragraphs[1]).toMatchObject({ contextualSpacing: true, spaceBeforePt: 0, spaceAfterPt: 10 })
+    // The paragraph after the list keeps its normal spacing.
+    expect(paragraphs[2]?.spaceAfterPt).toBe(10)
+  })
+
+  it('uses a different first-page band when the section sets titlePg', () => {
+    const bytes = zipSync({
+      'word/_rels/document.xml.rels': strToU8(`<Relationships xmlns="${PACKAGE_REL_NS}">
+  <Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footer1.xml"/>
+  <Relationship Id="rId10" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footer" Target="footerFirst.xml"/>
+</Relationships>`),
+      'word/document.xml': strToU8(`<w:document xmlns:w="${WORD_NS}" xmlns:r="${REL_NS}"><w:body>
+  <w:p><w:r><w:t>Cover</w:t></w:r></w:p>
+  <w:sectPr><w:titlePg/><w:footerReference w:type="default" r:id="rId9"/><w:footerReference w:type="first" r:id="rId10"/></w:sectPr>
+</w:body></w:document>`),
+      'word/footer1.xml': strToU8(
+        `<w:ftr xmlns:w="${WORD_NS}"><w:p><w:r><w:t>Running footer</w:t></w:r></w:p></w:ftr>`
+      ),
+      'word/footerFirst.xml': strToU8(
+        `<w:ftr xmlns:w="${WORD_NS}"><w:p><w:r><w:t>Cover footer</w:t></w:r></w:p></w:ftr>`
+      )
+    })
+    const model = parseOfficeDocument('docx', bytes) as DocxPreviewModel
+    const bandText = (band?: { blocks: DocxPreviewModel['blocks'] }) =>
+      band?.blocks
+        .flatMap(block => (block.kind === 'paragraph' ? block.runs : []))
+        .map(run => run.text)
+        .join('')
+
+    expect(model.titlePage).toBe(true)
+    expect(bandText(model.footer)).toBe('Running footer')
+    expect(bandText(model.firstPage?.footer)).toBe('Cover footer')
   })
 })
