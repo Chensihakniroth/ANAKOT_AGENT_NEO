@@ -10,7 +10,7 @@ import {
 } from 'react'
 
 import { useI18n } from '@/i18n'
-import { paginateBlocks } from '@/lib/docx-pagination'
+import { type BlockMetric, type PageEntry, pageEntryHeight, paginateBlocks } from '@/lib/docx-pagination'
 import type {
   DocxBlock,
   DocxPreviewModel,
@@ -248,9 +248,21 @@ function DocxParagraph({ block }: { block: OfficeParagraphBlock }) {
   )
 }
 
-function DocxTable({ block }: { block: OfficeTableBlock }) {
+function DocxTable({ block, from = 0, to }: { block: OfficeTableBlock; from?: number; to?: number }) {
   const padding = block.padding
   const bordered = block.bordered ? '1px solid #20221F' : undefined
+  const end = to ?? block.rows.length
+  // A continuation of a table that broke across pages repeats Word's header rows.
+  const headerRows = from > 0 ? Math.min(block.headerRows ?? 0, from) : 0
+  const rowIndexes: number[] = []
+
+  for (let row = 0; row < headerRows; row += 1) {
+    rowIndexes.push(row)
+  }
+
+  for (let row = from; row < end; row += 1) {
+    rowIndexes.push(row)
+  }
 
   return (
     <table
@@ -270,9 +282,9 @@ function DocxTable({ block }: { block: OfficeTableBlock }) {
         </colgroup>
       ) : null}
       <tbody>
-        {block.rows.map((row, rowIndex) => (
+        {rowIndexes.map(rowIndex => (
           <tr key={rowIndex}>
-            {row.map((cell, cellIndex) => {
+            {(block.rows[rowIndex] ?? []).map((cell, cellIndex) => {
               const cellPadding = cell.padding ?? padding
 
               return (
@@ -323,9 +335,9 @@ function DocxPage({
   blocks,
   content,
   contentHeight,
+  entries,
   footer,
   header,
-  indexes,
   page,
   sheet,
   total
@@ -333,9 +345,9 @@ function DocxPage({
   blocks: DocxBlock[]
   content: { footerDistance: number; headerDistance: number; height: number; left: number; top: number; width: number }
   contentHeight: number
+  entries: PageEntry[]
   footer?: DocxSectionBand
   header?: DocxSectionBand
-  indexes: number[]
   page: number
   sheet: { height: number; width: number }
   total: number
@@ -366,11 +378,23 @@ function DocxPage({
             width: content.width
           }}
         >
-          {indexes.map(index => (
-            <div key={index} style={{ display: 'flow-root' }}>
-              {blocks[index] ? blockNode(blocks[index]) : null}
-            </div>
-          ))}
+          {entries.map((entry, entryIndex) => {
+            const block = blocks[typeof entry === 'number' ? entry : entry.block]
+            const node =
+              typeof entry === 'number' || block?.kind !== 'table' ? (
+                block ? (
+                  blockNode(block)
+                ) : null
+              ) : (
+                <DocxTable block={block} from={entry.from} to={entry.to} />
+              )
+
+            return (
+              <div key={entryIndex} style={{ display: 'flow-root' }}>
+                {node}
+              </div>
+            )
+          })}
         </div>
         {footer ? (
           <div
@@ -421,7 +445,7 @@ function DocxPages({ model }: { model: DocxPreviewModel }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const measureRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(MIN_PAGE_SCALE)
-  const [layout, setLayout] = useState<{ contentHeights: number[]; model: DocxPreviewModel; pages: number[][] }>()
+  const [layout, setLayout] = useState<{ contentHeights: number[]; model: DocxPreviewModel; pages: PageEntry[][] }>()
   const pages = layout?.model === model ? layout.pages : undefined
   const contentHeights = layout?.model === model ? layout.contentHeights : undefined
   const pageStyle: CSSProperties = {
@@ -458,20 +482,33 @@ function DocxPages({ model }: { model: DocxPreviewModel }) {
       return
     }
 
-    const measured = model.blocks.map((block, index) => {
+    const measured: BlockMetric[] = model.blocks.map((block, index) => {
       const element = surface.children[index] as HTMLElement | undefined
-
-      return {
+      const metric: BlockMetric = {
         breakAfter: block.kind === 'paragraph' ? block.pageBreakAfter : undefined,
         breakBefore: block.kind === 'paragraph' ? block.pageBreakBefore : undefined,
         height: element ? element.getBoundingClientRect().height : 0,
         keepWithNext: block.kind === 'paragraph' ? block.keepWithNext : undefined
       }
+
+      if (block.kind === 'table' && element) {
+        // Each row's own height lets a table taller than the page break between rows.
+        const heights = [...element.querySelectorAll('tbody > tr')].map(row => row.getBoundingClientRect().height)
+
+        if (heights.length > 1) {
+          metric.rows = { headerRows: block.headerRows ?? 0, heights }
+        }
+      }
+
+      return metric
     })
 
     const pages = paginateBlocks(measured, content.height)
-    const contentHeights = pages.map(indexes =>
-      indexes.reduce((height, index) => height + (measured[index]?.height ?? 0), 0)
+    const contentHeights = pages.map(entries =>
+      entries.reduce<number>(
+        (height, entry) => height + pageEntryHeight(entry, measured[typeof entry === 'number' ? entry : entry.block]),
+        0
+      )
     )
 
     setLayout({ contentHeights, model, pages })
@@ -484,14 +521,14 @@ function DocxPages({ model }: { model: DocxPreviewModel }) {
       {pages ? (
         <div className="mx-auto" style={{ width: sheet.width, zoom: scale } as CSSProperties}>
           <div style={pageStyle}>
-            {pages.map((indexes, index) => (
+            {pages.map((entries, index) => (
               <DocxPage
                 blocks={model.blocks}
                 content={content}
                 contentHeight={contentHeights?.[index] ?? content.height}
+                entries={entries}
                 footer={index === 0 && model.titlePage ? model.firstPage?.footer : model.footer}
                 header={index === 0 && model.titlePage ? model.firstPage?.header : model.header}
-                indexes={indexes}
                 key={index}
                 page={index + 1}
                 sheet={sheet}

@@ -101,6 +101,8 @@ export interface OfficeTableBlock {
   align?: OfficeAlign
   bordered?: boolean
   columnWidthsPt?: number[]
+  /** Leading rows flagged `w:tblHeader`: Word repeats them on every page a table spans. */
+  headerRows?: number
   kind: 'table'
   padding?: OfficeTablePadding
   rows: OfficeTableCell[][]

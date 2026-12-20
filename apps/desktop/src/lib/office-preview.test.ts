@@ -669,6 +669,20 @@ describe('parseOfficeDocument docx layout hints', () => {
     expect(paragraphs[1]?.pageBreakBefore).toBe(true)
   })
 
+  it('marks the rows Word repeats as a header when a table spans pages', () => {
+    const model = parseOfficeDocument(
+      'docx',
+      layoutBytes(
+        '<w:tbl><w:tr><w:trPr><w:tblHeader/></w:trPr><w:tc><w:p><w:r><w:t>Header</w:t></w:r></w:p></w:tc></w:tr>' +
+          '<w:tr><w:tc><w:p><w:r><w:t>Body</w:t></w:r></w:p></w:tc></w:tr></w:tbl>'
+      )
+    ) as DocxPreviewModel
+    const table = model.blocks.find(block => block.kind === 'table')
+
+    expect(table).toMatchObject({ headerRows: 1, kind: 'table' })
+    expect(table?.rows).toHaveLength(2)
+  })
+
   it('uses a different first-page band when the section sets titlePg', () => {
     const bytes = zipSync({
       'word/_rels/document.xml.rels': strToU8(`<Relationships xmlns="${PACKAGE_REL_NS}">

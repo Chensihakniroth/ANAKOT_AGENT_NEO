@@ -1298,12 +1298,24 @@ function docxTable(table: Element, ctx: DocxContext): OfficeTableBlock {
   const align = officeAlign(attr(childElements(tblPr, 'jc')[0], 'val'))
   const rows: OfficeTableCell[][] = []
   const mergeOrigins = new Map<number, OfficeTableCell>()
+  let headerRows = 0
+  let headerOpen = true
 
   for (const rowElement of childElements(table, 'tr')) {
     rows.push(docxTableRow(rowElement, ctx, mergeOrigins))
+
+    if (headerOpen && childElements(childElements(rowElement, 'trPr')[0], 'tblHeader').length > 0) {
+      headerRows += 1
+    } else {
+      headerOpen = false
+    }
   }
 
   const block: OfficeTableBlock = { kind: 'table', rows }
+
+  if (headerRows > 0) {
+    block.headerRows = headerRows
+  }
 
   if (docxTableBordered(tblPr)) {
     block.bordered = true

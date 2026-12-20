@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { paginateBlocks } from './docx-pagination'
+import { pageEntryHeight, paginateBlocks } from './docx-pagination'
 
 const blocks = (...heights: number[]): { height: number }[] => heights.map(height => ({ height }))
 
@@ -63,5 +63,47 @@ describe('paginateBlocks', () => {
 
   it('returns no pages for an empty document', () => {
     expect(paginateBlocks([], 100)).toEqual([])
+  })
+
+  it('leaves a table that fits on one page as a plain block entry', () => {
+    const metrics = [{ height: 100, rows: { headerRows: 1, heights: [50, 100] } }]
+
+    expect(paginateBlocks(metrics, 300)).toEqual([[0]])
+  })
+
+  it('breaks a table between rows and repeats its header rows on the following pages', () => {
+    const metrics = [{ height: 100 }, { height: 450, rows: { headerRows: 1, heights: [50, 100, 100, 100, 100] } }]
+
+    expect(paginateBlocks(metrics, 300)).toEqual([
+      [0, { block: 1, from: 0, to: 2 }],
+      [{ block: 1, from: 2, to: 4 }],
+      [{ block: 1, from: 4, to: 5 }]
+    ])
+  })
+
+  it('moves a table to a fresh page instead of leaving it unfilled when no row fits', () => {
+    const metrics = [{ height: 290 }, { height: 150, rows: { headerRows: 0, heights: [50, 50, 50] } }]
+
+    // 10 px left on page 1 cannot hold a row, so the whole table starts page 2.
+    expect(paginateBlocks(metrics, 300)).toEqual([[0], [1]])
+  })
+
+  it('gives a single row taller than a page a page of its own', () => {
+    const metrics = [{ height: 50, rows: { headerRows: 0, heights: [40, 400, 40] } }]
+
+    expect(paginateBlocks(metrics, 200)).toEqual([
+      [{ block: 0, from: 0, to: 1 }],
+      [{ block: 0, from: 1, to: 2 }],
+      [{ block: 0, from: 2, to: 3 }]
+    ])
+  })
+
+  it('reports the height each page entry occupies', () => {
+    const table = { height: 450, rows: { headerRows: 1, heights: [50, 100, 100, 100, 100] } }
+
+    expect(pageEntryHeight(0, { height: 30 })).toBe(30)
+    expect(pageEntryHeight({ block: 0, from: 0, to: 2 }, table)).toBe(150)
+    expect(pageEntryHeight({ block: 0, from: 2, to: 4 }, table)).toBe(250)
+    expect(pageEntryHeight({ block: 0, from: 4, to: 5 }, table)).toBe(150)
   })
 })
