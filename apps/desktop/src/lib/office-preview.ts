@@ -37,6 +37,8 @@ export interface OfficeTextRun extends OfficeRunStyle {
   field?: 'page' | 'totalPages'
   image?: OfficeImage
   pageBreak?: boolean
+  /** `w:lastRenderedPageBreak`: Word's record of a page break it already laid out, not a break the author asked for. */
+  softBreak?: boolean
   text: string
 }
 

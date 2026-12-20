@@ -615,7 +615,7 @@ function docxBody(body: Element, ctx: DocxContext): { blocks: DocxBlock[]; trunc
     for (const child of childElements(container)) {
       switch (child.localName) {
         case 'p':
-          for (const block of docxParagraph(child, ctx)) {
+          for (const block of docxParagraph(child, ctx, blocks.at(-1))) {
             push(block)
           }
           break
@@ -669,7 +669,7 @@ function applyContextualSpacing(blocks: DocxBlock[]): void {
   }
 }
 
-function docxParagraph(element: Element, ctx: DocxContext): OfficeParagraphBlock[] {
+function docxParagraph(element: Element, ctx: DocxContext, previous?: DocxBlock): OfficeParagraphBlock[] {
   const pPr = childElements(element, 'pPr')[0]
   const styleId = attr(childElements(pPr, 'pStyle')[0], 'val')
   const style = styleId ? docxResolvedStyle(ctx.styles, styleId) : undefined
@@ -715,7 +715,11 @@ function docxParagraph(element: Element, ctx: DocxContext): OfficeParagraphBlock
       block.listMarker = marker
     }
 
-    if (segment.breakBefore || (index === 0 && merged.pageBreakBefore)) {
+    if (segment.breakBefore && !(index === 0 && segment.soft && isPageBreakParagraph(previous))) {
+      block.pageBreakBefore = true
+    }
+
+    if (index === 0 && merged.pageBreakBefore) {
       block.pageBreakBefore = true
     }
 
@@ -727,10 +731,21 @@ function docxParagraph(element: Element, ctx: DocxContext): OfficeParagraphBlock
   })
 }
 
+/** A paragraph that exists only to hold a page break (`<w:p><w:r><w:br w:type="page"/></w:r></w:p>`). */
+function isPageBreakParagraph(block: DocxBlock | undefined): boolean {
+  return (
+    block?.kind === 'paragraph' &&
+    block.pageBreakBefore === true &&
+    block.runs.every(run => !run.text && !run.image && !run.field)
+  )
+}
+
 interface ParagraphRunSegment {
   breakAfter: boolean
   breakBefore: boolean
   runs: OfficeTextRun[]
+  /** The break came from Word's own layout record (`lastRenderedPageBreak`), not from the author. */
+  soft?: boolean
 }
 
 function paragraphRunSegments(runs: OfficeTextRun[]): ParagraphRunSegment[] {
@@ -751,9 +766,13 @@ function paragraphRunSegments(runs: OfficeTextRun[]): ParagraphRunSegment[] {
     if (current.runs.length > 0) {
       // A page break mid-paragraph splits it: the rest starts on a fresh page.
       current.breakAfter = true
-      segments.push({ breakAfter: false, breakBefore: true, runs: [] })
+      segments.push({ breakAfter: false, breakBefore: true, runs: [], ...(run.softBreak ? { soft: true } : {}) })
     } else if (segments.length === 1) {
       current.breakBefore = true
+
+      if (run.softBreak) {
+        current.soft = true
+      }
     }
   }
 
@@ -1086,7 +1105,7 @@ function docxRunOtherChild(child: Element, ctx: DocxContext, state: DocxRunOutpu
       break
     case 'lastRenderedPageBreak':
       flushDocxRunText(state, style)
-      state.out.push({ pageBreak: true, text: '' })
+      state.out.push({ pageBreak: true, softBreak: true, text: '' })
       break
     case 'noBreakHyphen':
       state.text += '-'

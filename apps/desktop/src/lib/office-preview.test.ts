@@ -639,6 +639,36 @@ describe('parseOfficeDocument docx layout hints', () => {
     expect(paragraphs[2]?.spaceAfterPt).toBe(10)
   })
 
+  it('does not turn a layout record after a page-break paragraph into a blank page', () => {
+    const model = parseOfficeDocument(
+      'docx',
+      layoutBytes(
+        '<w:p><w:r><w:t>Cover</w:t></w:r></w:p>' +
+          '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' +
+          '<w:p><w:r><w:lastRenderedPageBreak/><w:t>Table of Contents</w:t></w:r></w:p>'
+      )
+    ) as DocxPreviewModel
+    const paragraphs = model.blocks.filter(block => block.kind === 'paragraph')
+
+    // The break-only paragraph opens page 2; Word's record of that break is not a second break.
+    expect(paragraphs[1]).toMatchObject({ pageBreakBefore: true })
+    expect(paragraphs[2]?.pageBreakBefore).toBeUndefined()
+    expect(paragraphs[2]?.runs.map(run => run.text).join('')).toBe('Table of Contents')
+  })
+
+  it('keeps a real pageBreakBefore even when a break paragraph precedes it', () => {
+    const model = parseOfficeDocument(
+      'docx',
+      layoutBytes(
+        '<w:p><w:r><w:br w:type="page"/></w:r></w:p>' +
+          '<w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:t>Chapter 2</w:t></w:r></w:p>'
+      )
+    ) as DocxPreviewModel
+    const paragraphs = model.blocks.filter(block => block.kind === 'paragraph')
+
+    expect(paragraphs[1]?.pageBreakBefore).toBe(true)
+  })
+
   it('uses a different first-page band when the section sets titlePg', () => {
     const bytes = zipSync({
       'word/_rels/document.xml.rels': strToU8(`<Relationships xmlns="${PACKAGE_REL_NS}">
