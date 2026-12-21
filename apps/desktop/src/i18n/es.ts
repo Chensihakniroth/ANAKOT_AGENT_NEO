@@ -5013,6 +5013,7 @@ export const esOverrides = {
     noInlineTitle: 'Sin vista previa inline',
     noInlineBody: mimeType => `${mimeType || 'Este tipo de archivo'} aún puede adjuntarse como contexto.`,
     officeSheets: 'Hojas',
+    findPlaceholder: 'Buscar en el documento',
     officeEmptyDocument: 'Este documento no tiene texto visible',
     officeEmptySheet: 'Esta hoja está vacía',
     officeTruncated: 'Se muestra la primera parte de este archivo.',

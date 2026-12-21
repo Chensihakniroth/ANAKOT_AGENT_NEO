@@ -87,6 +87,7 @@ export const zhHantArtifacts = {
     noInlineTitle: '沒有行內預覽',
     noInlineBody: mimeType => `${mimeType || '此檔案類型'} 仍可作為脈絡附件。`,
     officeSheets: '工作表',
+    findPlaceholder: '在文件中尋找',
     officeEmptyDocument: '此檔案沒有可見文字',
     officeEmptySheet: '此工作表為空',
     officeTruncated: '僅顯示此檔案的第一部分。',

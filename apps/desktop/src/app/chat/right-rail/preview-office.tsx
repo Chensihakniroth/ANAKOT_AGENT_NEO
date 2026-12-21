@@ -11,6 +11,7 @@ import {
 import { cn } from '@/lib/utils'
 
 import { DocxPreview, OfficeEmpty } from './docx-preview'
+import { PreviewFindHost } from './preview-find'
 import { useXlsxSelection } from './xlsx-selection'
 
 const FONT_FALLBACK = 'Carlito, Calibri, "Segoe UI", Arial, sans-serif'
@@ -320,5 +321,9 @@ export function XlsxPreview({ model }: { model: XlsxPreviewModel }) {
 
 /** The inline preview for a .docx or .xlsx file: a Word page or an Excel sheet. */
 export function OfficePreview({ model }: { model: OfficePreviewModel }) {
-  return model.kind === 'docx' ? <DocxPreview model={model} /> : <XlsxPreview model={model} />
+  return (
+    <PreviewFindHost>
+      {model.kind === 'docx' ? <DocxPreview model={model} /> : <XlsxPreview model={model} />}
+    </PreviewFindHost>
+  )
 }

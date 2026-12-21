@@ -3672,6 +3672,7 @@ export const ruOverrides = {
     noInlineTitle: 'Нет inline-предпросмотра',
     noInlineBody: mimeType => `${mimeType || 'Этот тип файла'} всё равно можно прикрепить как контекст.`,
     officeSheets: 'Листы',
+    findPlaceholder: 'Найти в документе',
     officeEmptyDocument: 'В этом документе нет видимого текста',
     officeEmptySheet: 'Этот лист пуст',
     officeTruncated: 'Показана первая часть этого файла.',

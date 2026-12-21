@@ -4550,3 +4550,15 @@ html[data-hermes-desktop-host='browser'] [data-remote-screen-cursor] {
   background: none;
   color: var(--err-ink);
 }
+
+/* ⌘F inside a previewed document (Word pages, a sheet grid). Painted through
+   the CSS Custom Highlight API, so the preview's own markup is left alone. */
+::highlight(preview-find) {
+  background-color: #fde047;
+  color: #1c1917;
+}
+
+::highlight(preview-find-current) {
+  background-color: #fb923c;
+  color: #1c1917;
+}

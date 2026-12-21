@@ -3951,6 +3951,7 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
     noInlineTitle: string
     noInlineBody: (mimeType: string) => string
     officeSheets: string
+    findPlaceholder: string
     officeEmptyDocument: string
     officeEmptySheet: string
     officeTruncated: string

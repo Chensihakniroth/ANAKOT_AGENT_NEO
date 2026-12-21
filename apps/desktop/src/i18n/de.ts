@@ -5032,6 +5032,7 @@ export const deOverrides = {
     noInlineTitle: 'Keine Inline-Vorschau',
     noInlineBody: mimeType => `${mimeType || 'Dieser Dateityp'} kann trotzdem als Kontext angehängt werden.`,
     officeSheets: 'Blätter',
+    findPlaceholder: 'Im Dokument suchen',
     officeEmptyDocument: 'Dieses Dokument enthält keinen sichtbaren Text',
     officeEmptySheet: 'Dieses Blatt ist leer',
     officeTruncated: 'Der erste Teil dieser Datei wird angezeigt.',

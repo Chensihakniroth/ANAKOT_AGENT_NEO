@@ -1,10 +1,11 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { writeClipboardText } from '@/lib/clipboard'
 import type { DocxPreviewModel, XlsxPreviewModel } from '@/lib/office-preview'
 
 import { DocxPreview } from './docx-preview'
+import { focusPreviewFind } from './preview-find'
 import { OfficePreview, XlsxPreview } from './preview-office'
 
 vi.mock('@/lib/clipboard', () => ({ writeClipboardText: vi.fn(async () => undefined) }))
@@ -321,5 +322,30 @@ describe('OfficePreview', () => {
     render(<OfficePreview model={XLSX_MODEL} />)
 
     expect(screen.getByRole('tab', { name: 'Sales' })).toBeTruthy()
+  })
+
+  it('searches the document itself when the preview owns ⌘F', () => {
+    const { container } = render(<OfficePreview model={DOCX_MODEL} />)
+    const host = container.querySelector<HTMLElement>('[data-preview-find]')
+
+    expect(host).toBeTruthy()
+    host?.focus()
+    let routed = false
+
+    act(() => {
+      routed = focusPreviewFind()
+    })
+
+    expect(routed).toBe(true)
+    const input = screen.getByPlaceholderText('Find in document')
+    fireEvent.change(input, { target: { value: 'world' } })
+    expect(screen.getByText('1/1')).toBeTruthy()
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(screen.queryByPlaceholderText('Find in document')).toBeNull()
+  })
+
+  it('leaves ⌘F to the chat when no preview is focused', () => {
+    expect(focusPreviewFind(document.body)).toBe(false)
   })
 })
