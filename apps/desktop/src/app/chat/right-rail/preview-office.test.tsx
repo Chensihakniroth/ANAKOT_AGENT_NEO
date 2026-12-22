@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { writeClipboardText } from '@/lib/clipboard'
+import { openExternalLink } from '@/lib/external-link'
 import type { DocxPreviewModel, XlsxPreviewModel } from '@/lib/office-preview'
 
 import { DocxPreview } from './docx-preview'
@@ -9,6 +10,7 @@ import { focusPreviewFind } from './preview-find'
 import { OfficePreview, XlsxPreview } from './preview-office'
 
 vi.mock('@/lib/clipboard', () => ({ writeClipboardText: vi.fn(async () => undefined) }))
+vi.mock('@/lib/external-link', () => ({ openExternalLink: vi.fn() }))
 
 const DOCX_MODEL: DocxPreviewModel = {
   blocks: [
@@ -184,6 +186,53 @@ describe('DocxPreview', () => {
     render(<DocxPreview model={{ ...DOCX_MODEL, truncated: true }} />)
 
     expect(screen.getByText('Showing the first part of this file.')).toBeTruthy()
+  })
+})
+
+describe('DocxPreview links, zoom and page jumper', () => {
+  afterEach(cleanup)
+
+  it('opens a Word hyperlink in the system browser instead of navigating the app', () => {
+    const model: DocxPreviewModel = {
+      blocks: [
+        { kind: 'paragraph', runs: [{ text: 'See ' }, { link: 'https://example.com/guide', text: 'the guide' }] }
+      ],
+      kind: 'docx',
+      truncated: false
+    }
+
+    render(<DocxPreview model={model} />)
+    const anchor = screen.getByRole('link', { name: 'the guide' })
+
+    expect(anchor.getAttribute('href')).toBe('https://example.com/guide')
+    fireEvent.click(anchor)
+    expect(vi.mocked(openExternalLink)).toHaveBeenCalledWith('https://example.com/guide')
+  })
+
+  it('steps the page zoom and returns to fit on reset', () => {
+    render(<DocxPreview model={DOCX_MODEL} />)
+    const resetZoom = () => screen.getByRole('button', { name: 'Reset zoom' }).textContent
+    const fit = resetZoom()
+
+    expect(fit).toBe('30%')
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    expect(resetZoom()).toBe('38%')
+    fireEvent.click(screen.getByRole('button', { name: 'Reset zoom' }))
+    expect(resetZoom()).toBe(fit)
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }))
+    expect(resetZoom()).toBe('22%')
+  })
+
+  it('shows which page is on screen and clamps a typed page number', () => {
+    render(<DocxPreview model={DOCX_MODEL} />)
+    const page = () => screen.getByLabelText('Page') as HTMLInputElement
+
+    expect(page().value).toBe('1')
+    expect(screen.getByText('/ 1')).toBeTruthy()
+
+    fireEvent.change(page(), { target: { value: '9' } })
+    fireEvent.keyDown(page(), { key: 'Enter' })
+    expect(page().value).toBe('1')
   })
 })
 

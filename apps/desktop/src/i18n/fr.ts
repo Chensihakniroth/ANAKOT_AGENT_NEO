@@ -5041,6 +5041,7 @@ export const frOverrides = {
     noInlineBody: mimeType => `${mimeType || 'Ce type de fichier'} peut tout de même être joint en tant que contexte.`,
     officeSheets: 'Feuilles',
     findPlaceholder: 'Rechercher dans le document',
+    pageLabel: 'Page',
     officeEmptyDocument: 'Ce document ne contient aucun texte visible',
     officeEmptySheet: 'Cette feuille est vide',
     officeTruncated: 'Affichage de la première partie de ce fichier.',

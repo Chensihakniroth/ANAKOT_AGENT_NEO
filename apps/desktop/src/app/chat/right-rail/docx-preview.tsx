@@ -11,6 +11,7 @@ import {
 
 import { useI18n } from '@/i18n'
 import { type BlockMetric, type PageEntry, pageEntryHeight, paginateBlocks } from '@/lib/docx-pagination'
+import { openExternalLink } from '@/lib/external-link'
 import type {
   DocxBlock,
   DocxPreviewModel,
@@ -20,6 +21,8 @@ import type {
   OfficeTableBlock,
   OfficeTextRun
 } from '@/lib/office-preview'
+
+import { PreviewZoomContext } from './preview-find'
 
 const FONT_FALLBACK = 'Calibri, Carlito, "Segoe UI", Arial, sans-serif'
 const DEFAULT_PAGE: OfficePageGeometry = {
@@ -34,6 +37,16 @@ const DEFAULT_PAGE: OfficePageGeometry = {
 const PT_TO_PX = 96 / 72
 const PAGE_GAP_PX = 16
 const MIN_PAGE_SCALE = 0.3
+/** Word's own hyperlink blue, used when the run carries no colour of its own. */
+const LINK_COLOR = '#0563c1'
+/** Zoom steps on top of fit-to-width: 1 is the whole page visible. */
+const ZOOM_STEPS = [0.75, 1, 1.25, 1.5, 2]
+const ZOOM_DEFAULT_INDEX = 1
+
+/** Keep a zoom step inside the ladder. */
+function clampZoom(index: number): number {
+  return Math.min(ZOOM_STEPS.length - 1, Math.max(0, index))
+}
 
 /** What page a block is being drawn on, so page-number fields can read live values. */
 const PageContext = createContext({ page: 1, total: 1 })
@@ -81,7 +94,7 @@ function Run({ run }: { run: OfficeTextRun }) {
 
   const style: CSSProperties = {
     ...(run.highlight ? { backgroundColor: run.highlight } : {}),
-    ...(run.color ? { color: run.color } : {}),
+    ...(run.color ? { color: run.color } : run.link ? { color: LINK_COLOR } : {}),
     ...(run.font ? { fontFamily: fontStack(run.font) } : {}),
     ...(run.sizePt ? { fontSize: `${run.sizePt}pt` } : {}),
     ...(run.vertAlign === 'super' ? { verticalAlign: 'super' } : {}),
@@ -104,6 +117,27 @@ function Run({ run }: { run: OfficeTextRun }) {
 
   if (run.bold) {
     node = <strong className="font-semibold">{node}</strong>
+  }
+
+  const link = run.link
+
+  if (link) {
+    return (
+      <span style={style}>
+        <a
+          className="cursor-pointer underline decoration-current/70 underline-offset-2"
+          href={link}
+          onClick={event => {
+            event.preventDefault()
+            event.stopPropagation()
+            openExternalLink(link)
+          }}
+          rel="noreferrer"
+        >
+          {node}
+        </a>
+      </span>
+    )
   }
 
   return <span style={style}>{node}</span>
@@ -461,6 +495,7 @@ function DocxPage({
     <PageContext.Provider value={{ page, total }}>
       <div
         className="relative mb-4 overflow-hidden bg-white text-black shadow-sm ring-1 ring-black/10 last:mb-0"
+        data-docx-page={page}
         style={{ height: pageHeight, marginBottom: PAGE_GAP_PX, width: sheet.width }}
       >
         {header ? (
@@ -548,6 +583,11 @@ function DocxPages({ model }: { model: DocxPreviewModel }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const measureRef = useRef<HTMLDivElement>(null)
   const [scale, setScale] = useState(MIN_PAGE_SCALE)
+  const [zoomIndex, setZoomIndex] = useState(ZOOM_DEFAULT_INDEX)
+  const [currentPage, setCurrentPage] = useState(1)
+  const [pageText, setPageText] = useState<string | null>(null)
+  const zoomBus = useContext(PreviewZoomContext)
+  const scrollFrame = useRef<number | null>(null)
   const [layout, setLayout] = useState<{
     contentHeights: number[]
     lineMetrics: Record<number, ParagraphLines>
@@ -583,6 +623,48 @@ function DocxPages({ model }: { model: DocxPreviewModel }) {
 
     return () => observer.disconnect()
   }, [sheet.width])
+
+  // ⌘+/⌘-/⌘0 from the preview host adjust the zoom this page view is showing.
+  useEffect(
+    () =>
+      zoomBus?.subscribe(command =>
+        setZoomIndex(index =>
+          command === 'reset' ? ZOOM_DEFAULT_INDEX : clampZoom(index + (command === 'in' ? 1 : -1))
+        )
+      ),
+    [zoomBus]
+  )
+
+  // Ctrl/Cmd + wheel zooms the document instead of the window.
+  useEffect(() => {
+    const element = scrollRef.current
+
+    if (!element) {
+      return undefined
+    }
+
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey && !event.metaKey) {
+        return
+      }
+
+      event.preventDefault()
+      setZoomIndex(index => clampZoom(index + (event.deltaY < 0 ? 1 : -1)))
+    }
+
+    element.addEventListener('wheel', onWheel, { passive: false })
+
+    return () => element.removeEventListener('wheel', onWheel)
+  }, [])
+
+  useEffect(
+    () => () => {
+      if (scrollFrame.current !== null) {
+        cancelAnimationFrame(scrollFrame.current)
+      }
+    },
+    []
+  )
 
   useEffect(() => {
     const surface = measureRef.current
@@ -639,50 +721,154 @@ function DocxPages({ model }: { model: DocxPreviewModel }) {
   }, [content.height, model])
 
   const total = pages?.length ?? 1
+  const zoom = ZOOM_STEPS[zoomIndex] ?? 1
+
+  // Which page the pane is looking at: the last one whose top is above the
+  // reading line, a third of the way down the pane.
+  const trackPage = () => {
+    const scroller = scrollRef.current
+
+    if (!scroller) {
+      return
+    }
+
+    const probe = scroller.getBoundingClientRect().top + scroller.clientHeight * 0.35
+    let found = 1
+
+    for (const element of scroller.querySelectorAll<HTMLElement>('[data-docx-page]')) {
+      if (element.getBoundingClientRect().top > probe) {
+        break
+      }
+
+      found = Number(element.dataset.docxPage) || found
+    }
+
+    setCurrentPage(found)
+  }
+
+  const onScroll = () => {
+    if (scrollFrame.current !== null) {
+      return
+    }
+
+    scrollFrame.current = requestAnimationFrame(() => {
+      scrollFrame.current = null
+      trackPage()
+    })
+  }
+
+  const jumpToPage = (target: number) => {
+    const element = scrollRef.current?.querySelector<HTMLElement>(`[data-docx-page="${target}"]`)
+    element?.scrollIntoView?.({ block: 'start' })
+    setCurrentPage(target)
+  }
+
+  const commitPage = () => {
+    const typed = Number.parseInt(pageText ?? '', 10)
+
+    setPageText(null)
+
+    if (Number.isFinite(typed)) {
+      jumpToPage(Math.min(total, Math.max(1, typed)))
+    }
+  }
 
   return (
-    <div className="relative h-full overflow-auto bg-neutral-200/70 px-2 py-4 dark:bg-neutral-900" ref={scrollRef}>
-      {pages ? (
-        <div className="mx-auto" style={{ width: sheet.width, zoom: scale } as CSSProperties}>
-          <div style={pageStyle}>
-            {pages.map((entries, index) => (
-              <DocxPage
-                blocks={model.blocks}
-                content={content}
-                contentHeight={contentHeights?.[index] ?? content.height}
-                entries={entries}
-                footer={index === 0 && model.titlePage ? model.firstPage?.footer : model.footer}
-                header={index === 0 && model.titlePage ? model.firstPage?.header : model.header}
-                key={index}
-                lines={lineMetrics ?? {}}
-                page={index + 1}
-                sheet={sheet}
-                total={total}
-              />
+    <div className="relative h-full overflow-hidden">
+      <div
+        className="h-full overflow-auto bg-neutral-200/70 px-2 py-4 dark:bg-neutral-900"
+        onScroll={onScroll}
+        ref={scrollRef}
+      >
+        {pages ? (
+          <div className="mx-auto" style={{ width: sheet.width, zoom: scale * zoom } as CSSProperties}>
+            <div style={pageStyle}>
+              {pages.map((entries, index) => (
+                <DocxPage
+                  blocks={model.blocks}
+                  content={content}
+                  contentHeight={contentHeights?.[index] ?? content.height}
+                  entries={entries}
+                  footer={index === 0 && model.titlePage ? model.firstPage?.footer : model.footer}
+                  header={index === 0 && model.titlePage ? model.firstPage?.header : model.header}
+                  key={index}
+                  lines={lineMetrics ?? {}}
+                  page={index + 1}
+                  sheet={sheet}
+                  total={total}
+                />
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="grid h-full place-items-center text-xs text-muted-foreground">{t.preview.loading}</div>
+        )}
+        {model.truncated ? (
+          <p className="mt-2 text-center text-[11px] text-muted-foreground">{t.preview.officeTruncated}</p>
+        ) : null}
+        {/* Measured once at the page's natural width, then dropped from the DOM. */}
+        {pages ? null : (
+          <div
+            aria-hidden
+            className="pointer-events-none absolute opacity-0"
+            ref={measureRef}
+            style={{ ...pageStyle, left: -20000, top: 0, width: content.width }}
+          >
+            {model.blocks.map((block, index) => (
+              <div key={index} style={{ display: 'flow-root' }}>
+                {blockNode(block)}
+              </div>
             ))}
           </div>
+        )}
+      </div>
+      {pages ? (
+        <div className="absolute top-2 right-2 z-10 flex items-center gap-0.5 rounded-md border border-neutral-300 bg-white/95 px-1 py-0.5 text-[11px] text-neutral-700 shadow-sm">
+          <input
+            aria-label={t.preview.pageLabel}
+            className="w-8 rounded bg-transparent text-center tabular-nums outline-none hover:bg-neutral-100 focus:bg-neutral-100"
+            onBlur={commitPage}
+            onChange={event => setPageText(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter') {
+                commitPage()
+              } else if (event.key === 'Escape') {
+                setPageText(null)
+                event.currentTarget.blur()
+              }
+            }}
+            value={pageText ?? String(currentPage)}
+          />
+          <span className="text-neutral-500 tabular-nums">/ {total}</span>
+          <span className="mx-0.5 h-3 w-px bg-neutral-300" />
+          <button
+            aria-label={t.preview.officeZoomOut}
+            className="rounded px-1.5 py-0.5 hover:bg-neutral-100 disabled:opacity-40"
+            disabled={zoomIndex === 0}
+            onClick={() => setZoomIndex(index => clampZoom(index - 1))}
+            type="button"
+          >
+            −
+          </button>
+          <button
+            aria-label={t.preview.officeResetZoom}
+            className="min-w-10 rounded px-1 py-0.5 text-center tabular-nums hover:bg-neutral-100"
+            onClick={() => setZoomIndex(ZOOM_DEFAULT_INDEX)}
+            type="button"
+          >
+            {Math.round(scale * zoom * 100)}%
+          </button>
+          <button
+            aria-label={t.preview.officeZoomIn}
+            className="rounded px-1.5 py-0.5 hover:bg-neutral-100 disabled:opacity-40"
+            disabled={zoomIndex === ZOOM_STEPS.length - 1}
+            onClick={() => setZoomIndex(index => clampZoom(index + 1))}
+            type="button"
+          >
+            +
+          </button>
         </div>
-      ) : (
-        <div className="grid h-full place-items-center text-xs text-muted-foreground">{t.preview.loading}</div>
-      )}
-      {model.truncated ? (
-        <p className="mt-2 text-center text-[11px] text-muted-foreground">{t.preview.officeTruncated}</p>
       ) : null}
-      {/* Measured once at the page's natural width, then dropped from the DOM. */}
-      {pages ? null : (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute opacity-0"
-          ref={measureRef}
-          style={{ ...pageStyle, left: -20000, top: 0, width: content.width }}
-        >
-          {model.blocks.map((block, index) => (
-            <div key={index} style={{ display: 'flow-root' }}>
-              {blockNode(block)}
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   )
 }

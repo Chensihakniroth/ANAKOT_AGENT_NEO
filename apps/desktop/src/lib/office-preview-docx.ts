@@ -124,6 +124,7 @@ interface DocxNumbering {
 interface DocxContext {
   media: (relationshipId: string) => { src: string } | null
   numbering: DocxNumbering
+  relationships: Map<string, string>
   styles: DocxStyles
 }
 
@@ -499,6 +500,7 @@ export function parseDocx(bytes: Uint8Array): DocxPreviewModel {
   const ctx: DocxContext = {
     media: docxMediaLoader(files, relationships),
     numbering: docxNumbering(decodeEntry(files, 'word/numbering.xml')),
+    relationships,
     styles
   }
   const doc = parseXml(documentXml, 'document')
@@ -990,27 +992,39 @@ function fieldKind(instruction: string): 'page' | 'totalPages' | undefined {
   return /PAGE/i.test(instruction) ? 'page' : undefined
 }
 
+/** Only a target a browser can open safely; a document's own file links stay plain text. */
+function docxLinkTarget(ctx: DocxContext, element: Element): string | undefined {
+  const target = ctx.relationships.get(attr(element, 'id'))
+
+  return target && /^(https?:\/\/|mailto:|tel:)/i.test(target) ? target : undefined
+}
+
 function docxRuns(container: Element, ctx: DocxContext, baseRun: OfficeRunStyle): OfficeTextRun[] {
   const runs: OfficeTextRun[] = []
   const field: DocxFieldState = { inResult: false, instruction: '', kind: undefined }
 
-  const visit = (element: Element) => {
+  const visit = (element: Element, link?: string) => {
+    const stamped = (produced: OfficeTextRun[]) =>
+      link ? produced.map(run => (run.text ? { ...run, link } : run)) : produced
+
     for (const child of childElements(element)) {
       switch (child.localName) {
         case 'r':
-          runs.push(...docxRun(child, ctx, baseRun, field))
+          runs.push(...stamped(docxRun(child, ctx, baseRun, field)))
           break
         case 'fldSimple': {
           // A simple field wraps its cached result; swap it for the live value.
           const kind = fieldKind(attr(child, 'instr') ?? '')
 
           for (const nested of childElements(child, 'r')) {
-            runs.push(...docxRun(nested, ctx, baseRun, field, kind))
+            runs.push(...stamped(docxRun(nested, ctx, baseRun, field, kind)))
           }
 
           break
         }
         case 'hyperlink':
+          visit(child, docxLinkTarget(ctx, child) ?? link)
+          break
         case 'ins':
         case 'smartTag':
         case 'sdt':

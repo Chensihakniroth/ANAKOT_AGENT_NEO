@@ -712,3 +712,42 @@ describe('parseOfficeDocument docx layout hints', () => {
     expect(bandText(model.firstPage?.footer)).toBe('Cover footer')
   })
 })
+
+describe('parseOfficeDocument docx hyperlinks', () => {
+  const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="${WORD_NS}" xmlns:r="${REL_NS}">
+  <w:body>
+    <w:p>
+      <w:r><w:t xml:space="preserve">See </w:t></w:r>
+      <w:hyperlink r:id="rId5"><w:r><w:t>the guide</w:t></w:r></w:hyperlink>
+      <w:hyperlink r:id="rId6"><w:r><w:t>local notes</w:t></w:r></w:hyperlink>
+    </w:p>
+  </w:body>
+</w:document>`
+  const relationships = `<?xml version="1.0" encoding="UTF-8"?>
+<Relationships xmlns="${PACKAGE_REL_NS}">
+  <Relationship Id="rId5" Type="hyperlink" Target="https://example.com/guide" TargetMode="External"/>
+  <Relationship Id="rId6" Type="hyperlink" Target="file:///C:/notes.txt" TargetMode="External"/>
+</Relationships>`
+
+  it('resolves a web target and leaves a local file target as plain text', () => {
+    const model = parseOfficeDocument(
+      'docx',
+      zipSync({
+        'word/_rels/document.xml.rels': strToU8(relationships),
+        'word/document.xml': strToU8(document)
+      })
+    ) as DocxPreviewModel
+    const block = model.blocks[0]
+
+    expect(block?.kind).toBe('paragraph')
+
+    const runs = block?.kind === 'paragraph' ? block.runs : []
+
+    expect(runs.map(run => [run.text, run.link])).toEqual([
+      ['See ', undefined],
+      ['the guide', 'https://example.com/guide'],
+      ['local notes', undefined]
+    ])
+  })
+})

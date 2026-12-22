@@ -4600,6 +4600,7 @@ export const en: Translations = {
     noInlineBody: mimeType => `${mimeType || 'This file type'} can still be attached as context.`,
     officeSheets: 'Sheets',
     findPlaceholder: 'Find in document',
+    pageLabel: 'Page',
     officeEmptyDocument: 'This document has no visible text',
     officeEmptySheet: 'This sheet is empty',
     officeTruncated: 'Showing the first part of this file.',

@@ -86,6 +86,7 @@ export const arArtifacts = {
     noInlineBody: mimeType => `${mimeType || 'هذا النوع من الملفات'} لا يزال بالإمكان إرفاقه كسياق.`,
     officeSheets: 'أوراق العمل',
     findPlaceholder: 'البحث في المستند',
+    pageLabel: 'صفحة',
     officeEmptyDocument: 'لا يحتوي هذا المستند على نص مرئي',
     officeEmptySheet: 'هذه الورقة فارغة',
     officeTruncated: 'يتم عرض الجزء الأول من هذا الملف.',

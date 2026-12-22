@@ -36,6 +36,8 @@ export interface OfficeTextRun extends OfficeRunStyle {
   /** A Word field the page renderer fills with the live value (page numbers). */
   field?: 'page' | 'totalPages'
   image?: OfficeImage
+  /** `w:hyperlink` target — only web, mail and phone links, never a local path. */
+  link?: string
   pageBreak?: boolean
   /** `w:lastRenderedPageBreak`: Word's record of a page break it already laid out, not a break the author asked for. */
   softBreak?: boolean

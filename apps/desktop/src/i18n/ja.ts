@@ -3453,6 +3453,7 @@ export const jaOverrides = {
     noInlineBody: mimeType => `${mimeType || 'このファイルタイプ'} はコンテキストとして添付できます。`,
     officeSheets: 'シート',
     findPlaceholder: '文書内を検索',
+    pageLabel: 'ページ',
     officeEmptyDocument: 'このドキュメントには表示できるテキストがありません',
     officeEmptySheet: 'このシートは空です',
     officeTruncated: 'このファイルの先頭部分を表示しています。',

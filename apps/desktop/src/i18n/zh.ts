@@ -4425,6 +4425,7 @@ export const zhOverrides = {
     noInlineBody: mimeType => `${mimeType || '此文件类型'} 仍可作为上下文附件。`,
     officeSheets: '工作表',
     findPlaceholder: '在文档中查找',
+    pageLabel: '页码',
     officeEmptyDocument: '此文档没有可见文本',
     officeEmptySheet: '此工作表为空',
     officeTruncated: '仅显示此文件的第一部分。',

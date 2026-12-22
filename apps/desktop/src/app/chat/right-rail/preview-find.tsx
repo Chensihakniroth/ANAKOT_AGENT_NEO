@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { createContext, type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 
 import { useI18n } from '@/i18n'
 import { findBarKeyAction, formatMatchLabel } from '@/lib/find-in-page'
@@ -8,6 +8,55 @@ import { clearFindMatches, collectFindMatches, type FindMatch, paintFindMatches 
 export const PREVIEW_FIND_ATTR = 'data-preview-find'
 
 const PREVIEW_FIND_EVENT = 'anakot:preview-find'
+
+/** What the preview host can ask a document view to do with its zoom. */
+export type PreviewZoomCommand = 'in' | 'out' | 'reset'
+
+/**
+ * The host's side of the preview's zoom: a small bus each view subscribes to,
+ * so ⌘± / ⌘0 reach whichever document view is mounted without a global store.
+ */
+export interface PreviewZoomBus {
+  emit: (command: PreviewZoomCommand) => void
+  subscribe: (handler: (command: PreviewZoomCommand) => void) => () => void
+}
+
+export const PreviewZoomContext = createContext<PreviewZoomBus | null>(null)
+
+function createZoomBus(): PreviewZoomBus {
+  const handlers = new Set<(command: PreviewZoomCommand) => void>()
+
+  return {
+    emit: command => {
+      for (const handler of handlers) {
+        handler(command)
+      }
+    },
+    subscribe: handler => {
+      handlers.add(handler)
+
+      return () => {
+        handlers.delete(handler)
+      }
+    }
+  }
+}
+
+function zoomCommandFromKey(event: { altKey: boolean; ctrlKey: boolean; key: string; metaKey: boolean }) {
+  if ((!event.metaKey && !event.ctrlKey) || event.altKey) {
+    return null
+  }
+
+  if (event.key === '0') {
+    return 'reset' as const
+  }
+
+  if (event.key === '=' || event.key === '+') {
+    return 'in' as const
+  }
+
+  return event.key === '-' || event.key === '_' ? ('out' as const) : null
+}
 
 /**
  * Send ⌘F to the document search when a preview owns focus, the way a focused
@@ -38,6 +87,7 @@ export function PreviewFindHost({ children }: { children: ReactNode }) {
   const hostRef = useRef<HTMLDivElement>(null)
   const contentRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
+  const [zoomBus] = useState(createZoomBus)
   const [open, setOpen] = useState(false)
   const [openRequest, setOpenRequest] = useState(0)
   const [query, setQuery] = useState('')
@@ -187,67 +237,79 @@ export function PreviewFindHost({ children }: { children: ReactNode }) {
   }, [close, open, step])
 
   return (
-    <div
-      className="relative h-full outline-none"
-      onMouseDown={event => {
-        const target = event.target as HTMLElement
+    <PreviewZoomContext.Provider value={zoomBus}>
+      <div
+        className="relative h-full outline-none"
+        onKeyDown={event => {
+          const command = zoomCommandFromKey(event)
 
-        if (target.closest?.('input, button, textarea, select, a, [role="tab"]')) {
-          return
-        }
+          if (!command) {
+            return
+          }
 
-        hostRef.current?.focus({ preventScroll: true })
-      }}
-      ref={hostRef}
-      tabIndex={-1}
-      {...{ [PREVIEW_FIND_ATTR]: '' }}
-    >
-      <div className="h-full" ref={contentRef}>
-        {children}
-      </div>
-      {open && (
-        <div
-          className="absolute top-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-md border border-border bg-card px-2 py-1 text-xs text-foreground shadow-md"
-          data-find-skip=""
-          role="search"
-        >
-          <input
-            aria-label={t.preview.findPlaceholder}
-            className="w-40 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
-            onChange={event => setQuery(event.target.value)}
-            placeholder={t.preview.findPlaceholder}
-            ref={inputRef}
-            value={query}
-          />
-          <span className="min-w-10 text-right text-[11px] text-muted-foreground tabular-nums">
-            {formatMatchLabel(query, current + 1, matches.length)}
-          </span>
-          <button
-            aria-label={t.findInPage.previous}
-            className="rounded px-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-            onClick={() => step(-1)}
-            type="button"
-          >
-            ↑
-          </button>
-          <button
-            aria-label={t.findInPage.next}
-            className="rounded px-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-            onClick={() => step(1)}
-            type="button"
-          >
-            ↓
-          </button>
-          <button
-            aria-label={t.common.close}
-            className="rounded px-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-            onClick={close}
-            type="button"
-          >
-            ×
-          </button>
+          event.preventDefault()
+          zoomBus.emit(command)
+        }}
+        onMouseDown={event => {
+          const target = event.target as HTMLElement
+
+          if (target.closest?.('input, button, textarea, select, a, [role="tab"]')) {
+            return
+          }
+
+          hostRef.current?.focus({ preventScroll: true })
+        }}
+        ref={hostRef}
+        tabIndex={-1}
+        {...{ [PREVIEW_FIND_ATTR]: '' }}
+      >
+        <div className="h-full" ref={contentRef}>
+          {children}
         </div>
-      )}
-    </div>
+        {open && (
+          <div
+            className="absolute top-2 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-md border border-border bg-card px-2 py-1 text-xs text-foreground shadow-md"
+            data-find-skip=""
+            role="search"
+          >
+            <input
+              aria-label={t.preview.findPlaceholder}
+              className="w-40 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
+              onChange={event => setQuery(event.target.value)}
+              placeholder={t.preview.findPlaceholder}
+              ref={inputRef}
+              value={query}
+            />
+            <span className="min-w-10 text-right text-[11px] text-muted-foreground tabular-nums">
+              {formatMatchLabel(query, current + 1, matches.length)}
+            </span>
+            <button
+              aria-label={t.findInPage.previous}
+              className="rounded px-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+              onClick={() => step(-1)}
+              type="button"
+            >
+              ↑
+            </button>
+            <button
+              aria-label={t.findInPage.next}
+              className="rounded px-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+              onClick={() => step(1)}
+              type="button"
+            >
+              ↓
+            </button>
+            <button
+              aria-label={t.common.close}
+              className="rounded px-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+              onClick={close}
+              type="button"
+            >
+              ×
+            </button>
+          </div>
+        )}
+      </div>
+    </PreviewZoomContext.Provider>
   )
 }
