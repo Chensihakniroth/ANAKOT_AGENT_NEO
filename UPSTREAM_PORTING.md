@@ -374,6 +374,36 @@ both trees as a conflict, and `--allow-unrelated-histories` scales the conflict 
 
 ## Porting log
 
+### 2026-12-26 — scan: divergence re-measured against the `fde88fba71` target (no port yet)
+
+Read-only scan, no tree change. `upstream/main` = `6a133942eef` (2026-12-26), fetched fresh.
+
+- **Reference is still the regen target.** `main` shares **11,788** byte-identical blobs with
+  `fde88fba71` vs **9,558** with the head, so the tree demonstrably sits on `fde88fba71`
+  (2026-12-11) and the window is the 15 days since. No merge base (snapshot fork) —
+  `main..upstream/main` remains meaningless here.
+- **Behind:** `fde88fba71..upstream/main` = **8,601** non-merge commits (8,962 with merges) —
+  ~573/day.
+- **By type:** fix 4,702 · chore 940 · test 655 · feat 580 · plugin 536 · refactor 293 ·
+  docs 241 · perf 168 · catalog 105 · ci 70 · desktop 18 · style 16.
+- **Desktop:** 115 `feat` commits touching `apps/desktop`; 640 added files under
+  `apps/desktop/src` (`app/chat` 146, `app/capabilities` 48, `app/session` 45,
+  `components/assistant-ui` 42, `app/settings` 20), 80 in `electron/`, 25 e2e. Headliners: chat
+  task status folding (HADESK-1189), Connect/Install cards in chat (HADESK-1188), long-line wrap
+  in text and Markdown previews, approval cards drawing the change on guarded file writes,
+  prompt-cache drilldown from the pill, group-chat rename/settings menu, Settings › Browser
+  browser+profile choice, GPT-Live voice model, OAuth provider health notifications, AppImage
+  self-update + unpack.
+- **New folders upstream has and the fork does not:** `agent/compaction` (53),
+  `hermes_cli/plugin_sdk` (26), `scripts/desktop_rig` (39), `hermes_cli/skill_catalog` (9),
+  `tests/hermes_cli` (211 test files).
+- **Fork-local work to preserve:** 31 commits since the regen (`a1ce21795c..main`), including the
+  loading-screen line landed the same day (`d2f36f1aed`, 9 commits: fork artwork restore,
+  desktop staleness notice, UI replay, the four boot screens, the settings row, reduced motion,
+  the glitching Berserk mark).
+- **Fork footprint in `apps/desktop/src`** (`fork_delta.py` vs `fde88fba71`): 3,030 changed =
+  318 renames + 2,504 rename-only + **146 genuine** + **60 added** + **2 deleted** → **208**.
+
 ### 2026-12-11 — regenerate onto `fde88fba71` (cycle `update/upstream-2026-12-11`)
 
 - **Target:** `fde88fba71` (upstream/main), **3,206** commits (non-merge) past `353b86cc2c`.
