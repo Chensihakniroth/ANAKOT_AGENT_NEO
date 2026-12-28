@@ -402,7 +402,13 @@ both trees as a conflict, and `--allow-unrelated-histories` scales the conflict 
 - **Gates:** `rebrand.py --verify` PASS; `pnpm run typecheck` clean; focused vitest 7 files /
   92 tests pass; `write-build-stamp.test.mjs` 10/11 — the `desktop` variant test fails on `main`
   too (pre-existing fork failure, not merge damage).
-- **Not landed yet:** awaits the operator's VM check before the tree transfer to `main`.
+- **Landed:** `main` = `519e0225c4a` (single-parent tree transfer, parent `2623a4f7a94`),
+  after the operator's VM QC. Verified tree-identical to the cycle tip `680cdb339eb`
+  (`git diff --stat main update/upstream-20261226` empty; both `^{tree}` resolve to
+  `d716313ed07`), so the gates above stand on the landed tree unchanged. Safety tag
+  `backup/pre-land-20261226` -> `2623a4f7a94`. Pre-land deletion audit: 262 paths deleted
+  `main` -> cycle, every one absent from the `6a133942eef` target (upstream removed or
+  moved them) -- no regen damage.
 
 ### 2026-12-26 — scan: divergence re-measured against the `fde88fba71` target (no port yet)
 
