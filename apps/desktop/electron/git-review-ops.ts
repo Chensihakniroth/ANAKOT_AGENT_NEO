@@ -157,7 +157,7 @@ function simpleGitFor(cwd, gitBin, config: string[], read?: { env: NodeJS.Proces
   // On Windows the binary tuple is [python.exe, host script]. simple-git has no
   // creationFlags slot; the script spawns the real git with CREATE_NO_WINDOW and
   // forwards argv unchanged.
-  const host = windowsGitHost()
+  const host = windowsGitHost(gitBin)
   const binary = simpleGitBinary(gitBin, host)
   const unsafeBinary = Boolean(gitBin) || Array.isArray(binary)
 
@@ -999,6 +999,74 @@ async function repoStatus(repoPath, gitBin) {
   return result
 }
 
+// ── Gitmap: commit history for the review pane's graph view ─────────────────
+// One `git log` read per refresh: sha, parents, author, epoch seconds, refs
+// decoration and subject. Field/record separators are control characters so a
+// subject may hold anything (spaces, pipes, commas) without breaking the parse.
+const LOG_DEFAULT = 200
+const LOG_CAP = 500
+const LOG_FIELD = '\x1f'
+const LOG_RECORD = '\x1e'
+
+async function reviewLog(repoPath: string, limit?: number | null, gitBin?: string | null) {
+  if (gitBin === null) {
+    return []
+  }
+
+  let cwd
+
+  try {
+    cwd = resolveRequestedPathForIpc(repoPath, { purpose: 'Review log' })
+  } catch {
+    return []
+  }
+
+  let read
+
+  try {
+    read = await readGitFor(cwd, gitBin)
+  } catch {
+    return []
+  }
+
+  if (!read) {
+    return []
+  }
+
+  const count = Math.min(Math.max(1, Number(limit) || LOG_DEFAULT), LOG_CAP)
+  const format = ['%H', '%P', '%an', '%at', '%D', '%s'].join('%x1f') + '%x1e'
+
+  try {
+    const raw = await read.git.raw(['log', `--max-count=${count}`, '--no-color', `--pretty=format:${format}`])
+
+    return raw
+      .split(LOG_RECORD)
+      .map(record => record.replace(/^\n+/, ''))
+      .filter(Boolean)
+      .map(record => {
+        const [sha, parents, author, at, decorate, subject] = record.split(LOG_FIELD)
+
+        return {
+          sha: sha || '',
+          parents: parents ? parents.split(' ').filter(Boolean) : [],
+          author: author || '',
+          at: Number(at) || 0,
+          refs: decorate
+            ? decorate
+                .split(',')
+                .map(ref => ref.trim())
+                .filter(Boolean)
+            : [],
+          subject: subject || ''
+        }
+      })
+      .filter(commit => commit.sha)
+  } catch {
+    // No commits yet (an unborn HEAD) or not a repo: an empty map, not an error.
+    return []
+  }
+}
+
 export {
   branchBase,
   fileDiffVsHead,
@@ -1011,6 +1079,7 @@ export {
   reviewCreatePr,
   reviewDiff,
   reviewList,
+  reviewLog,
   reviewPrList,
   reviewPush,
   reviewRevert,

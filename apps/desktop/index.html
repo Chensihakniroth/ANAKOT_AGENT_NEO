@@ -40,6 +40,8 @@
             scheme = dark ? 'dark' : 'light'
           }
           document.documentElement.style.backgroundColor = bg
+          document.documentElement.style.setProperty('--anakot-boot-background', bg)
+          document.documentElement.dataset.anakotBootPaint = ''
           if (scheme === 'dark' || scheme === 'light') {
             document.documentElement.style.colorScheme = scheme
           }
@@ -48,6 +50,12 @@
         // localStorage unavailable — keep UA defaults.
       }
     </script>
+    <style>
+      /* The base layer paints a light body over the canvas until applyTheme sets the mode. */
+      html[data-anakot-boot-paint]:not([data-anakot-mode]):not([data-anakot-glass]) body {
+        background-color: var(--anakot-boot-background);
+      }
+    </style>
   </head>
   <body>
     <div id="root" class="scrollbar-dt"></div>

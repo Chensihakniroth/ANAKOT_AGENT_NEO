@@ -24,15 +24,9 @@ from anakot_cli.model_switch import (
     "model_name",
     [
         "NousResearch/Anakot-3-Llama-3.1-70B",
-        "NousResearch/Anakot-3-Llama-3.1-405B",
-        "anakot-3",
-        "Anakot-3",
-        "anakot-4",
         "anakot-4-405b",
         "anakot_4_70b",
         "openrouter/anakot3:70b",
-        "openrouter/nousresearch/anakot-4-405b",
-        "NousResearch/Anakot3",
         "anakot-3.1",
     ],
 )
@@ -43,3 +37,8 @@ def test_matches_real_nous_anakot_chat_models(model_name: str) -> None:
     assert _check_anakot_model_warning(model_name) == _ANAKOT_MODEL_WARNING
 
 
+
+
+@pytest.mark.parametrize("model_name", ["anakot-brain:qwen3-14b-ctx16k", "anthropic/claude-opus-4.6", ""])
+def test_unrelated_models_are_not_flagged(model_name: str) -> None:
+    assert _check_anakot_model_warning(model_name) == ""

@@ -16,7 +16,8 @@ import { servedByAnakotCloud } from '@/lib/anakot-cloud-host'
 import type { UpdateTarget } from '@/lib/update-copy'
 import { $connection } from '@/store/session'
 
-function connectedToAnakotCloud(connection: AnakotConnection | null): boolean {
+/** Native Desktop whose active backend is a Anakot Cloud agent. */
+export function connectedToAnakotCloud(connection: AnakotConnection | null): boolean {
   return connection?.mode === 'remote' && (connection.remoteKind === 'cloud' || isAnakotCloudUrl(connection.baseUrl))
 }
 

@@ -113,11 +113,11 @@ export const en: Translations = {
     multiplexStandaloneBanner:
       "Your gateway serves only one profile. Not served: {profiles}. Why: {reason}. Fix: anakot gateway migrate --multiplex",
     dashboardDeprecatedBanner:
-      "The Web Dashboard is deprecated: the gateway's Webapp (`anakot webapp`) and Anakot Desktop replace it. See what a move would do with `anakot gateway migrate --backends --apply --dry-run`.",
+      "The Web Dashboard is deprecated: the gateway's Webapp (`anakot webapp`) and Anakot Desktop replace it. See what a move would do with `anakot gateway migrate --backends`.",
     dismiss: "Dismiss",
     sharedMetricsTitle: "Help improve Anakot?",
     sharedMetricsBody:
-      "Shared metrics are bounded counters, never prompts, files, paths or error text. Sharing sends them to Nous once a day.",
+      "Shared metrics are bounded counters, including Desktop layout (classic or redesigned interface, saved sidebar style, interface density and session list density, including defaults). Sharing sends counts to Nous daily, never prompts, files, paths or error text.",
     sharedMetricsReaskBody:
       "Asking once more: an earlier version could save \"No thanks\" before you saw this question.",
     sharedMetricsShare: "Share with Nous",

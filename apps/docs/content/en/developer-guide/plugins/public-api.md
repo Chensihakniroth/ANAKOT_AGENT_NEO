@@ -9,6 +9,13 @@ description: "The Anakot modules and names a plugin may import; anakot plugins v
 
 # Public plugin API
 
+:::caution[New Python plugins: import only `anakot_sdk`]
+Import Anakot code only from `anakot_sdk` and its public submodules (see the
+[Python SDK guide](./sdk-guide.md)). The `agent.*`, `anakot_cli.*`, `providers.*` and other module rows
+stay listed for existing `register(ctx)` plugins and for cases
+[outside the current SDK](./sdk-guide.md#outside-the-current-sdk).
+:::
+
 These are the Anakot modules and names a plugin may import. `anakot plugins validate` reads the same
 list (`anakot_cli/data/plugin_api.json`) and warns, without failing, on any other import of a Anakot
 module (catalog rule 9: public surfaces only). Imports of the standard library, third-party packages,
@@ -59,6 +66,21 @@ with a name allows that one name only.
 | `anakot_cli.plugin_provider_requests` | whole module | developer-guide / plugins docs |
 | `anakot_constants` | whole module | developer-guide / plugins docs |
 | `anakot_platform` | whole module | developer-guide / plugins docs |
+| `anakot_sdk` | whole module | developer-guide / plugins docs |
+| `anakot_sdk.commands` | whole module | developer-guide / plugins docs |
+| `anakot_sdk.context` | whole module | developer-guide / plugins docs |
+| `anakot_sdk.gemini` | whole module | developer-guide / plugins docs |
+| `anakot_sdk.hooks` | whole module | developer-guide / plugins docs |
+| `anakot_sdk.memory` | whole module | developer-guide / plugins docs |
+| `anakot_sdk.middleware` | whole module | developer-guide / plugins docs |
+| `anakot_sdk.models` | whole module | developer-guide / plugins docs |
+| `anakot_sdk.platform` | whole module | developer-guide / plugins docs |
+| `anakot_sdk.providers` | whole module | developer-guide / plugins docs |
+| `anakot_sdk.services` | whole module | developer-guide / plugins docs |
+| `anakot_sdk.surface` | whole module | developer-guide / plugins docs |
+| `anakot_sdk.terminal` | whole module | developer-guide / plugins docs |
+| `anakot_sdk.testing` | whole module | developer-guide / plugins docs |
+| `anakot_secret_port` | whole module | developer-guide / plugins docs |
 | `anakot_state` | `AsyncSessionDB` | developer-guide / plugins docs |
 | `anakot_state` | `DEFAULT_DB_PATH` | developer-guide / plugins docs |
 | `anakot_state` | `DeletedWalGenerationError` | developer-guide / plugins docs |
@@ -183,6 +205,8 @@ with a name allows that one name only.
 | `tools.skills_tool` | `skill_lookup_path_error` | plugins/index.md § Read the skill catalog |
 | `tools.skills_sync` | `dir_hash` | plugins/index.md § Read the skill catalog |
 | `tools.skill_usage` | `read_skill_name` | plugins/index.md § Read the skill catalog |
+| `anakot_cli.skill_catalog` | `SkillCatalogProvider` | skill-catalog-provider.md (experimental synchronous catalog and skill-local provenance) |
+| `tools.skill_usage` | `skill_file_lock` | skill-catalog-provider.md (experimental synchronous catalog and skill-local provenance) |
 | `gateway.session_context` | `get_session_env` | plugins/index.md § platform plugins: read session identity through the task-local context |
 | `agent.redact` | `redact_sensitive_text` | plugin-llm-access.md § From the plugin's frontend: a plugin RPC method (`force=True` where secrets must never leave) |
 | `anakot_cli.plugin_rpc` | `PluginClientRequestError` | developer-guide/plugins/index.md § Asking your desktop half (ctx.request_client) |
@@ -236,3 +260,4 @@ with a name allows that one name only.
 | `tools.schema_sanitizer` | `normalize_type_array` | model-provider-plugin.md § Public helpers for native Gemini reasoning |
 | `anakot_cli.config_effective` | `load_root_config` | plugins/index.md § Read the root Anakot home's config |
 | `anakot_cli.config_effective` | `RootConfigUnavailable` | plugins/index.md § Read the root Anakot home's config |
+| `agent.estop` | `check_paused` | plugins/index.md § Hold new work while Anakot is paused |

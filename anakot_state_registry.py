@@ -1,4 +1,4 @@
-"""Compatibility module for outside plugins that still import ``anakot_state_registry``; removed in v0.27.0.
+"""Compatibility module for outside plugins that still import ``anakot_state_registry``; removed in v1.3.0.
 
 ``acquire`` opens a ``anakot_state.SessionDB`` on the storage interface and ``release`` closes it; nothing is shared
 between callers. The first ``acquire`` in a process emits the ``anakot_state`` stand-in's one deprecation warning,

@@ -9,7 +9,7 @@ import pytest
 from gateway.config import GatewayConfig, Platform
 from gateway.run import GatewayRunner, _profile_runtime_scope
 from gateway.session import SessionStore, SessionSource
-from anakot_cli import goals
+from anakot_cli.goals import manager as goals
 from anakot_cli.heartbeat import HeartbeatManager, HeartbeatState
 from persistence_assembly import open_persistence, profile_scope
 

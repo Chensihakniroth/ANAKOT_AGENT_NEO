@@ -130,7 +130,7 @@ export const enErrorCodes: ThreadCopy['errorCodes'] = {
     title: "Can't reach the local model server",
     body: "The local model server isn't serving yet: it may still be starting. Retry in a moment, or switch to another model.",
     bodyNoRetry:
-      'The local model server is turned off. Start it from the Anakot desktop app or `anakot model` in a terminal, or switch to another model.'
+      'In the Anakot desktop app, choose Install runtime if it’s missing, or Turn on if it’s installed. You can also run `anakot model` in a terminal or switch models.'
   },
   SESSION_OWNER_UNCONFIRMED: {
     title: 'Your message may already be queued',

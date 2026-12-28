@@ -3,8 +3,10 @@ import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import { unwrapCloudSignInIpc } from '../../shared/src/cloud-signin-ipc'
 
 import type { DesktopDefaultProfileChange, DesktopProfileRoute } from './desktop-profile'
+import type { LaunchFacts } from './feature-flags'
 import type { GatewayServiceBridge, GatewayServiceStatus } from './gateway-service-types'
 import type { HudModifierApi, HudModifierStatus } from './hud-modifier-types'
+import type { UserDeviceBridge } from './user-device/bridge-types'
 import { customWindowControlsEnabled } from './window-controls'
 
 // Which translucency the OS can back. Asked synchronously because the renderer
@@ -18,8 +20,7 @@ const translucencySupport = ipcRenderer.sendSync('anakot:translucency:support')
 const hudWindowing = ipcRenderer.sendSync('anakot:hud:windowing')
 const hudNativeDrag = hudWindowing?.nativeDrag === true
 
-const launchFlags: { localModels?: boolean; assumeFreshInstall?: boolean; launchId?: string } | undefined =
-  ipcRenderer.sendSync('anakot:feature-flags')
+const launchFlags: Partial<LaunchFacts> | undefined = ipcRenderer.sendSync('anakot:feature-flags')
 
 // Local, sanitized skin payload for the first renderer theme paint. This does
 // not wait on `gateway.ready`, so an unreachable remote primary cannot force
@@ -30,12 +31,27 @@ const localSkin = ipcRenderer.sendSync('anakot:skin:local')
 // a preference set in another window or in this machine's Webapp paints at once.
 const uiPreferencesSnapshot = ipcRenderer.sendSync('anakot:ui-preferences:snapshot')
 
+// Remember notifications even while the renderer is still booting with an old descriptor.
+const endedLogins = new Set<string>()
+const logoutListeners = new Set<(id: string) => void>()
+ipcRenderer.on('anakot:remote-logout', (_event, id) => {
+  endedLogins.add(id)
+  logoutListeners.forEach(listener => listener(id))
+})
+
 contextBridge.exposeInMainWorld('anakotDesktop', {
+  onRemoteLogout: callback => {
+    endedLogins.forEach(id => callback(id))
+    logoutListeners.add(callback)
+
+    return () => logoutListeners.delete(callback)
+  },
   glassSupported: translucencySupport?.glass === true,
   translucencySupported: translucencySupport?.translucency === true,
   // Launch-flag fact: the app was started with --local, so the renderer may
   // show the local-models surfaces. Static for the window's lifetime.
   localModelsEnabled: launchFlags?.localModels === true,
+  remoteOnlyBackend: launchFlags?.remoteOnlyBackend === true,
   // Dev-only launch fact: an unpackaged app started with --fresh-install, so
   // onboarding treats this launch as a fresh install. Always false when packaged.
   assumeFreshInstall: launchFlags?.assumeFreshInstall === true,
@@ -58,7 +74,9 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
   getEmbedHostOrigin: () => ipcRenderer.invoke('anakot:embed-host:origin'),
   // Registry-scoped backend resolution: { connectionId, profile } → descriptor.
   getConnectionFor: payload => ipcRenderer.invoke('anakot:connection:for', payload).then(unwrapCloudSignInIpc),
-  getProfileRoutes: profiles => ipcRenderer.invoke('anakot:plugin-profile-routes', profiles),
+  getProfileRoutes: (profiles, connectionId) =>
+    ipcRenderer.invoke('anakot:plugin-profile-routes', profiles, connectionId),
+  relayOwnerId: () => ipcRenderer.invoke('anakot:relay-owner-id'),
   revalidateConnection: (opts?: { connectionId?: null | string; force?: boolean; primary?: boolean }) =>
     ipcRenderer.invoke('anakot:connection:revalidate', opts),
   getGatewayWsUrl: (profile, options) =>
@@ -72,6 +90,15 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
   getPluginWsUrl: payload => ipcRenderer.invoke('anakot:plugin:ws-url', payload),
   // Union agent roster across every registered connection.
   getAgentRoster: () => ipcRenderer.invoke('anakot:agents:roster'),
+  // Main → renderer: a source the last enumeration deferred can now be enumerated (a cold-start
+  // Anakot Cloud listing resolved and named the machine awake), so a mounted roster re-pulls now
+  // instead of waiting for a window focus. Carries no payload: nothing in the registry changed.
+  onAgentRosterChanged: callback => {
+    const listener = () => callback()
+    ipcRenderer.on('anakot:agents:roster-changed', listener)
+
+    return () => ipcRenderer.removeListener('anakot:agents:roster-changed', listener)
+  },
   openSessionWindow: (sessionId, opts) => ipcRenderer.invoke('anakot:window:openSession', sessionId, opts),
   openSessionInTerminal: (sessionId, opts) => ipcRenderer.invoke('anakot:window:openInTerminal', sessionId, opts),
   openWindow: (options?: DesktopProfileRoute) => ipcRenderer.invoke('anakot:window:openInstance', options),
@@ -256,6 +283,11 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
     // Main cannot invoke the primary renderer, so it receives this ack (#85590).
     ackSubmit: (correlationId, result) => ipcRenderer.send('anakot:quick-entry:ack', { correlationId, result }),
     dismiss: () => ipcRenderer.send('anakot:quick-entry:dismiss'),
+    // Quick window only: other apps' windows by name, capture of the one picked,
+    // and dropping a captured image the user removed before sending.
+    listWindows: () => ipcRenderer.invoke('anakot:quick-entry:windows'),
+    captureWindow: choiceId => ipcRenderer.invoke('anakot:quick-entry:capture-window', choiceId),
+    releaseWindow: attachmentId => ipcRenderer.invoke('anakot:quick-entry:release-window', attachmentId),
     // Primary renderer → main → quick window: gateway connection state + the
     // recent-session options the target picker offers. Main caches the latest
     // payload so a freshly spawned quick window starts from truth.
@@ -293,6 +325,7 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
   },
   getBootProgress: () => ipcRenderer.invoke('anakot:boot-progress:get'),
   getConnectionConfig: profile => ipcRenderer.invoke('anakot:connection-config:get', profile),
+  transferSource: profile => ipcRenderer.invoke('anakot:transfer-source', profile),
   saveConnectionConfig: payload => ipcRenderer.invoke('anakot:connection-config:save', payload),
   applyConnectionConfig: payload => ipcRenderer.invoke('anakot:connection-config:apply', payload),
   testConnectionConfig: payload => ipcRenderer.invoke('anakot:connection-config:test', payload),
@@ -380,13 +413,13 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
   claimStartupLatency: () => ipcRenderer.invoke('anakot:startup-latency:claim'),
   requestMicrophoneAccess: () => ipcRenderer.invoke('anakot:requestMicrophoneAccess'),
   readWindowBelow: () => ipcRenderer.invoke('anakot:window:readBelow'),
-  readFileDataUrl: filePath => ipcRenderer.invoke('anakot:readFileDataUrl', filePath),
+  readFileDataUrl: (filePath, mode) => ipcRenderer.invoke('anakot:readFileDataUrl', filePath, mode),
   readFileDataUrlForAttach: filePath => ipcRenderer.invoke('anakot:readFileDataUrlForAttach', filePath),
   dataUrlReadMax: {
     get: () => ipcRenderer.invoke('anakot:data-url-read-max:get'),
     set: maxMb => ipcRenderer.invoke('anakot:data-url-read-max:set', maxMb)
   },
-  readFileText: filePath => ipcRenderer.invoke('anakot:readFileText', filePath),
+  readFileText: (filePath, options) => ipcRenderer.invoke('anakot:readFileText', filePath, options),
   readPluginSource: (filePath: string) => ipcRenderer.invoke('anakot:readPluginSource', filePath),
   selectPaths: options => ipcRenderer.invoke('anakot:selectPaths', options),
   selectSavePath: options => ipcRenderer.invoke('anakot:selectSavePath', options),
@@ -417,7 +450,8 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
       return ''
     }
   },
-  normalizePreviewTarget: (target, baseDir) => ipcRenderer.invoke('anakot:normalizePreviewTarget', target, baseDir),
+  normalizePreviewTarget: (target, baseDir, mode) =>
+    ipcRenderer.invoke('anakot:normalizePreviewTarget', target, baseDir, mode),
   watchPreviewFile: url => ipcRenderer.invoke('anakot:watchPreviewFile', url),
   watchDirectory: dir => ipcRenderer.invoke('anakot:watchDirectory', dir),
   stopPreviewFileWatch: id => ipcRenderer.invoke('anakot:stopPreviewFileWatch', id),
@@ -468,6 +502,20 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
 
     return () => ipcRenderer.removeListener('anakot:f12-shortcut', listener)
   },
+  setArchiveUndoShortcutActive: active => ipcRenderer.send('anakot:archiveUndoShortcutActive', Boolean(active)),
+  onUndoShortcut: callback => {
+    const listener = (_event: Electron.IpcRendererEvent, source?: 'menu') => callback(source)
+    ipcRenderer.on('anakot:undo-shortcut', listener)
+
+    return () => ipcRenderer.removeListener('anakot:undo-shortcut', listener)
+  },
+  setPreviewSelectAllActive: active => ipcRenderer.send('anakot:previewSelectAllActive', Boolean(active)),
+  onPreviewSelectAll: callback => {
+    const listener = () => callback()
+    ipcRenderer.on('anakot:preview-select-all', listener)
+
+    return () => ipcRenderer.removeListener('anakot:preview-select-all', listener)
+  },
   setPreviewShortcutActive: active => ipcRenderer.send('anakot:previewShortcutActive', Boolean(active)),
   setPreviewGuestHidden: (webContentsId, hidden) =>
     ipcRenderer.send('anakot:preview-guest-hidden', { webContentsId, hidden: Boolean(hidden) }),
@@ -495,6 +543,7 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
   },
   openPreviewInBrowser: url => ipcRenderer.invoke('anakot:openPreviewInBrowser', url),
   reachPreviewUrl: url => ipcRenderer.invoke('anakot:preview:reach', url),
+  getConnectionTarget: profile => ipcRenderer.invoke('anakot:connection:target', profile),
   setActiveConnectionRoute: route => ipcRenderer.send('anakot:connection:active-route', route),
   fetchLinkTitle: url => ipcRenderer.invoke('anakot:fetchLinkTitle', url),
   resolveFavicon: url => ipcRenderer.invoke('anakot:resolveFavicon', url),
@@ -527,6 +576,7 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
     }
   },
   revealLogs: () => ipcRenderer.invoke('anakot:logs:reveal'),
+  takeCrashRecoveryNotices: () => ipcRenderer.invoke('anakot:crash-notice:take'),
   getRecentLogs: () => ipcRenderer.invoke('anakot:logs:recent'),
   // Fire-and-forget: persists a renderer error-boundary catch (with component
   // stack) to desktop.log so crashes survive the window (#79428).
@@ -581,7 +631,8 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
       shipInfo: repoPath => ipcRenderer.invoke('anakot:git:review:shipInfo', repoPath),
       prList: (repoPath, branches, numbers) =>
         ipcRenderer.invoke('anakot:git:review:prList', repoPath, branches, numbers),
-      createPr: repoPath => ipcRenderer.invoke('anakot:git:review:createPr', repoPath)
+      createPr: repoPath => ipcRenderer.invoke('anakot:git:review:createPr', repoPath),
+      log: (repoPath, limit) => ipcRenderer.invoke('anakot:git:review:log', repoPath, limit)
     }
   },
   terminal: {
@@ -607,11 +658,17 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
     }
   },
   userDevice: {
+    ...(launchFlags?.remoteOnlyBackend === true
+      ? {
+          ripgrep: (action: string) => ipcRenderer.invoke('anakot:light-ripgrep', action),
+          tools: (action: string) => ipcRenderer.invoke('anakot:light-tools', action)
+        }
+      : {}),
     state: () => ipcRenderer.invoke('anakot:user-device:state'),
-    setMode: (agent, mode) => ipcRenderer.invoke('anakot:user-device:set-mode', agent, mode),
+    setMode: (...args) => ipcRenderer.invoke('anakot:user-device:set-mode', ...args),
     forgetAgent: (agent, renamedTo) => ipcRenderer.invoke('anakot:user-device:forget-agent', agent, renamedTo),
-    authorize: (params, agent) => ipcRenderer.invoke('anakot:user-device:authorize', params, agent),
-    grant: (agent, sessionId, scope) => ipcRenderer.invoke('anakot:user-device:grant', agent, sessionId, scope),
+    authorize: (params, agent, consented) =>
+      ipcRenderer.invoke('anakot:user-device:authorize', params, agent, consented === true),
     exec: (params, agent) => ipcRenderer.invoke('anakot:user-device:exec', params, agent),
     cancel: (params, agent) => ipcRenderer.invoke('anakot:user-device:cancel', params, agent),
     release: (params, agent) => ipcRenderer.invoke('anakot:user-device:release', params, agent),
@@ -621,7 +678,7 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
 
       return () => ipcRenderer.removeListener('anakot:user-device:changed', listener)
     }
-  },
+  } satisfies UserDeviceBridge,
   onClosePreviewRequested: callback => {
     const listener = () => callback()
     ipcRenderer.on('anakot:close-preview-requested', listener)
@@ -629,7 +686,14 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
     return () => ipcRenderer.removeListener('anakot:close-preview-requested', listener)
   },
   onPreviewNav: callback => {
-    const listener = (_event, command) => callback(command)
+    const listener = (_event, command, requestId?: unknown) => {
+      const claimed = callback(command) === true
+
+      if (typeof requestId === 'number') {
+        ipcRenderer.send('anakot:preview-nav-result', requestId, claimed)
+      }
+    }
+
     ipcRenderer.on('anakot:preview-nav', listener)
 
     return () => ipcRenderer.removeListener('anakot:preview-nav', listener)
@@ -672,6 +736,7 @@ contextBridge.exposeInMainWorld('anakotDesktop', {
   },
   probePluginRepo: payload => ipcRenderer.invoke('anakot:plugin:probe', payload),
   installDesktopPlugin: payload => ipcRenderer.invoke('anakot:plugin:installDesktop', payload),
+  followDesktopHalf: payload => ipcRenderer.invoke('anakot:plugin:followDesktopHalf', payload),
   removeDesktopPlugin: payload => ipcRenderer.invoke('anakot:plugin:removeDesktop', payload),
   onWindowStateChanged: callback => {
     const listener = (_event, payload) => callback(payload)

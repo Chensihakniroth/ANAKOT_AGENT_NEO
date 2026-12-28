@@ -10,6 +10,8 @@ Every read, stat, existence check and write of an agent's user `config.yaml` goe
 `anakot_cli/config_backend.py`. The backend is chosen once per process from
 `ANAKOT_CONFIG_BACKEND`, never from a config value: `file` is the default, and `remote` is
 [Remote Config](../user-guide/remote-config.md) (`plugins/config_backends/remote/`).
+`anakot_cli/config_backend_selection.py::selected_backend_name()` names the selected kind after
+the deployment bootstrap (a home's `.env` can select it) without constructing the backend.
 
 ## Helpers
 

@@ -9,7 +9,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "fs"
 import { resolve, join, relative, posix } from "path"
 import productIdentity from "../product-identity.cjs"
-import { COMMIT_TAG_RE, channelBuildRequest, releaseVersion } from "../../../scripts/msix-shared.mjs"
+import { CANARY_TAG_RE, COMMIT_TAG_RE, channelBuildRequest, releaseVersion } from "../../../scripts/msix-shared.mjs"
 import { validateBundleEnvironment } from "./bundle-env.mjs"
 import { execFileSync } from "child_process"
 
@@ -254,17 +254,15 @@ export function buildStampPayload(stamp, env = process.env, platform = process.p
   if (variant === 'bundled') base.receiverProtocol = 1
   if (variant === 'bundled' && platform === 'darwin') base.signedDmg = true
 
-  // `desktop` is the GUI-only payload of the same bundled product, so it takes
-  // the bundled update owner (the OS App Installer on Windows) — it shares that
-  // product's app identity, feed and MSIX identity.
-  const bundledMechanism = { win32: 'app-installer', darwin: 'electron-updater' }[platform] || 'external'
+  // Linux bundles ship only an AppImage; the app falls back to external when it runs as anything else.
+  const native = { win32: 'app-installer', darwin: 'electron-updater', linux: 'electron-updater' }[platform]
   const updateMechanism = {
     '': 'self',
     bootstrap: 'self',
     store: 'microsoft-store',
-    // Linux bundles ship only an AppImage; the app falls back to external when it runs as anything else.
-    bundled: { win32: 'app-installer', darwin: 'electron-updater', linux: 'electron-updater' }[platform] || 'external',
-    light: platform === 'darwin' ? 'electron-updater' : 'external'
+    bundled: native || 'external',
+    // Only Canaries publish Light feeds; any other Light build has none to poll.
+    light: (CANARY_TAG_RE.test(env.ANAKOT_PAYLOAD_TAG || '') && native) || 'external'
   }[variant]
   if (!updateMechanism) throw new Error(`Unknown desktop variant: ${variant}`)
   if (channelBuild && (updateMechanism === 'external' || platform === 'linux')) throw new Error('Channel builds require a supported native update owner')

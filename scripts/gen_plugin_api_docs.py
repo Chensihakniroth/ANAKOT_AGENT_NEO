@@ -29,6 +29,13 @@ description: "The Anakot modules and names a plugin may import; anakot plugins v
 
 # Public plugin API
 
+:::caution[New Python plugins: import only `anakot_sdk`]
+Import Anakot code only from `anakot_sdk` and its public submodules (see the
+[Python SDK guide](./sdk-guide.md)). The `agent.*`, `anakot_cli.*`, `providers.*` and other module rows
+stay listed for existing `register(ctx)` plugins and for cases
+[outside the current SDK](./sdk-guide.md#outside-the-current-sdk).
+:::
+
 These are the Anakot modules and names a plugin may import. `anakot plugins validate` reads the same
 list (`anakot_cli/data/plugin_api.json`) and warns, without failing, on any other import of a Anakot
 module (catalog rule 9: public surfaces only). Imports of the standard library, third-party packages,

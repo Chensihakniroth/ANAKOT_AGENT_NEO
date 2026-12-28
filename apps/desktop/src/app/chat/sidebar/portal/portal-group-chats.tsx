@@ -31,14 +31,13 @@ import {
   bindGatewayGroupRoom,
   disbandGatewayGroupRoom,
   type GatewayGroupRoom,
-  useGatewayGroupRooms
+  useGatewayGroupRoomRead
 } from '@/plugins/anakot-bots/canonical-group-registry'
 import { CanonicalGroupRow } from '@/plugins/anakot-bots/canonical-group-row'
 import { CreateGroupChatDialog } from '@/plugins/anakot-bots/create-dialog'
 import { $botMeta, $lastRoster } from '@/plugins/anakot-bots/data'
 import { $groupChats, $groupChatWorkspace } from '@/plugins/anakot-bots/group-chat'
 import { disbandGroupChat, openGroupChat } from '@/plugins/anakot-bots/group-chat-view'
-import { gatewayGroupEngine } from '@/plugins/anakot-bots/group-engine'
 import { groupChatMemberBots, groupChatNames } from '@/plugins/anakot-bots/group-membership'
 import { useBots } from '@/plugins/anakot-bots/i18n'
 import type { RosterRow } from '@/plugins/anakot-bots/types'
@@ -62,7 +61,7 @@ export interface GroupChatMatches {
  * goes. Agents never opened in this window list nothing here until they are.
  */
 function useSeenGatewayRooms(): GatewayGroupRoom[] {
-  const current = useGatewayGroupRooms()
+  const { rooms: current, unreadProfiles: unreadAgents } = useGatewayGroupRoomRead()
   const connectionId = useValue(host.state.connectionId)
   const profile = useStore($activeGatewayProfile)
   const roster = useStore($lastRoster)
@@ -76,8 +75,12 @@ function useSeenGatewayRooms(): GatewayGroupRoom[] {
   // every render, and a subscriber would turn it into a loop.
   const earlier = $seenGroupRooms.get().filter(
     room =>
+      // A host-wide read lists every agent's rooms: one it left out is gone, unless that agent's
+      // rooms could not be read this time (then what was seen stays until a read reaches it).
+      (!unreadAgents || unreadAgents.includes(room.binding.profile)) &&
       room.binding.connectionId === connectionId &&
-      room.binding.profile !== profile &&
+      // The active agent's rooms come from the read, unless that agent is the one it missed.
+      (room.binding.profile !== profile || Boolean(unreadAgents?.includes(profile))) &&
       (!agents.size || agents.has(room.binding.profile)) &&
       !ids.has(room.room.room_id) &&
       !disbanded.has(room.key)
@@ -97,15 +100,10 @@ export function useGroupChatMatches(query: string): GroupChatMatches {
   const rooms = useStore($groupChats)
   const gatewayRooms = useSeenGatewayRooms()
   const needle = query.trim().toLocaleLowerCase()
-  // A gateway room the gateway list already shows must not also hold its
-  // durable stub's classic row; the stub row stands in only while its own
-  // agent's store is not the one being listed.
-  const listedRoomIds = new Set(gatewayRooms.map(room => room.room.room_id))
 
   return {
     rooms: gatewayRooms.filter(room => room.name.toLocaleLowerCase().includes(needle)),
-    names: groupChatNames(meta, rooms).filter(name => name.toLocaleLowerCase().includes(needle) &&
-      !listedRoomIds.has(rooms[name]?.roomId || gatewayGroupEngine(rooms[name]).engine?.roomId || ''))
+    names: groupChatNames(meta, rooms).filter(name => name.toLocaleLowerCase().includes(needle))
   }
 }
 
@@ -220,7 +218,9 @@ function LegacyGroupChatRow({ active, group, label, members, onDisband, onOpen }
           >
             <Codicon className="portal-group-icon" name="organization" />
             <span className="portal-session-title">{group}</span>
-            <span className="portal-session-meta">{b.group.memberCount(members.length)}</span>
+            <span className="portal-session-meta" data-slot="group-chat-meta">
+              {b.group.memberCount(members.length)}
+            </span>
           </RowButton>
           <GroupChatRowActions label={label} onDisband={onDisband} onOpen={onOpen} />
         </div>

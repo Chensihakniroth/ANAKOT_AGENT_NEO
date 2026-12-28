@@ -374,6 +374,36 @@ both trees as a conflict, and `--allow-unrelated-histories` scales the conflict 
 
 ## Porting log
 
+### 2026-12-26 — regenerate onto `6a133942eef` (cycle `update/upstream-20261226`)
+
+- **Target:** `6a133942eef` (upstream/main, 2026-12-26), 8,601 commits (non-merge) past
+  `fde88fba71`. Cycle room `D:/School/PROJECT/anakot-regen-20261226`; safety tag
+  `backup/pre-update-20261226` -> `2623a4f7a94`.
+- **Transform:** `rebrand.py --apply --verify` **PASS** on 33,394 files (19,960 content rewrites,
+  658 path renames, 3,691 protected occurrences, 40 brand files restored). Seeded tooling only,
+  then apply, then carry — never the carry set before the transform.
+- **Carry set:** 66 fork-only paths (191 fork-added vs the old target; 125 already present in the
+  transformed tree; all 66 absent from upstream in both spellings). Carried via `git archive`.
+- **Residue replayed** (patches via `git diff <sha>^ <sha> -- <residue paths> | git apply --3way`):
+  the 31 fork-local commits since the last landing, oldest first. Conflicts resolved:
+  `8e6ecb7f1e6` (3: sidebar.css fork, DESIGN.md mixed, group-chats test), `f57cfb4fb28` (17:
+  READMEs fork, build-stamp both, simplified-global-nav fork badge + upstream `data-window-drag`,
+  10 prompt-surface fixtures re-rendered), `de6b45edce1` (fork overlay design kept), `f0f08bca68f`,
+  `b554ec448cc` (LoadingScreenSection spliced into upstream's redesigned Appearance page;
+  `a5cd236ee1e`'s manifest + CSS folded in), `c528822a943` (main.ts imports + previewKindForFile
+  with upstream's `automatic`, preview-file imports, fr.ts fork), `cc1fd9f8ee2` (preview-file
+  ours), `7cc46176eb7` (i18n ours), `e4f5e84bb07` (98 files: i18n ours, guest-ipc keeps
+  `notePreviewNavClaim`).
+- **Post-merge repairs:** closed `PreviewSelectAllScroller` (conflict cut mid-function); fixed
+  `bots-shell-wording.test.ts` closing braces; ported `DecodeText` `dissolve` prop back into
+  upstream's rewritten file; restored `data-slot="group-chat-meta"` on the fork's group-chat row;
+  aligned the fork's tray tests with upstream's newer bell/dismiss semantics; fixed
+  `tray.dismiss` -> `tray.dismissNotification` then `dismissNamed(title)`.
+- **Gates:** `rebrand.py --verify` PASS; `pnpm run typecheck` clean; focused vitest 7 files /
+  92 tests pass; `write-build-stamp.test.mjs` 10/11 — the `desktop` variant test fails on `main`
+  too (pre-existing fork failure, not merge damage).
+- **Not landed yet:** awaits the operator's VM check before the tree transfer to `main`.
+
 ### 2026-12-26 — scan: divergence re-measured against the `fde88fba71` target (no port yet)
 
 Read-only scan, no tree change. `upstream/main` = `6a133942eef` (2026-12-26), fetched fresh.

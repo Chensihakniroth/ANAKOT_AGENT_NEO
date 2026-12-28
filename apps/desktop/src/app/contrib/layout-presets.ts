@@ -94,6 +94,54 @@ export const QUAD_TREE = split(
   [3, 1]
 )
 
+// ---------------------------------------------------------------------------
+// IDE presets — the VS Code arrangement: chat as the editor, one tool panel
+// beside it (review / files / terminal as tabs), the terminal a bottom band.
+// The portal shell consolidates every tool into ONE side panel to the right of
+// the chat (developer-tool-panel.ts), so each preset keeps a single tool group
+// there; splitting tools into several zones leaves them unrendered once layout
+// edit mode ends.
+// ---------------------------------------------------------------------------
+
+// IDE chat — the chat is the editor. Sessions left, the tool panel (review +
+// files) right, and the terminal a full-width band under everything instead of
+// hiding under the rail as in Default.
+export const IDE_CHAT_TREE = split(
+  'column',
+  [
+    split(
+      'row',
+      [group(['sessions']), group(['workspace']), group(['review', 'files'])],
+      [1, 3.4, 1.25],
+      'spl-ide-main'
+    ),
+    group(['terminal'])
+  ],
+  [3, 1],
+  'spl-ide-chat'
+)
+
+// IDE git review — the git review pane is the hero: the tool panel takes the
+// larger share, Review in front with files and terminal resting behind it, and
+// the chat narrows to a dock.
+export const IDE_GIT_TREE = split(
+  'row',
+  [group(['sessions']), group(['workspace']), group(['review', 'files', 'terminal'])],
+  [1, 2.2, 2.4],
+  'spl-ide-git'
+)
+
+const IDE_GIT_RESTING = ['files', 'terminal'] as const
+
+// IDE split — files first: the tool panel fronts the file tree with review and
+// terminal as tabs behind it, chat at a medium width.
+export const IDE_SPLIT_TREE = split(
+  'row',
+  [group(['sessions']), group(['workspace']), group(['files', 'review', 'terminal'])],
+  [1, 3, 1.5],
+  'spl-ide-split'
+)
+
 export function registerLayoutPresets() {
   // Simple is always the Basic arrangement; its one choice is which side the
   // sidebar sits. The decks are Advanced — arranging tooling is the point.
@@ -110,6 +158,16 @@ export function registerLayoutPresets() {
     { id: 'default', title: 'Default', order: 0, tree: DEFAULT_TREE, tier: 'advanced' },
     { id: 'basic', title: 'Basic', order: 5, tree: BASIC_TREE, resting: BASIC_RESTING, tier: 'advanced' },
     { id: 'focus', title: 'Focus', order: 10, tree: FOCUS_TREE, resting: ['terminal'], tier: 'advanced' },
+    { id: 'ide-chat', title: 'IDE chat', order: 12, tree: IDE_CHAT_TREE, tier: 'advanced' },
+    {
+      id: 'ide-git',
+      title: 'IDE git review',
+      order: 14,
+      tree: IDE_GIT_TREE,
+      resting: IDE_GIT_RESTING,
+      tier: 'advanced'
+    },
+    { id: 'ide-split', title: 'IDE split', order: 16, tree: IDE_SPLIT_TREE, tier: 'advanced' },
     {
       id: 'terminal-deck',
       title: 'Terminal deck',

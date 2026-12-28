@@ -32,18 +32,33 @@ const loadRepoScan = () =>
 export interface GitIpcDeps {
   resolveGitBinary: () => string | null
   resolveGhBinary: () => string | null
+
+  // The profile a window serves (its route, else the primary) under the Anakot
+  // root: that profile's config.yaml sets `worktree_min_free_gb`.
+  root: string
+  windowConnectionRoutes: { get: (webContentsId: number) => null | { profile?: null | string } }
+  primaryProfileKey: () => string
 }
 
-export function registerGitIpc({ resolveGitBinary, resolveGhBinary }: GitIpcDeps) {
+export function registerGitIpc(deps: GitIpcDeps) {
+  const { resolveGitBinary, resolveGhBinary } = deps
+
   // Git-driven worktree management ("Start work" flow). Errors surface to the
   // renderer as rejected promises so it can toast a friendly message.
   ipcMain.handle('anakot:git:worktreeList', async (_event, repoPath) =>
     (await loadWorktreeOps()).listWorktrees(repoPath, resolveGitBinary())
   )
 
-  ipcMain.handle('anakot:git:worktreeAdd', async (_event, repoPath, options) =>
-    (await loadWorktreeOps()).addWorktree(repoPath, options || {}, resolveGitBinary())
-  )
+  ipcMain.handle('anakot:git:worktreeAdd', async (event, repoPath, options) => {
+    const profile = deps.windowConnectionRoutes.get(event.sender.id)?.profile ?? deps.primaryProfileKey()
+    const [{ addWorktree }, { localSkinHome }, { readWorktreeMinFreeGb }] = await Promise.all([
+      loadWorktreeOps(),
+      import('./local-skin'),
+      import('./worktree-disk-space')
+    ])
+    const floor = readWorktreeMinFreeGb(localSkinHome(deps.root, profile))
+    return addWorktree(repoPath, options || {}, resolveGitBinary(), floor)
+  })
 
   ipcMain.handle('anakot:git:worktreeRemove', async (_event, repoPath, worktreePath, options) =>
     (await loadWorktreeOps()).removeWorktree(repoPath, worktreePath, options || {}, resolveGitBinary())
@@ -110,6 +125,11 @@ export function registerGitIpc({ resolveGitBinary, resolveGhBinary }: GitIpcDeps
   )
   ipcMain.handle('anakot:git:review:createPr', async (_event, repoPath) =>
     (await loadReviewOps()).reviewCreatePr(repoPath, resolveGitBinary(), resolveGhBinary())
+  )
+  // Gitmap: the commit log behind the review pane's graph tab (sha, parents, author,
+  // epoch time, ref decoration, subject). Empty on a non-repo / unborn HEAD.
+  ipcMain.handle('anakot:git:review:log', async (_event, repoPath, limit) =>
+    (await loadReviewOps()).reviewLog(repoPath, limit, resolveGitBinary())
   )
 
   // Repo-first project discovery: scan bounded roots for git repos (pure fs walk,

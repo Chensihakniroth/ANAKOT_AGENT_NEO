@@ -11,6 +11,7 @@ import type { MachineProfile } from '../electron/machine-profile'
 import type { AnakotNotification } from '../electron/notification-types'
 import type { KeepAwakeMode } from '../electron/power-save'
 import type { PresenceSnapshot } from '../electron/presence'
+import type { QuickEntryWindowCaptureResult, QuickEntryWindowList } from '../electron/quick-entry-window-picker'
 import type { UpdateHoldWire } from '../electron/update-hold-types'
 import type { UpdateRunReport } from '../electron/updater/update-metrics'
 import type { UserDeviceBridge } from '../electron/user-device/bridge-types'
@@ -86,12 +87,17 @@ declare global {
       }) => Promise<string>
       // Union agent roster across every registered connection.
       getAgentRoster?: () => Promise<DesktopAgentRoster>
+      // A source the last roster enumeration deferred became enumerable (a cold-start Anakot
+      // Cloud listing confirmed its machine awake after the wait timed out). Consumers re-pull
+      // `getAgentRoster` now; absent on hosts that never defer.
+      onAgentRosterChanged?: (callback: () => void) => () => void
       // Credential-free routes across the union connection registry. The
       // optional profile list is used only by the single-local v1 fallback;
       // endpoint and auth material never crosses the IPC boundary.
-      getProfileRoutes: (profiles: string[]) => Promise<DesktopPluginProfileRoute[]>
+      getProfileRoutes: (profiles: string[], connectionId?: string) => Promise<DesktopPluginProfileRoute[]>
       // Loopback origin serving the YouTube player wrapper (packaged file:// renderer).
       getEmbedHostOrigin?: () => Promise<string>
+      relayOwnerId?: () => Promise<string>
       // Reconnect-after-wake recovery: liveness-probe the cached PRIMARY backend
       // and drop it if a remote one has gone unreachable, so the next
       // getConnection() rebuilds a reachable descriptor instead of the renderer
@@ -227,6 +233,11 @@ declare global {
         ackSubmit: (correlationId: string, result: QuickEntrySubmitResult) => void
         // Quick window → main: hide without sending (Escape / blur).
         dismiss: () => void
+        // Quick window only: other apps' windows by name, a capture of the one
+        // picked (owner-bound, single-use), and dropping a removed capture.
+        listWindows: () => Promise<QuickEntryWindowList>
+        captureWindow: (choiceId: string) => Promise<QuickEntryWindowCaptureResult>
+        releaseWindow: (attachmentId: string) => Promise<void>
         // Primary renderer → main → quick window: gateway connection state +
         // the recent-session options. Main caches the latest push and replays
         // it to a quick window spawned later.
@@ -248,8 +259,13 @@ declare global {
       }
       getBootProgress: () => Promise<DesktopBootProgress>
       getConnectionConfig: (profile?: null | string) => Promise<DesktopConnectionConfig>
+      // What a source without a saved connection resolves to now: 'local', its URL, or its SSH target.
+      // Desktop only: the Webapp's own source is the gateway serving it.
+      transferSource?: (profile?: null | string) => Promise<string>
       saveConnectionConfig: (payload: DesktopConnectionConfigInput) => Promise<DesktopConnectionConfig>
-      applyConnectionConfig: (payload: DesktopConnectionConfigInput) => Promise<DesktopConnectionConfig>
+      /** Light preflights in selection order. Only the picker can receive a failed pick. */
+      applyConnectionConfig(payload: DesktopConnectionConfigInput & { cloudSelection: DesktopCloudAgent[] }): Promise<DesktopConnectionConfig | { failedPick: number }>
+      applyConnectionConfig(payload: DesktopConnectionConfigInput): Promise<DesktopConnectionConfig>
       testConnectionConfig: (payload: DesktopConnectionConfigInput) => Promise<DesktopConnectionTestResult>
       // Plugin SDK host.setProfileBackend / clearProfileBackend. Main confirms
       // natively; `confirm*` asks first and returns a one-time grant.
@@ -301,10 +317,8 @@ declare global {
       sshConfigHosts: () => Promise<DesktopSshHostsResult>
       sshResolveHost: (host: string) => Promise<DesktopSshResolveResult>
       probeConnectionConfig: (remoteUrl: string) => Promise<DesktopConnectionProbeResult>
-      oauthLoginConnectionConfig: (
-        remoteUrl: string,
-        options?: DesktopOauthLoginOptions
-      ) => Promise<DesktopOauthLoginResult>
+      oauthLoginConnectionConfig: (remoteUrl: string, options?: DesktopOauthLoginOptions) => Promise<DesktopOauthLoginResult>
+      onRemoteLogout?: (callback: (id: string) => void) => () => void
       oauthLogoutConnectionConfig: (remoteUrl: string) => Promise<DesktopOauthLogoutResult>
       // Anakot Cloud: one system-browser sign-in powers discovery + silent
       // per-agent sign-in (portal token exchange). `agentId` is an optional
@@ -371,7 +385,7 @@ declare global {
           title: string
         } | null
       } | null>
-      readFileDataUrl: (filePath: string) => Promise<string | AnakotReadFileErrorResult>
+      readFileDataUrl: (filePath: string, mode?: 'automatic') => Promise<string | AnakotReadFileErrorResult>
       /** Remote non-image attach: higher dedicated cap than preview/Settings default. */
       readFileDataUrlForAttach?: (filePath: string) => Promise<string | AnakotReadFileErrorResult>
       /** Settings → Chat: max size for local files loaded as data URLs (attach/preview). */
@@ -379,10 +393,13 @@ declare global {
         get: () => Promise<{ defaultMaxMb: number; maxBytes: number; maxMb: number }>
         set: (maxMb: number) => Promise<{ defaultMaxMb: number; maxBytes: number; maxMb: number }>
       }
-      readFileText: (filePath: string) => Promise<AnakotReadFileTextResult | AnakotReadFileErrorResult>
+      readFileText: (
+        filePath: string,
+        options?: { automatic?: boolean; full?: boolean; workspaceRoot?: string }
+      ) => Promise<AnakotReadFileTextResult | AnakotReadFileErrorResult>
       /** Full-source read for runtime desktop plugins (readFileText truncates
-       *  at the 512 KiB preview cap). Absent on older shells — callers fall
-       *  back to readFileText and must reject a `truncated` result. */
+       *  at the default preview cap unless `{ full: true }`). Absent on older
+       *  shells — callers fall back to readFileText and must reject `truncated`. */
       readPluginSource?: (filePath: string) => Promise<AnakotReadFileTextResult>
       selectPaths: (options?: AnakotSelectPathsOptions) => Promise<string[]>
       /** Native save dialog; returns the chosen path or null on cancel. */
@@ -459,7 +476,9 @@ declare global {
       getStagedFileForAttach?: (path: string) => AnakotStagedUpload | undefined
       /** Browser-picked display name; never replaces the host path or source identity. */
       getStagedFileDisplayName?: (path: string) => string | undefined
-      normalizePreviewTarget: (target: string, baseDir?: string) => Promise<AnakotPreviewTarget | null>
+      /** Webapp: MIME of an audio/video clip already staged on the server (/api/chat/media-upload). */
+      getStagedMediaMime?: (path: string) => string | undefined
+      normalizePreviewTarget: (target: string, baseDir?: string, mode?: 'automatic') => Promise<AnakotPreviewTarget | null>
       /** Resolves to `AnakotReadFileErrorResult` when the watched file was
        *  already gone at call time (a restored tab probing a deleted path) —
        *  structured data instead of a rejection, matching the read handlers. */
@@ -484,6 +503,8 @@ declare global {
       translucencySupported?: boolean
       /** Feature flag: the local-models UI is enabled. */
       localModelsEnabled?: boolean
+      /** Artifact capability, not a restriction on opted-in device tools. */
+      remoteOnlyBackend?: boolean
       /** Dev-only launch flag (`--fresh-install`, unpackaged builds): onboarding treats this launch as a fresh install. */
       assumeFreshInstall?: boolean
       /** Main-process fact: this app launch's id, the same in every window until the app quits. */
@@ -504,6 +525,14 @@ declare global {
       gatewayService?: GatewayServiceBridge
       setDisableF12?: (blocked: boolean) => void
       setF12ShortcutActive?: (active: boolean) => void
+      /** Tell main whether this window's archive undo should claim ⌘Z. */
+      setArchiveUndoShortcutActive?: (active: boolean) => void
+      /** macOS Edit → Undo (tagged `menu`) and the claimed ⌘Z: run the archive restore. */
+      onUndoShortcut?: (callback: (source?: 'menu') => void) => () => void
+      /** Tell main whether focus sits in a file preview body that owns Edit → Select All. */
+      setPreviewSelectAllActive?: (active: boolean) => void
+      /** Edit → Select All (macOS ⌘A) while this window claimed it: select the focused preview body. */
+      onPreviewSelectAll?: (callback: () => void) => () => void
       onF12Shortcut?: (
         callback: (input: {
           alt?: boolean
@@ -577,6 +606,13 @@ declare global {
         onChanged: (callback: (payload: { level: number; percent: number }) => void) => () => void
       }
       revealLogs: () => Promise<{ ok: boolean; path: string; error?: string }>
+      /** One-shot: what Anakot recovered from since the renderer last asked (renderer reload, unclean last quit). */
+      takeCrashRecoveryNotices?: () => Promise<
+        Array<
+          | { kind: 'renderer-recovered'; reason: string; at: number }
+          | { kind: 'previous-run-unclean'; startedAt: number | null; version: string | null }
+        >
+      >
       getRecentLogs: () => Promise<{ path: string; lines: string[] }>
       /** Persist a renderer error-boundary catch to desktop.log (fire-and-forget). */
       reportRendererError?: (report: {
@@ -641,7 +677,7 @@ declare global {
         worktreeList: (repoPath: string) => Promise<AnakotGitWorktree[]>
         worktreeAdd: (
           repoPath: string,
-          options?: { name?: string; branch?: string; base?: string; existingBranch?: string }
+          options?: AnakotWorktreeAddOptions
         ) => Promise<{ path: string; branch: string; repoRoot: string }>
         worktreeRemove: (
           repoPath: string,
@@ -688,6 +724,8 @@ declare global {
           // one `pr view` per checkout.
           prList: (repoPath: string, branches: string[], numbers?: number[]) => Promise<AnakotRepoPullRequests>
           createPr: (repoPath: string) => Promise<{ url: string }>
+          // Gitmap: recent commits (newest first) for the review pane's graph tab.
+          log: (repoPath: string, limit?: number) => Promise<AnakotGitCommit[]>
         }
         // Repo-first discovery: scan bounded roots for git repos (depth-capped).
         scanRepos: (
@@ -737,6 +775,8 @@ declare global {
         newProfile: string
       }) => Promise<{ ok: boolean }>
       dropPreviewSigninsForProfile?: (request: { profile: string }) => Promise<{ ok: boolean }>
+      /** The saved gateway getConnection(profile) dials for this window, before it answers. */
+      getConnectionTarget?: (profile?: null | string) => Promise<null | string>
       setActiveConnectionRoute?: (
         route: {
           connectionId?: null | string
@@ -745,7 +785,7 @@ declare global {
         } | null
       ) => void
       onClosePreviewRequested?: (callback: () => void) => () => void
-      onPreviewNav?: (callback: (command: 'back' | 'forward' | 'reload') => void) => () => void
+      onPreviewNav?: (callback: (command: 'back' | 'forward' | 'reload') => boolean | void) => () => void
       onOpenFolderRequested?: (callback: () => void) => () => void
       onOpenUpdatesRequested?: (callback: () => void) => () => void
       onDeepLink?: (
@@ -802,6 +842,12 @@ declare global {
         sourceMoved?: boolean
         /** A plugin of that name is installed: Force replaces it. */
         exists?: boolean
+      }>
+      /** Move the app's copy of a plugin's page to the commit an agent on another machine has. Only a copy that
+       *  follows this `follower` (or nobody yet) and came from the same repository moves; else `skipped`. */
+      followDesktopHalf?: (payload: { package: string; source: string; sha: string; follower: string }) => Promise<{
+        status: 'current' | 'failed' | 'skipped' | 'updated'
+        error?: string
       }>
       /** Delete a STANDALONE desktop plugin folder (`<desktop-plugins root>/<name>`);
        *  Electron re-checks containment and refuses unified-package halves. */
@@ -1446,6 +1492,7 @@ export interface DesktopRegistryConnection {
   keyPath?: string
   remoteAnakotPath?: string
   remoteProfile?: string
+  agentExec?: boolean
   tokenSet: boolean
   tokenPreview: null | string
   // Names of the stored extra gateway headers (Cloudflare Access etc.);
@@ -1462,6 +1509,7 @@ export interface DesktopRegistryConnection {
   // user saved by hand). See electron/cloud-machines-types.ts.
   cloudAccountId?: string
   cloudMachineId?: string
+  portalAgentId?: string
   autoDiscovered?: boolean
 }
 
@@ -1503,6 +1551,7 @@ export interface DesktopRegistryConnectionInput {
   keyPath?: string
   remoteAnakotPath?: string
   remoteProfile?: string
+  agentExec?: boolean
 }
 
 // One agent in the union roster: a profile on a registered source, with the
@@ -1667,6 +1716,8 @@ export interface DesktopOauthLoginResult {
 }
 
 export interface DesktopOauthLogoutResult {
+  remoteConfirmed?: boolean
+  replaced?: boolean
   ok: boolean
   connected: boolean
 }
@@ -1830,6 +1881,10 @@ export type DesktopBootstrapEvent =
     }
 
 export interface AnakotApiRequest {
+  /** Transfer-only pin checked against the resolved registry backend on each send. */
+  expectedTransferUrl?: string
+  /** Transfer-only pin for an SSH source, checked against its saved row on each send. */
+  expectedTransferSource?: string
   path: string
   method?: string
   body?: unknown
@@ -1877,6 +1932,8 @@ export interface AnakotPreviewTarget {
 export interface AnakotReadFileTextResult {
   binary?: boolean
   byteSize?: number
+  /** The gateway's write-text can write text as sent (`exact`). Missing on gateways that write in text mode. */
+  exactWrites?: boolean
   language?: string
   mimeType?: string
   path: string
@@ -1906,6 +1963,16 @@ export interface AnakotPreviewWatchOptions {
 export interface AnakotPreviewWatch {
   id: string
   path: string
+}
+
+// What the "Start work" flow asks `git worktree add` for.
+export interface AnakotWorktreeAddOptions {
+  name?: string
+  branch?: string
+  base?: string
+  existingBranch?: string
+  /** Skip the free-disk-space check: the user chose "Create anyway". */
+  ignoreDiskSpace?: boolean
 }
 
 // A real git worktree as reported by `git worktree list` (source of truth for
@@ -1996,6 +2063,18 @@ export interface AnakotReviewList {
   // The resolved base ref the scope diffed against (branch merge-base / turn
   // baseline), or null for the uncommitted scope.
   base: null | string
+}
+
+// One commit from `git log`, for the review pane's Gitmap graph (newest first).
+export interface AnakotGitCommit {
+  sha: string
+  parents: string[]
+  author: string
+  // Author time, epoch seconds.
+  at: number
+  // Decoration as git prints it: `HEAD -> main`, `origin/main`, `tag: v1`.
+  refs: string[]
+  subject: string
 }
 
 // The branch's PR (if any) as reported by `gh pr view`.

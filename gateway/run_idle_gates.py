@@ -17,7 +17,7 @@ logger = logging.getLogger("gateway.run")
 
 def _profile_session_db_probe(profile_home: Path) -> Optional[Any]:
     """The goals-cached store handle for *profile_home*; None when unavailable."""
-    from anakot_cli.goals import _get_session_db
+    from anakot_cli.goals.manager import _get_session_db
     from anakot_constants import reset_anakot_home_override, set_anakot_home_override
 
     token = set_anakot_home_override(str(profile_home))

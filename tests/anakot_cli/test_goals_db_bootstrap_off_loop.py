@@ -25,7 +25,7 @@ import time
 
 import pytest
 
-from anakot_cli import goals
+from anakot_cli.goals import manager as goals
 from tests.fixtures.storage_holder import raw_holder
 
 

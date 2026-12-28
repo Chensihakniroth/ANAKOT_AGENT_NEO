@@ -88,7 +88,7 @@ cronjob(
 Or target a specific topic explicitly via the cron job's `deliver:` field, or from a shell script with the [`anakot send` CLI](../../guides/pipe-script-output.md):
 
 ```bash
-anakot send ntfy:alerts-channel "Done!"
+anakot send --to ntfy:alerts-channel "Done!"
 ```
 
 This works even when the cron runs out-of-process from the gateway — the plugin registers a `standalone_sender_fn` that opens its own HTTP connection.

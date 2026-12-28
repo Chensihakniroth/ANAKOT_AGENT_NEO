@@ -327,6 +327,45 @@ def review_list(cwd: str, scope: str, base_ref: str | None) -> dict:
     return _review_result(cwd, files, None)
 
 
+_REVIEW_LOG_DEFAULT = 200
+_REVIEW_LOG_CAP = 500
+
+
+def review_log(cwd: str, limit: int | None = None) -> list[dict]:
+    """Recent commits (newest first) for the review pane's Gitmap graph.
+
+    Mirrors Electron's ``reviewLog``: sha, parents, author, epoch seconds, ref decoration and
+    subject, separated by control characters so a subject may hold anything. Empty on a non-repo
+    or an unborn HEAD.
+    """
+    if not _is_dir(cwd):
+        return []
+    count = max(1, min(int(limit or _REVIEW_LOG_DEFAULT), _REVIEW_LOG_CAP))
+    fmt = "%x1f".join(["%H", "%P", "%an", "%at", "%D", "%s"]) + "%x1e"
+    code, out, _ = _git(cwd, ["log", f"--max-count={count}", "--no-color", f"--pretty=format:{fmt}"])
+    if code != 0 or not out:
+        return []
+    commits: list[dict] = []
+    for record in out.split("\x1e"):
+        record = record.lstrip("\n")
+        if not record:
+            continue
+        fields = record.split("\x1f")
+        fields += [""] * (6 - len(fields))
+        sha, parents, author, at, decorate, subject = fields[:6]
+        if not sha:
+            continue
+        commits.append({
+            "sha": sha,
+            "parents": [p for p in parents.split(" ") if p],
+            "author": author,
+            "at": int(at) if at.isdigit() else 0,
+            "refs": [r.strip() for r in decorate.split(",") if r.strip()],
+            "subject": subject,
+        })
+    return commits
+
+
 def _all_add_diff(cwd: str, file_path: str) -> str:
     """Synthesized all-add diff for an untracked file (``--no-index`` exits non-zero by design)."""
     if not (Path(cwd) / file_path).is_file():
@@ -730,7 +769,7 @@ def _remote_of_ref(cwd: str, name: str) -> str:
     return name.split("/", 1)[0]
 
 
-def _worktree_for_existing(root: str, raw_name: str) -> dict:
+def _worktree_for_existing(root: str, raw_name: str, options: dict) -> dict:
     """Check out an existing local or remote-tracking branch into a worktree (or switch the
     main tree when it IS the trunk).
 
@@ -764,6 +803,8 @@ def _worktree_for_existing(root: str, raw_name: str) -> dict:
     if not remote and existing == _default_branch(root, run=_git_write):
         _git_ok(root, ["switch", existing])
         return {"path": root, "branch": existing, "repoRoot": root}
+    # A new checkout of what git will check out needs room; switching the main tree does not.
+    _check_disk_space(root, options, requested if remote else existing)
     target = _unique_dir(os.path.join(root, ".worktrees", _slugify(existing)))
     if remote:
         # Best-effort freshness: on failure (offline, branch gone) the last known ref is still
@@ -783,6 +824,22 @@ def _worktree_for_existing(root: str, raw_name: str) -> dict:
     return {"path": target, "branch": existing, "repoRoot": root}
 
 
+class WorktreeLowDisk(RuntimeError):
+    """A fresh checkout refused for lack of free space; ``ignoreDiskSpace`` creates it anyway."""
+
+    def __init__(self, shortfall):
+        from anakot_cli.worktree_space import shortfall_summary
+        super().__init__(shortfall_summary(shortfall))
+        self.shortfall = shortfall
+
+
+def _check_disk_space(root: str, options: dict, ref: str) -> None:
+    from anakot_cli.worktree_space import worktree_space_shortfall
+    shortfall = None if options.get("ignoreDiskSpace") else worktree_space_shortfall(root, ref)
+    if shortfall is not None:
+        raise WorktreeLowDisk(shortfall)
+
+
 def worktree_add(cwd: str, options: dict) -> dict:
     options = options or {}
     if not options.get("existingBranch") and options.get("base"):
@@ -790,12 +847,13 @@ def worktree_add(cwd: str, options: dict) -> dict:
     _ensure_repo(cwd)
     root = _main_root(cwd)
     if options.get("existingBranch"):
-        result = _worktree_for_existing(root, options["existingBranch"])
+        result = _worktree_for_existing(root, options["existingBranch"], options)
         if result.get("path") != root:  # a new checkout, not a switch of the main tree
             from anakot_cli.worktree_registry import record_worktree_repo
             record_worktree_repo(root)
         return result
 
+    _check_disk_space(root, options, str(options.get("base") or "HEAD"))
     slug = _slugify(options.get("name") or f"work-{os.urandom(4).hex()}")
     branch = _sanitize_branch(options.get("branch") or "") or f"anakot/{slug}"
     target = _unique_dir(os.path.join(root, ".worktrees", slug))

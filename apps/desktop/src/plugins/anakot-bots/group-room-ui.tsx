@@ -340,7 +340,6 @@ export function RoomComposer({ above, attach, canSend, children, onSubmit, sendL
   return <form {...form} className={cn('pb-3 pt-1', form.className)} data-room-composer="" onSubmit={(event: FormEvent) => { event.preventDefault(); onSubmit() }}>
     {status}
     <div className={cn('relative isolate rounded-2xl', composerSurfaceRing)} data-room-composer-surface="" data-slot="room-composer-surface">
-      <span aria-hidden className="portal-composer-edge hidden" data-room-composer-edge="" />
       <div aria-hidden className={composerInputBacking} />
       <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-x-(--composer-control-gap) gap-y-1 px-(--composer-surface-pad-x) py-(--composer-surface-pad-y) [grid-template-areas:'reply_reply_reply''files_files_files''attach_input_send']" data-room-composer-grid="">
         {above && <div className="min-w-0 [grid-area:reply]" data-room-reply-slot="">{above}</div>}

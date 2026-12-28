@@ -164,7 +164,7 @@ cronjob(
 Or target a specific contact via the cron job's `deliver:` field, or from a shell script with the [`anakot send` CLI](../../guides/pipe-script-output.md):
 
 ```bash
-anakot send simplex:<contact-id> "Done!"
+anakot send --to simplex:<contact-id> "Done!"
 ```
 
 ## Privacy notes

@@ -72,25 +72,6 @@ test('Windows inventory rejects malformed helper output instead of fabricating d
   await assert.rejects(() => listRemoteAnakotProfiles(ssh, runtime))
 })
 
-test('a bin launcher does not require a nonexistent sibling Python and resolves after the update gate', async () => {
-  const bootstrap = "import os, sys, runpy; runpy.run_module('anakot_cli.main', run_name='__main__', alter_sys=True)"
-
-  const ssh = { exec: async (command: string) => {
-    const script = decodePowerShellCommand(command)
-
-    if (script.includes('Get-Command anakot -CommandType Application')) {return JSON.stringify({ ...runtime, python: '', launcherPath: runtime.anakotPath })}
-
-    if (script.includes('.anakot-update-in-progress')) {return 'CLEAR'}
-
-    return JSON.stringify({ python: runtime.python, runtimeCommand: [runtime.python, '-I', '-c', bootstrap] })
-  } }
-
-  const result = await probeWindowsRemote(ssh)
-
-  assert.equal(result.python, runtime.python)
-  assert.equal(result.anakotPath, runtime.anakotPath)
-})
-
 test('the complete connect path keeps atomic spawn off argv and delivers the explicit caller JSON', async () => {
   let spawned = false
 

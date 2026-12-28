@@ -20,7 +20,9 @@ from typing import Optional
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
 from pathlib import Path
 from typing import Optional
+from anakot_cli.profile_env import is_process_home
 from anakot_cli.pty_session import PtySessionRegistry
+from anakot_constants import apply_subprocess_home_env
 
 # Same logger the code used before extraction (record parity).
 _log = logging.getLogger("anakot_cli.web_server")
@@ -240,7 +242,8 @@ def _ws_auth_reason(ws: WebSocket, *, allow_internal: bool = False,
     from anakot_cli.web_server import _SESSION_TOKEN, app
     from anakot_cli.web_server_boundary import _PLUGIN_WS_PROTOCOL
     from anakot_cli.browser_credential import generation_of
-    from anakot_cli.web_session_sockets import OWN_TICKET_SOCKETS, authenticate_plugin_ws, track
+    from anakot_cli.web_session_sockets import (
+        OWN_TICKET_SOCKETS, authenticate_plugin_ws, gate_admitted_plugin_ws, track)
     auth_required = bool(getattr(app.state, "auth_required", False))
     # The Webapp's own rules (socket tickets on the loopback gate, the server's credential only where
     # its spawned clients dial) apply on its listener; the standalone dashboard and serve keep main's.
@@ -260,6 +263,10 @@ def _ws_auth_reason(ws: WebSocket, *, allow_internal: bool = False,
         ws._anakot_auth_identity = dict(plugin_principal)
         ws._anakot_ws_subprotocol = _PLUGIN_WS_PROTOCOL
         return None, "plugin-ticket"
+    gate_principal = gate_admitted_plugin_ws(ws)
+    if gate_principal is not None:
+        ws._anakot_auth_identity = dict(gate_principal)
+        return None, "plugin-gate"
     grant = redeem_audio_ws(ws)
     if grant is not None:
         ws._anakot_auth_identity = {"user_id": grant["subject"], "provider": "local"}
@@ -320,7 +327,8 @@ def _ws_auth_reason(ws: WebSocket, *, allow_internal: bool = False,
             from anakot_cli.dashboard_auth.middleware import verify_bearer
 
             try:
-                session = verify_bearer(_ws_request_view(ws, app), token)
+                request = _ws_request_view(ws, app)
+                session = verify_bearer(request, token)
             except ProviderError as exc:
                 # All providers unreachable (IDP outage) — reject without
                 # crashing the upgrade; the REST bearer leg answers 503, and
@@ -328,6 +336,8 @@ def _ws_auth_reason(ws: WebSocket, *, allow_internal: bool = False,
                 _reject(f"session token verify unavailable: {exc}")
                 return "token_unavailable", "token"
             if session is not None:
+                if login := getattr(request.state, "webapp_sign_in", None):
+                    track(ws, login)
                 _stamp_identity({
                     "user_id": getattr(session, "user_id", None),
                     "provider": getattr(session, "provider", None),
@@ -524,11 +534,20 @@ def _resolve_chat_argv(
 
     argv, cwd = _make_tui_argv(PROJECT_ROOT / "ui-tui", tui_dev=False)
     # Secrets kept — the spawned agent needs provider creds.  An explicit profile
-    # scope overrides ANAKOT_HOME before config is bridged into the env.
-    from terminal_backends.local import build_subprocess_env
+    # scope overrides ANAKOT_HOME before config is bridged into the env.  A chat for
+    # another profile is Anakot for that profile and loads its own .env and sources:
+    # it gets none of the launch profile's residue or credentials, and HOME and scratch
+    # follow that profile's.  Bridged terminal settings are settled below, by the launch config's ownership.
+    from terminal_backends.local import build_subprocess_env, anakot_subprocess_env, strip_launch_profile_env
     env = build_subprocess_env(scrub_secrets=False, inherit_profile_home=True)
+    foreign = profile_dir is not None and not is_process_home(profile_dir)
+    if foreign:
+        env = anakot_subprocess_env(
+            base_env=strip_launch_profile_env(env, profile_dir, routed=True, bridged_terminal=False))
     if profile_dir is not None:
         env["ANAKOT_HOME"] = str(profile_dir)
+    if foreign:
+        apply_subprocess_home_env(env)
     try:
         from anakot_cli.config import (
             apply_terminal_config_to_env, read_raw_config, terminal_config_owned_env_vars)
@@ -541,6 +560,8 @@ def _resolve_chat_argv(
                 env.pop(env_var, None)
             with _config_profile_scope(requested):
                 apply_terminal_config_to_env(env=env)
+                if foreign:  # HOME follows that profile's home and its home mode
+                    apply_subprocess_home_env(env)
         else:
             apply_terminal_config_to_env(env=env)
     except Exception:

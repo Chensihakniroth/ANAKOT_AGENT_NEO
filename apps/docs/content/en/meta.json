@@ -1,0 +1,16 @@
+{
+  "title": "Anakot Agent",
+  "pages": [
+    "user-stories",
+    "external:[Browse the Marketplace](https://anakotagent.com/marketplace)",
+    "getting-started",
+    "user-guide",
+    "user-guide/features",
+    "user-guide/messaging",
+    "integrations",
+    "guides",
+    "developer-guide",
+    "reference",
+    "external:[Compare Anakot Agent](https://anakotagent.com/compare)"
+  ]
+}

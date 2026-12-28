@@ -11,6 +11,8 @@ import * as React from 'react'
 import * as jsxDevRuntime from 'react/jsx-dev-runtime'
 import * as jsxRuntime from 'react/jsx-runtime'
 
+import * as status from './status'
+
 import * as sdk from './index'
 
 // Resolved LAZILY, never as a module-scope literal. This module sits in an
@@ -26,6 +28,7 @@ import * as sdk from './index'
 function pluginNamespaces() {
   return {
     __ANAKOT_PLUGIN_SDK__: sdk,
+    __HERMES_PLUGIN_SDK_STATUS__: status,
     __ANAKOT_REACT__: React,
     __ANAKOT_REACT_JSX__: jsxRuntime,
     __ANAKOT_REACT_JSX_DEV__: jsxDevRuntime
@@ -59,22 +62,13 @@ let cached: Record<string, string> | null = null
 
 /** Specifier -> shim URL map for the runtime loader (longest keys first). */
 export function sdkImportMap(): Record<string, string> {
-  cached ??= (() => {
-    // The official plugin catalogue predates the rename, so plugins from an older
-    // catalogue (and plugins installed from an older source) still import the old
-    // name. Map it to the SAME live shim: this map is both the loader's
-    // allowlist and its rewrite table, so one entry lets those plugins load
-    // unmodified — every future install included, with no hand-editing.
-    const sdk = shimUrl('__ANAKOT_PLUGIN_SDK__')
-
-    return {
-      '@anakot/plugin-sdk': sdk,
-      '@hermes/plugin-sdk': sdk,
-      'react/jsx-dev-runtime': shimUrl('__ANAKOT_REACT_JSX_DEV__'),
-      'react/jsx-runtime': shimUrl('__ANAKOT_REACT_JSX__'),
-      react: shimUrl('__ANAKOT_REACT__')
-    }
-  })()
+  cached ??= {
+    '@hermes/plugin-sdk/status': shimUrl('__HERMES_PLUGIN_SDK_STATUS__'),
+    '@hermes/plugin-sdk': shimUrl('__ANAKOT_PLUGIN_SDK__'),
+    'react/jsx-dev-runtime': shimUrl('__ANAKOT_REACT_JSX_DEV__'),
+    'react/jsx-runtime': shimUrl('__ANAKOT_REACT_JSX__'),
+    react: shimUrl('__ANAKOT_REACT__')
+  }
 
   return cached
 }

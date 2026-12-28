@@ -323,7 +323,8 @@ def build_minimax_oauth_token_provider() -> Callable[[], str]:
     """Zero-arg callable yielding a fresh MiniMax access token.
 
     The Anthropic SDK caches ``api_key`` at construction; MiniMax tokens live ~15 minutes, so a
-    static bearer would start 401-ing mid-session.
+    static bearer would start 401-ing mid-session. Every provider built for one Anakot home reads that home's
+    auth store, so they share one ``cache_identity``, which is read without minting a token.
     """
     def _provide() -> str:
         token = _minimax_fresh_state().get("access_token")
@@ -332,7 +333,8 @@ def build_minimax_oauth_token_provider() -> Callable[[], str]:
         return token
 
     from agent.credential_source import MINIMAX_OAUTH, tag_credential_source
-    return tag_credential_source(_provide, MINIMAX_OAUTH)
+    from anakot_constants import get_anakot_home
+    return tag_credential_source(_provide, MINIMAX_OAUTH, identity=f"{MINIMAX_OAUTH}:{get_anakot_home()}")
 
 
 def resolve_minimax_oauth_runtime_credentials(

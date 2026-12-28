@@ -23,6 +23,7 @@ export interface CloudSignInIpcFacts {
 
 /** Main's answer to a refusable invoke: always one of these, never a bare value. */
 export type AnakotIpcResult<T> =
+  | { anakotIpc: 'transfer-target-changed' }
   | { facts: CloudSignInIpcFacts; anakotIpc: 'cloud-signin' }
   | { anakotIpc: 'not-found'; message: string }
   | { anakotIpc: 'ok'; value: T }
@@ -79,6 +80,10 @@ export function unwrapCloudSignInIpc<T>(result: AnakotIpcResult<T>): T {
 
   if (result.anakotIpc === 'not-found') {
     throw new Error(result.message)
+  }
+
+  if (result.anakotIpc === 'transfer-target-changed') {
+    throw result
   }
 
   const rejection: CloudSignInIpcRejection = {

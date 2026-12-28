@@ -24,8 +24,8 @@ def main() -> None:
     root = Path(os.environ["ANAKOT_HOME"]) / "anakot-agent"
     root.mkdir(parents=True)
     for name in (
-        "anakot_agent", "anakot_cli", "anakot_platform", "pm", "agent", "tools", "gateway", "tui_gateway", "cron",
-        "plugins", "utils", "persistence", "session_rules", "browser", "speech", "approval", "bots",
+        "anakot_agent", "anakot_cli", "anakot_platform", "anakot_sdk", "pm", "agent", "tools", "gateway", "tui_gateway",
+        "cron", "plugins", "utils", "persistence", "session_rules", "browser", "speech", "approval", "bots",
         "terminal_backends",
     ):
         shutil.copytree(repository / name, root / name,

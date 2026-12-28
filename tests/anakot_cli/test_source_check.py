@@ -714,7 +714,7 @@ def test_stable_release_the_updater_refuses_is_held_not_offered(
 
     root, _linked, home, base, _head, responses, requests, git = installation
     sibling = tmp_path / "sibling"
-    monkeypatch.setattr("anakot_cli.backup._sibling_profile_homes", lambda h: [("sibling", sibling)])
+    monkeypatch.setattr("anakot_cli.backup._sibling_profile_homes", lambda h, *, strict=False: [("sibling", sibling)])
     git("checkout", "-q", "-b", "release-line", base)
     (root / "anakot_state_common.py").write_text("SCHEMA_SQL = 'CREATE TABLE IF NOT EXISTS sessions (id)'\n")
     git("add", "anakot_state_common.py")
@@ -776,7 +776,7 @@ def test_an_unfetched_release_is_judged_from_github(installation, tmp_path, monk
     from tests.anakot_cli.test_update_downgrade_guard import _ledgered_store
 
     root, _linked, home, base, _head, responses, requests, git = installation
-    monkeypatch.setattr("anakot_cli.backup._sibling_profile_homes", lambda h: [])
+    monkeypatch.setattr("anakot_cli.backup._sibling_profile_homes", lambda h, *, strict=False: [])
     # The release lives on origin only: cut in a scratch clone, pushed there, never fetched here.
     bare, cut = tmp_path / "origin.git", tmp_path / "cut"
     git("clone", "-q", "--bare", str(root), str(bare), cwd=tmp_path)
@@ -825,7 +825,7 @@ def test_an_unfetched_release_costs_no_missing_object_lookup(installation, tmp_p
     from tests.anakot_cli.test_update_downgrade_guard import _ledgered_store
 
     root, _linked, home, base, _head, responses, _requests, git = installation
-    monkeypatch.setattr("anakot_cli.backup._sibling_profile_homes", lambda h: [])
+    monkeypatch.setattr("anakot_cli.backup._sibling_profile_homes", lambda h, *, strict=False: [])
     # An unconfigured official checkout rides stable, forward-only (the resolver probes ancestry).
     monkeypatch.setattr("anakot_cli.update_channel.default_channel", lambda root=None: "stable")
     # The release lives on origin only: cut in a scratch clone, pushed there, never fetched here.

@@ -112,7 +112,7 @@ anakot config set model.provider xai-oauth
 model:
   default: grok-4.6
   provider: xai-oauth
-  base_url: https://api.x.ai/v1
+  base_url: https://cli-chat-proxy.grok.com/v1
 ```
 
 ### Provider 别名
@@ -120,10 +120,10 @@ model:
 以下所有别名均解析为 `xai-oauth`：
 
 ```bash
-anakot --provider xai-oauth        # 规范名称
-anakot --provider grok-oauth       # 别名
-anakot --provider x-ai-oauth       # 别名
-anakot --provider xai-grok-oauth   # 别名
+anakot chat --provider xai-oauth        # 规范名称
+anakot chat --provider grok-oauth       # 别名
+anakot chat --provider x-ai-oauth       # 别名
+anakot chat --provider xai-grok-oauth   # 别名
 ```
 
 ## 直连 xAI 工具（TTS / 图像 / 视频 / 转录 / X 搜索）

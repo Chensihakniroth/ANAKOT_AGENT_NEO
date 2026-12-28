@@ -16,8 +16,6 @@ from pathlib import Path
 
 import pytest
 
-from anakot_cli import worktree_ops
-
 
 def _run(args, cwd):
     return subprocess.run(
@@ -90,58 +88,6 @@ def _branch_exists(repo, branch):
     return _run(
         ["git", "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"], repo
     ).returncode == 0
-
-
-class TestFetchRemoteBranchHeads:
-    def test_lists_pushed_branches(self, repo_with_bare_origin):
-        import cli
-        repo = repo_with_bare_origin
-        _mk_worktree(repo, "anakot-a", "anakot/anakot-a", push=True)
-        heads = worktree_ops._fetch_remote_branch_heads(str(repo))
-        assert heads is not None
-        assert "main" in heads
-        assert "anakot/anakot-a" in heads
-
-    def test_unreachable_remote_returns_none(self, tmp_path):
-        import cli
-        repo = tmp_path / "r"
-        repo.mkdir()
-        _run(["git", "init"], repo)
-        _run(["git", "remote", "add", "origin", str(tmp_path / "missing.git")], repo)
-        assert worktree_ops._fetch_remote_branch_heads(str(repo)) is None
-
-
-class TestBranchPushedExact:
-    def test_exact_match_true(self, repo_with_bare_origin):
-        import cli
-        repo = repo_with_bare_origin
-        wt = _mk_worktree(repo, "anakot-x", "anakot/anakot-x", push=True)
-        heads = worktree_ops._fetch_remote_branch_heads(str(repo))
-        assert worktree_ops._worktree_branch_pushed_exact(str(wt), heads) is True
-
-    def test_local_ahead_of_push_false(self, repo_with_bare_origin):
-        import cli
-        repo = repo_with_bare_origin
-        wt = _mk_worktree(
-            repo, "anakot-y", "anakot/anakot-y",
-            push=True, extra_commit_after_push=True,
-        )
-        heads = worktree_ops._fetch_remote_branch_heads(str(repo))
-        assert worktree_ops._worktree_branch_pushed_exact(str(wt), heads) is False
-
-    def test_never_pushed_false(self, repo_with_bare_origin):
-        import cli
-        repo = repo_with_bare_origin
-        wt = _mk_worktree(repo, "anakot-z", "anakot/anakot-z", push=False)
-        heads = worktree_ops._fetch_remote_branch_heads(str(repo))
-        assert worktree_ops._worktree_branch_pushed_exact(str(wt), heads) is False
-
-    def test_none_heads_false(self, repo_with_bare_origin):
-        import cli
-        repo = repo_with_bare_origin
-        wt = _mk_worktree(repo, "anakot-n", "anakot/anakot-n", push=True)
-        assert worktree_ops._worktree_branch_pushed_exact(str(wt), None) is False
-        assert worktree_ops._worktree_branch_pushed_exact(str(wt), {}) is False
 
 
 class TestStartupPrunerPushedTier:

@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from anakot_cli import goals
+from anakot_cli.goals import manager as goals
 from anakot_cli.config import load_config, save_config
 from tests.anakot_cli.test_goal_dispatch import _surface
 

@@ -4,9 +4,8 @@
  * the roster UI both read.
  */
 
-import { $botMeta, botFriendlyNames, botHandle, botMetaKey, botRosterKey } from './data'
+import { $botMeta, botFriendlyNames, botHandle, botMentionTag, botMetaKey, botRosterKey } from './data'
 import { $groupChats, groupChatRoomKey } from './group-chat'
-import { gatewayGroupEngine } from './group-engine'
 import { botConnectionRoute, botRosterMeta, resolveBotConnectionRoute } from './routing'
 import type { BotMeta, GroupChat, GroupMember, GroupMessageAuthor, RosterRow } from './types'
 
@@ -273,12 +272,7 @@ export function groupDisbandMetadataPlan(
 
 /** Group chats that should hold a roster row: every group named in bot meta
  *  (local members) plus every room record that still has stored members or
- *  log — cross-connection rooms whose members can't ride bot-meta. A gateway
- *  room's durable record is only an owner stub (engine + roomId, no log or
- *  members of its own): it still holds its row, because opening by name
- *  resolves through the stub's engine route even while another agent is the
- *  active profile. A disbanded room's stub is deleted with its tombstone, so
- *  a stub here is a live room; callers listing gateway rooms dedupe by roomId. */
+ *  log — cross-connection rooms whose members can't ride bot-meta. */
 export function groupChatNames(metaByName: Record<string, BotMeta>, rooms: Record<string, GroupChat>) {
   const names = new Set(knownGroups(metaByName))
 
@@ -287,8 +281,7 @@ export function groupChatNames(metaByName: Record<string, BotMeta>, rooms: Recor
       continue
     }
 
-    if ((Array.isArray(room?.members) && room.members.length) || (Array.isArray(room?.log) && room.log.length) ||
-      gatewayGroupEngine(room).engine) {
+    if ((Array.isArray(room?.members) && room.members.length) || (Array.isArray(room?.log) && room.log.length)) {
       names.add(name)
     }
   }
@@ -428,9 +421,12 @@ export function durableGroupChatMembers(bots: RosterRow[]): GroupMember[] {
       botRosterMeta(bot, $botMeta.get())?.title || bot.ui_meta?.['anakot-bots']?.title || bot.title || ''
     ).trim()
 
+    const rawTag = botMentionTag(bot)
+    const boundedTag = rawTag && rawTag.length <= 128 ? rawTag : ''
+
     return {
       name: bot.name,
-      handle: botHandle(bot.name, bot) || bot.handle || bot.name,
+      handle: boundedTag || botHandle(bot.name, bot) || bot.handle || bot.name,
       // The stored handle alone cannot say why a default is not @anakot, and
       // botHandle re-derives 'anakot' for it: keep the claim, or a room whose
       // live row is gone tells two bots they are both @anakot. A live row
@@ -461,6 +457,20 @@ export function durableGroupChatMembers(bots: RosterRow[]): GroupMember[] {
       connectionId: bot.connectionId,
       connectionKind: bot.connectionKind,
       connectionLabel: bot.connectionLabel,
+      // The gateway's own identity: the one member token other Desktops can
+      // check, which keeps the mirror on the machines a member runs on.
+      ...(bot.installId
+        ? {
+            installId: bot.installId
+          }
+        : {}),
+      // A descriptor another Desktop mirrored in keeps saying so: its
+      // connection id is that Desktop's name, not one of ours.
+      ...((bot as GroupMember).mirrored
+        ? {
+            mirrored: true
+          }
+        : {}),
       ...(route
         ? {
             route,

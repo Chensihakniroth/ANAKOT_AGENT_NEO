@@ -30,14 +30,6 @@ class TestDisplayAnakotHomePosix(unittest.TestCase):
         self.assertEqual(out, "~/AppData/Local/anakot")
         self.assertNotIn("\\", out)
 
-    def test_default_home_unchanged(self):
-        import anakot_constants as hc
-
-        with patch.object(hc, "get_anakot_home",
-                          return_value=Path.home() / ".anakot"):
-            out = hc.display_anakot_home()
-        self.assertEqual(out, "~/.anakot")
-
     def test_outside_home_falls_back_to_absolute(self):
         import anakot_constants as hc
 

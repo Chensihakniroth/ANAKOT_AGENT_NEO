@@ -341,6 +341,10 @@ _pf86="$(awk 'BEGIN { for (name in ENVIRON) if (tolower(name) == "programfiles(x
 #     tests/tools/test_docker_backend_real.py); remote-backends.yml points them at
 #     a throwaway sshd container and a small public image. The key is a
 #     per-run throwaway, never a credential.
+#   * ANAKOT_TEST_WORKER_SLOT is set by run_tests_parallel.py in every pytest
+#     process it starts; a runner nested inside one (a test of this script)
+#     must see it to skip the machine-wide worker-slot pool, since its parent
+#     file already holds a slot and waiting for another could deadlock.
 #
 # These are test-infrastructure knobs, not credentials — same class as the
 # ANAKOT_RUN_SLOW_PET_TESTS / ANAKOT_E2E_BROWSER / ANAKOT_RUN_E2E opt-ins
@@ -354,6 +358,7 @@ TEST_ENV=()
 for _test_var in ANAKOT_TEST_IMAGE ANAKOT_TEST_WORKERS ANAKOT_TEST_PATHS \
   ANAKOT_TEST_FILE_TIMEOUT ANAKOT_TEST_FILE_RETRIES ANAKOT_TEST_SLICE ANAKOT_TEST_FORKSERVER \
   ANAKOT_TEST_POOLED ANAKOT_TEST_BATCH_SIZE ANAKOT_TEST_SHUFFLE ANAKOT_TEST_POOLED_STRICT \
+  ANAKOT_TEST_WORKER_SLOT \
   SSL_CERT_FILE SSL_CERT_DIR ANAKOT_GATEWAY_LOCK_DIR ANAKOT_E2E_REQUIRE_TUI CI GITHUB_ACTIONS \
   ANAKOT_E2E_WINDOWS_INSTALL ANAKOT_E2E_MACHINE_ROOT ANAKOT_E2E_PROFILES_ROOT ANAKOT_E2E_ARTIFACTS \
   ANAKOT_E2E_STRICT_ACCEPTANCE ANAKOT_E2E_UPGRADE_BASE ANAKOT_E2E_N1_REF \

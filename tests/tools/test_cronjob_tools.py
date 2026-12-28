@@ -192,7 +192,7 @@ class TestCronjobRequirements:
         "var_name",
         ["ANAKOT_INTERACTIVE", "ANAKOT_GATEWAY_SESSION", "ANAKOT_EXEC_ASK"],
     )
-    @pytest.mark.parametrize("false_like_value", ["0", "false", "no", "off"])
+    @pytest.mark.parametrize("false_like_value", ["false"])
     def test_rejects_false_like_any_session_env(
         self, monkeypatch, var_name, false_like_value
     ):

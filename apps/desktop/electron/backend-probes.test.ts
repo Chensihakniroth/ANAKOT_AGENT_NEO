@@ -17,12 +17,9 @@ import {
   canImportAnakotCli,
   DEFAULT_PROBE_TIMEOUT_MS,
   execProbe,
-  PROBE_TIMEOUT_MS,
   resolveProbeTimeoutMs,
-  shouldTrustAnakotOverride,
   verifyAnakotCli
 } from './backend-probes'
-
 // Resolve the host's own Node binary -- guaranteed to be on disk and
 // runnable. We use it as both a stand-in for "a python that doesn't
 // have anakot_cli" (since `node -c "import anakot_cli"` will exit
@@ -97,15 +94,6 @@ test('canImportAnakotCli returns false when binary does not exist', async () => 
   assert.equal(await canImportAnakotCli(ghost), false)
 })
 
-test('explicit Anakot override is authoritative', () => {
-  assert.equal(shouldTrustAnakotOverride('/nix/store/abc/bin/anakot'), true)
-})
-
-test('empty Anakot override is not authoritative', () => {
-  assert.equal(shouldTrustAnakotOverride(''), false)
-  assert.equal(shouldTrustAnakotOverride(undefined), false)
-})
-
 test('verifyAnakotCli returns false when command is falsy', async () => {
   assert.equal(await verifyAnakotCli(''), false)
   assert.equal(await verifyAnakotCli(null), false)
@@ -162,13 +150,6 @@ test.skipIf(process.platform === 'win32')(
     fs.rmSync(spacedDir, { recursive: true, force: true })
   }
 )
-
-test('default probe timeout is 15s (not the old 5s death-loop value)', () => {
-  assert.equal(DEFAULT_PROBE_TIMEOUT_MS, 15_000)
-  // Module constant uses process.env at load time; with no override it
-  // matches the default (tests run without ANAKOT_PROBE_TIMEOUT_MS).
-  assert.equal(PROBE_TIMEOUT_MS, DEFAULT_PROBE_TIMEOUT_MS)
-})
 
 test('resolveProbeTimeoutMs honours ANAKOT_PROBE_TIMEOUT_MS', () => {
   assert.equal(resolveProbeTimeoutMs({}), DEFAULT_PROBE_TIMEOUT_MS)

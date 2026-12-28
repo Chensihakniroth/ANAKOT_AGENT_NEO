@@ -179,3 +179,29 @@ def test_powershell_build_children_stamp_old_and_new_without_changing_parent(tmp
             pytest.fail("native Windows acceptance requires PowerShell")
         pytest.skip("PowerShell is not available on this host")
     _stamp_probe(tmp_path, shell)
+
+
+@pytest.mark.platforms("posix")
+def test_posix_drivers_run_the_product_on_the_legs_own_tool_store(tmp_path):
+    """setup-pm's store must not reach the product: a leg has one store, as a user's machine does.
+
+    install.sh honours ANAKOT_RUNTIME_DIR over <ANAKOT_HOME>/tools, while the desktop smoke
+    strips every ANAKOT_* override. With both stores in play the smoke's settle re-ran the
+    whole update completion (Chromium/cua-driver downloads) against the second one.
+    """
+    job_store = tmp_path / "setup-pm" / "tools"
+    env = dict(os.environ, ASSETS=str(ASSETS), ANAKOT_HOME=str(tmp_path / "home"),
+               ANAKOT_RUNTIME_DIR=str(job_store), ANAKOT_PYTHON=str(job_store / "python3"),
+               VIRTUAL_ENV=str(tmp_path / "driver-venv"), PROBE_PYTHON=sys.executable)
+    script = '''
+source "$ASSETS/source-build-env.sh"
+drop_job_toolchain_env
+source_build_env "$PROBE_PYTHON" -I -S -c 'import json, os; print(json.dumps(dict(os.environ)))'
+'''
+    result = subprocess.run(["bash", "-euc", script], env=env, cwd=tmp_path, capture_output=True,
+                            text=True, timeout=60, check=False)
+    assert result.returncode == 0, result.stdout + result.stderr
+    product = json.loads(result.stdout.splitlines()[-1])
+    assert not {"ANAKOT_RUNTIME_DIR", "ANAKOT_PYTHON", "VIRTUAL_ENV"} & product.keys()
+    assert product["ANAKOT_HOME"] == env["ANAKOT_HOME"]
+    assert product["PATH"] == env["PATH"]

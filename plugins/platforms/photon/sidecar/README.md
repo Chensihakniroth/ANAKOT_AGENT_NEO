@@ -1,6 +1,6 @@
 # Photon sidecar
 
-Small Node helper that bridges Anakot Agent to Photon's Spectrum SDK
+Small Node 24+ helper that bridges Anakot Agent to Photon's Spectrum SDK
 (`spectrum-ts`).  Anakot is Python; Photon has no public HTTP
 send-message endpoint today; replies therefore go through this sidecar.
 

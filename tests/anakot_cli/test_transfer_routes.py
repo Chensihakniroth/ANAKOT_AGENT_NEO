@@ -6,6 +6,7 @@ The real routes on a FastAPI app; only the spawned ``anakot import`` is recorded
 import base64
 import io
 import zipfile
+from types import SimpleNamespace
 
 import pytest
 
@@ -15,14 +16,15 @@ def client(tmp_path, monkeypatch):
     from fastapi import FastAPI
     from fastapi.testclient import TestClient
 
-    from anakot_cli.web_routers import ops
+    from anakot_cli.web_routers import import_ops
     from anakot_cli.web_routers import transfer
 
     home = tmp_path / "anakot"
     home.mkdir()
     monkeypatch.setenv("ANAKOT_HOME", str(home))
     spawned: list[list[str]] = []
-    monkeypatch.setattr(ops, "_spawn_action", lambda argv, name, **kw: spawned.append(argv) or {"ok": True, "name": name})
+    monkeypatch.setattr(import_ops, "_spawn_anakot_action",
+                        lambda argv, name, **kw: spawned.append(argv) or SimpleNamespace(pid=1))
     app = FastAPI()
     app.include_router(transfer.router)
     return TestClient(app), spawned

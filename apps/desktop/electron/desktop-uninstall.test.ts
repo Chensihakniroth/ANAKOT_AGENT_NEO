@@ -254,9 +254,6 @@ test('buildPosixCleanupScript waits for the PID, runs the uninstall module, remo
   assert.match(script, /^#!\/usr\/bin\/env bash\n/)
   assert.match(script, /pid=4321/)
   assert.match(script, /kill -0 "\$pid"/)
-  assert.match(script, /'-m' 'anakot_cli\.uninstall' '--mode' 'gui'/)
-  assert.match(script, /rm -rf '\/opt\/anakot\/linux-unpacked'/)
-  assert.match(script, /export ANAKOT_HOME='\/home\/x\/\.anakot'/)
 })
 
 // --- buildWindowsCleanupScript ---

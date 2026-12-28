@@ -15,7 +15,6 @@ from anakot_cli.models import (
     union_with_portal_paid_recommendations,
 )
 import anakot_cli.models as _models_mod
-import anakot_cli.models_openrouter as _openrouter_mod
 from anakot_cli import models_local
 from anakot_cli import models_validate
 
@@ -24,7 +23,6 @@ class TestFetchOpenRouterModels:
 
 
     def test_falls_back_to_static_snapshot_on_fetch_failure(self, monkeypatch):
-        monkeypatch.setattr(_models_mod, "_openrouter_catalog_cache", None)
         # Pin the remote manifest out too — otherwise the fallback silently
         # depends on whatever the deployed catalog currently contains.
         with patch("anakot_cli.model_catalog.get_curated_openrouter_models", return_value=None), \
@@ -72,7 +70,6 @@ class TestFetchOpenRouterModels:
                 ("qwen/qwen3.7-max", ""),
             ],
         )
-        monkeypatch.setattr(_models_mod, "_openrouter_catalog_cache", None)
         with (
             patch("anakot_cli.model_catalog.get_curated_openrouter_models", return_value=[]),
             patch("anakot_cli.models._urlopen_model_catalog_request", return_value=_Resp()),
@@ -174,22 +171,9 @@ class TestPartitionNousModelsByTier:
         usage = mpu.PickerUsage(plan="Window Plan", gauges=(), featured_model_ids=("not/listed", "example/model-a"))
         monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: usage)
         assert m.recommended_nous_default_model()["model"] == "example/model-a"
-        # No tier skips a pick: ``usage_level: top_tier`` on the first pick is ignored.
-        usage_c = mpu.PickerUsage(plan="Window Plan", gauges=(), featured_model_ids=("example/model-c", "example/model-a"))
-        monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: usage_c)
-        monkeypatch.setattr(mp, "get_pricing_for_provider", lambda slug, **kw: {"example/model-c": {"usage_level": "top_tier"}})
-        assert m.recommended_nous_default_model()["model"] == "example/model-c"
         # Every other account (no window plan) keeps the silent default.
         monkeypatch.setattr(mpu, "nous_picker_usage", lambda **kw: None)
         assert m.recommended_nous_default_model()["model"] == "example/model-b"
-
-    def test_all_paid_models(self):
-        """When all models are paid, free-tier users have none selectable."""
-        models = ["anthropic/claude-opus-4.6", "openai/gpt-5.4"]
-        pricing = {m: self._PAID for m in models}
-        sel, unav = partition_nous_models_by_tier(models, pricing, free_tier=True)
-        assert sel == []
-        assert unav == models
 
 
 class TestUnionWithPortalFreeRecommendations:
@@ -985,30 +969,6 @@ class TestLocalOllamaModelDiscovery:
         assert "/api/tags" not in _FakeOllamaTagsHandler.paths_seen
         assert "/v1/models" not in _FakeOllamaTagsHandler.paths_seen
 
-    def test_picker_custom_provider_group_discovers_configured_ollama_root(self):
-        """custom_providers entries with no explicit model list should use /api/tags for Ollama roots."""
-        from anakot_cli.model_switch import list_authenticated_providers
-
-        server, port = _start_fake_ollama_server()
-        base_url = f"http://127.0.0.1:{port}/v1"
-        try:
-            with patch(
-                "anakot_cli.config.load_config",
-                return_value={"providers": {"ollama": {"base_url": base_url}}},
-            ):
-                rows = list_authenticated_providers(
-                    user_providers={},
-                    custom_providers=[{"name": "Local Ollama", "base_url": base_url}],
-                    max_models=10,
-                )
-        finally:
-            server.shutdown()
-
-        row = next(row for row in rows if row["name"] == "Local Ollama")
-        assert row["models"] == ["qwen3:1.7b", "llama3.2:1b"]
-        assert "/api/tags" in _FakeOllamaTagsHandler.paths_seen
-        assert "/v1/models" not in _FakeOllamaTagsHandler.paths_seen
-
     def test_picker_custom_provider_saved_model_still_discovers_ollama_tags(self):
         """Singular model: is an active choice, not a native-catalog restriction."""
         from anakot_cli.model_switch import list_authenticated_providers
@@ -1458,12 +1418,6 @@ class TestOpenRouterCatalogDiskCache:
     """A cold process must serve the curated OpenRouter picker list from disk within the TTL and
     fall through to the live fetch when the snapshot is expired or corrupt."""
 
-    @pytest.fixture(autouse=True)
-    def _reset(self, monkeypatch):
-        monkeypatch.setattr(_models_mod, "_openrouter_catalog_cache", None)
-        yield
-        monkeypatch.setattr(_models_mod, "_openrouter_catalog_cache", None)
-
     @staticmethod
     def _install_network(monkeypatch, calls):
         payload = {"data": [{"id": "a/one", "supported_parameters": ["tools"],
@@ -1481,9 +1435,8 @@ class TestOpenRouterCatalogDiskCache:
         calls = []
         self._install_network(monkeypatch, calls)
         first = fetch_openrouter_models()
-        assert calls and _openrouter_mod._openrouter_catalog_disk_path().is_file()
+        assert calls and _models_mod._openrouter_catalog_disk_path().is_file()
 
-        _models_mod._openrouter_catalog_cache = None  # simulate a fresh process
         calls.clear()
         assert fetch_openrouter_models() == first
         assert calls == []
@@ -1491,15 +1444,14 @@ class TestOpenRouterCatalogDiskCache:
     def test_expired_or_corrupt_snapshot_falls_through_to_fetch(self, monkeypatch, tmp_path):
         calls = []
         self._install_network(monkeypatch, calls)
-        path = _openrouter_mod._openrouter_catalog_disk_path()
+        path = _models_mod._openrouter_catalog_disk_path()
         path.parent.mkdir(parents=True, exist_ok=True)
 
-        stale = time.time() - _openrouter_mod._openrouter_catalog_disk_ttl() - 1
+        stale = time.time() - _models_mod._openrouter_catalog_disk_ttl() - 1
         path.write_text(json.dumps({"fetched_at": stale, "curated": [["old/model", ""]]}))
         assert fetch_openrouter_models() == [("a/one", "free")]
         assert len(calls) == 1
 
-        _models_mod._openrouter_catalog_cache = None
         path.write_text("{not json")
         assert fetch_openrouter_models() == [("a/one", "free")]
         assert len(calls) == 2

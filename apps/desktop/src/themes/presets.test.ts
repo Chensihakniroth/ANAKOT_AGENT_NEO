@@ -62,12 +62,6 @@ describe('theme typography Latin Extended fallback (#61392)', () => {
     expect(genericIndexes.length).toBeGreaterThan(0)
     expect(jetbrains).toBeLessThan(Math.min(...genericIndexes))
   })
-
-  it('default stack includes common Linux monospace glyph fallbacks', () => {
-    expect(DEFAULT_TYPOGRAPHY.fontMono).toContain('DejaVu Sans Mono')
-    expect(DEFAULT_TYPOGRAPHY.fontMono).toContain('Liberation Mono')
-    expect(DEFAULT_TYPOGRAPHY.fontMono).toContain('Noto Sans Mono')
-  })
 })
 
 // EVA-01 is the fork's identity: the skin a stock install opens on, and still a

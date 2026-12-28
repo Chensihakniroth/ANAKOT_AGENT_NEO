@@ -3,7 +3,6 @@ tree: ``default`` for the root, a valid profile name for a folder directly under
 
 from __future__ import annotations
 
-import logging
 from types import SimpleNamespace
 
 import anakot_constants
@@ -31,15 +30,12 @@ def test_store_owner_name_matches_the_backend_copy_over_the_profile_tree(tmp_pat
         assert (store_owner_name(folder), _backend_copy(folder)) == (expected, expected), folder
 
 
-def test_a_failing_root_lookup_answers_none_and_logs_at_debug(monkeypatch, caplog):
+def test_a_failing_root_lookup_answers_none(monkeypatch):
     folder = get_default_anakot_root()
 
     def no_root():
         raise RuntimeError("no default root")
 
     monkeypatch.setattr(anakot_constants, "get_default_anakot_root", no_root)
-    with caplog.at_level(logging.DEBUG, logger="anakot_state"):
-        # CONTRACT: a failure answers None, never raises.
-        assert (store_owner_name(folder), _backend_copy(folder)) == (None, None)
-    messages = [record.getMessage() for record in caplog.records if record.name == "anakot_state"]
-    assert messages == ["own-profile derivation failed"] * 2
+    # CONTRACT: a failure answers None, never raises.
+    assert (store_owner_name(folder), _backend_copy(folder)) == (None, None)

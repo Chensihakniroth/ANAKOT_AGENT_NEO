@@ -8,14 +8,14 @@ startup log, ``anakot doctor`` and Desktop's Web Access pane can say so and poin
 """
 from __future__ import annotations
 
-from anakot_cli.dashboard_auth.registry import list_session_providers
+from anakot_cli.dashboard_auth.registry import list_session_entries
 
 DOCS_URL = "https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard#one-owner-per-anakot"
 
 
 def multi_account_providers() -> list[str]:
     """Names of the registered sign-in providers that may admit more than one account."""
-    return [p.name for p in list_session_providers() if not p.single_account]
+    return [name for name, p in list_session_entries() if not p.single_account]
 
 
 def multi_account_warning(names: list[str]) -> str:

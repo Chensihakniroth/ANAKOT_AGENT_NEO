@@ -71,38 +71,6 @@ describe('mergePluginPackages', () => {
     expect(rows[0]).toMatchObject({ kind: 'both', desktop: null, desktopMissing: true })
   })
 
-  // A catalog install used to land the desktop half at
-  // desktop-plugins/<name>/plugin.js with no .anakot-package.json, and the row
-  // sat on "copying…" beside a second, already-enabled desktop row. The join is
-  // the marker, not the folder name: Electron stamps it on install and adopts
-  // marker-less copies on reconcile (see desktop-plugins-root.ts), so the page
-  // pairs on evidence instead of guessing from a path.
-  it('pairs a desktop half with its agent row through the package marker', () => {
-    const rows = mergePluginPackages(
-      [
-        desktop({
-          id: 'anakot-talk',
-          name: 'Anakot Talk',
-          description: 'GPT-Live subscription or explicit API voice, with Anakot task delegation.',
-          packageName: 'anakot-talk',
-          file: '/Users/me/.anakot/desktop-plugins/anakot-talk/plugin.js'
-        })
-      ],
-      [agent({ name: 'anakot-talk', has_desktop_half: true, version: '0.21.0' })]
-    )
-
-    expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({
-      key: 'anakot-talk',
-      name: 'Anakot Talk',
-      kind: 'both',
-      desktopMissing: false,
-      agentMissingInProfile: false
-    })
-    expect(rows[0].desktop?.id).toBe('anakot-talk')
-    expect(rows[0].agent?.name).toBe('anakot-talk')
-  })
-
   it('keeps an unmarked app-root copy its own row rather than guessing from the folder name', () => {
     const rows = mergePluginPackages(
       [

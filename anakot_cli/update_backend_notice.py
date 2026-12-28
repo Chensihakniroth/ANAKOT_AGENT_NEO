@@ -18,7 +18,7 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 #: After the profile-qualified ``anakot`` (``anakot -p NAME``), the way the migration prints its own steps.
-PLAN_ARGS = "gateway migrate --backends --apply --dry-run"
+PLAN_ARGS = "gateway migrate --backends"
 #: Backends Anakot Desktop owns are its own business, never offered for migration.
 _DESKTOP_OWNED = frozenset({"desktop-ssh", "desktop-local"})
 #: Overall wall-clock budget for waiting on the post-update old-backend scan; on timeout the notice is skipped.

@@ -72,6 +72,23 @@ it.each(['local', null] as const)(
   }
 )
 
+it('Light skips the unsaved local fallback without disabling named remote prefetch', async () => {
+  const api = vi.fn(async () => ({}))
+  vi.stubGlobal('window', { anakotDesktop: { api, remoteOnlyBackend: true } })
+  try {
+    $apiRequestScope.set({ connectionId: null, profile: 'default' })
+    await prefetchLandingAgentOverview()
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
+    expect(api).not.toHaveBeenCalled()
+
+    $apiRequestScope.set({ connectionId: 'lab', profile: 'default' })
+    await prefetchLandingAgentOverview()
+    expect(api).toHaveBeenCalledWith(expect.objectContaining({ connectionId: 'lab' }))
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
 it('skips prefetching when the saved default agent lives on another machine', async () => {
   const soul = vi.spyOn(anakot, 'getProfileSoul').mockResolvedValue({ content: '' } as never)
   vi.spyOn(anakot, 'getAnakotConfigRecord').mockResolvedValue({} as never)

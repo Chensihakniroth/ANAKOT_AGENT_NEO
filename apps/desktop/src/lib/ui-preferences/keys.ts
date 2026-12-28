@@ -26,6 +26,7 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'hermes-desktop-user-themes-v1',
   'anakot.desktop.backdrop.v1',
   'anakot.desktop.chat-text-scale.v1',
+  'anakot.desktop.edgeHoverReveal.v1',
   'anakot.desktop.interfaceMode.v1',
   'anakot.desktop.loadingScreen.v1',
   'anakot.desktop.portalAccent.v1',
@@ -67,6 +68,7 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   // Shell, panes and behaviour.
   'anakot.desktop.alwaysExternalLinks.v1',
   'anakot.desktop.capabilities.catalogCardView',
+  'anakot.desktop.composerAutopredict.v1',
   'anakot.desktop.composerPopout.enabled',
   'anakot.desktop.composerPopout.gesturesEnabled',
   'anakot.desktop.files.showIgnored',
@@ -88,6 +90,7 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   // Sound and media.
   'anakot.desktop.autoSpeakReplies',
   'anakot.desktop.completionSoundVariantId',
+  'anakot.desktop.completionSoundVolume',
   'anakot.desktop.hapticsMuted',
   'anakot.desktop.videoPlaybackSpeed',
   // Model picker.

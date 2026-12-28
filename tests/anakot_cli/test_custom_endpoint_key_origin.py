@@ -9,6 +9,23 @@ import pytest
 import anakot_cli.main as anakot_main
 
 
+def test_custom_endpoint_does_not_display_saved_key(monkeypatch, capsys):
+    from anakot_cli.config import save_env_value
+
+    save_env_value("OPENAI_API_KEY", "QZMARKER-example")
+    monkeypatch.setattr("builtins.input", lambda _prompt: "")
+
+    def cancel(prompt):
+        print(prompt)
+        raise EOFError
+
+    monkeypatch.setattr("anakot_cli.secret_prompt.masked_secret_prompt", cancel)
+    anakot_main._model_flow_custom({})
+    output = capsys.readouterr().out
+    assert "API key" in output
+    assert "QZMARKER" not in output
+
+
 def _drive_cli_custom_flow(monkeypatch, url: str, secret_answers: list[str]) -> list[str]:
     """Run ``anakot model`` → Custom endpoint against the real temp ANAKOT_HOME; return the
     keys the endpoint probe was handed."""

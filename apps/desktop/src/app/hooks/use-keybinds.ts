@@ -18,13 +18,12 @@ import {
   $hiddenTreePanes,
   $layoutTree,
   $narrowViewport,
-  activateTreeTabSlot,
-  cycleTreeTabInFocusedZone,
   isPaneVisible,
   restoreTreePane,
   toggleTargetZoneTabStrip
 } from '@/components/pane-shell/tree/store'
 import { $routeCollapsedPanes } from '@/components/pane-shell/tree/store-route-collapse'
+import { activateTreeTabSlot, cycleTreeTabInFocusedZone } from '@/components/pane-shell/tree/tab-zone-target'
 import { setWorkspaceScope } from '@/components/pane-shell/workspace-scope'
 import { onReleaseTypingFocus } from '@/components/ui/keyboard-first'
 import { translateNow } from '@/i18n/runtime'
@@ -50,6 +49,7 @@ import { markKeybindHandled } from '@/lib/keybinds/handled-keys'
 import { registerBuiltinActionRunner } from '@/lib/keybinds/plugin-actions'
 import { cachedDeclaredEffortLevels } from '@/lib/model-options'
 import { stepReasoningEffort, writeSessionReasoningEffort } from '@/lib/reasoning-step'
+import { $archiveUndoPending } from '@/store/archive-undo'
 import { openWorktreeDialog } from '@/store/coding-status'
 import { $commandPaletteOpen, openCommandPalettePage, toggleCommandPalette } from '@/store/command-palette'
 import { $activeConnectionId } from '@/store/connections'
@@ -89,7 +89,7 @@ import {
 } from '@/store/profile'
 import { toggleProfileRailVisible } from '@/store/profile-rail-prefs'
 import { openFolderAsProject } from '@/store/projects'
-import { toggleReview } from '@/store/review'
+import { toggleFocusedReview } from '@/store/review'
 import {
   $activeSessionId,
   $currentModel,
@@ -101,7 +101,7 @@ import {
   setCurrentReasoningEffort,
   setModelPickerOpen
 } from '@/store/session'
-import { $focusedStoredSessionId } from '@/store/session-focus'
+import { $focusedSessionIsTile, $focusedStoredSessionId } from '@/store/session-focus'
 import { reopenLastClosedTile } from '@/store/session-states'
 import {
   $switcherOpen,
@@ -147,6 +147,8 @@ import {
   SETTINGS_ROUTE
 } from '../routes'
 
+import { stepTileReasoning } from './step-tile-reasoning'
+
 function keybindYieldsToActiveLayer(event: KeyboardEvent, combo: string): boolean {
   if ($findInPage.get().active && findBarClaimsCombo(combo)) {
     return true
@@ -187,6 +189,8 @@ export interface KeybindRuntimeDeps {
   toggleSelectedPin: () => void
   /** Archive the active session. */
   archiveSelectedSession: () => void
+  /** Restore the most recently archived session (⌘Z outside text fields). */
+  undoArchivedSession?: () => void
 }
 
 /** A handler returns `false` to decline the chord (see `passthrough`); any other
@@ -287,11 +291,15 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
     goToSession(openOrAdvanceSwitcher(direction))
   }
 
-  // ⌃Tab cycles the focused session/main tab strip; only a non-tabbed focus
-  // falls through to the recent-session switcher. Landing on the workspace
-  // under a full page routes back to the chat (same as view.tabSlot.1).
+  // ⌃Tab cycles the hovered / focused zone's tab strip (chat, page, right side
+  // panel, bottom tools); only a non-tabbed or sidebar-chrome target falls
+  // through to the recent-session switcher. Landing on the workspace under a
+  // full page routes back to the chat (same as view.tabSlot.1). Once a session
+  // switch is pending (Ctrl still held, HUD not yet up), later taps keep
+  // stepping sessions: the pointer drifting over a panel mid-hold must not
+  // re-target the chord to that panel's strip.
   const cycleTab = (direction: 1 | -1) => {
-    const pane = cycleTreeTabInFocusedZone(direction)
+    const pane = switcherActive() ? null : cycleTreeTabInFocusedZone(direction)
 
     if (pane) {
       leavePageForWorkspaceChat(pane)
@@ -345,6 +353,12 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
   const reasoningRequestSeqRef = useRef(0)
 
   const stepSessionReasoning = (direction: 1 | -1) => {
+    if ($focusedSessionIsTile.get()) {
+      stepTileReasoning(direction, deps.requestGateway)
+
+      return
+    }
+
     const sessionId = $activeSessionId.get()
 
     // No live session: the draft's pick still steps (it ships on the next
@@ -424,7 +438,7 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
     'nav.artifacts': () => navigateToWorkspacePage(navigate, ARTIFACTS_ROUTE),
     'nav.cron': () => navigate(CRON_ROUTE),
     'nav.agents': () => navigate(AGENTS_ROUTE),
-    'nav.back': () => goBack(navigate),
+    'nav.back': () => goBack(navigate, location),
     'nav.forward': historyForward,
 
     'session.new': () => {
@@ -452,6 +466,7 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
     'session.focusSearch': requestSessionSearchFocus,
     'session.togglePin': deps.toggleSelectedPin,
     'session.archive': deps.archiveSelectedSession,
+    'session.undoArchive': () => deps.undoArchivedSession?.(),
     'conversation.scrollPageUp': () => requestThreadPageScroll(-1, $focusedStoredSessionId.get()),
     'conversation.scrollPageDown': () => requestThreadPageScroll(1, $focusedStoredSessionId.get()),
     // openWorktreeDialog resolves the target. There is no test for a repo
@@ -488,7 +503,7 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
         toggleTerminalPane()
       }
     },
-    'view.toggleReview': toggleReview,
+    'view.toggleReview': toggleFocusedReview,
     'view.toggleStatusbar': () =>
       $portalShell.get() ? $showsAdvancedChrome.get() && togglePortalStatusBarOpen() : toggleStatusbarVisible(),
     'view.toggleProfileRail': toggleProfileRailVisible,
@@ -648,6 +663,66 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
     return () => stopF12Shortcut?.()
   }, [])
 
+  // macOS's Edit menu no longer binds ⌘Z to a role; main asks this window
+  // whether its archive undo should claim the chord. Only a pending restore
+  // outside a text field does — everything else keeps native text undo.
+  useEffect(() => {
+    const publish = () => {
+      window.anakotDesktop?.setArchiveUndoShortcutActive?.(
+        $archiveUndoPending.get() && !isEditableTarget(document.activeElement)
+      )
+    }
+
+    const stopPending = $archiveUndoPending.subscribe(publish)
+    document.addEventListener('focusin', publish)
+    document.addEventListener('focusout', publish)
+    window.addEventListener('blur', publish)
+    window.addEventListener('focus', publish)
+    publish()
+
+    return () => {
+      stopPending()
+      document.removeEventListener('focusin', publish)
+      document.removeEventListener('focusout', publish)
+      window.removeEventListener('blur', publish)
+      window.removeEventListener('focus', publish)
+      window.anakotDesktop?.setArchiveUndoShortcutActive?.(false)
+    }
+  }, [])
+
+  useEffect(
+    () =>
+      window.anakotDesktop?.onUndoShortcut?.(source => {
+        // Edit → Undo names the archive restore, not whatever owns ⌘Z now: a
+        // reassigned archive chord or cleared undo binding must not decide what
+        // the menu item does. Text focus and an active capture still keep it.
+        if (source === 'menu') {
+          if (!$capture.get() && !isEditableTarget(document.activeElement)) {
+            handlersRef.current['session.undoArchive']?.()
+          }
+
+          return
+        }
+
+        // Main forwards the physical ⌘Z after this window claimed it. Replay it
+        // through the same keydown dispatcher as the page path (as the F12
+        // bridge above does), so a cleared/rebound chord and an active capture
+        // are respected instead of firing the action unconditionally.
+        const target = document.activeElement ?? document.body ?? document.documentElement
+        target.dispatchEvent(
+          new KeyboardEvent('keydown', {
+            bubbles: true,
+            cancelable: true,
+            code: 'KeyZ',
+            ctrlKey: !IS_MAC,
+            key: 'z',
+            metaKey: IS_MAC
+          })
+        )
+      }),
+    []
+  )
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       noteSwitcherKeyDown(event.code)
@@ -785,7 +860,7 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
         }
 
         event.preventDefault()
-        markKeybindHandled(event)
+        markKeybindHandled(event, actionId)
         recordAction(actionId, 'shortcut')
 
         return

@@ -1,24 +1,9 @@
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
 
 from anakot_cli.config import get_managed_system, is_managed, recommended_update_command
-from anakot_cli.main import cmd_update
 from tools.skills_hub_official import OptionalSkillSource
-
-
-def test_recommended_update_command_defaults_to_anakot_update(monkeypatch):
-    monkeypatch.delenv("ANAKOT_MANAGED", raising=False)
-
-    # Also short-circuit the .managed marker path — CI runners may have an
-    # ambient ~/.anakot/.managed if a prior test left ANAKOT_HOME pointing
-    # somewhere with that marker, which would make get_managed_update_command()
-    # return "Update your Nix flake input ..." instead of falling through to
-    # detect_install_method().
-    with patch("anakot_cli.config.get_managed_update_command", return_value=None), \
-         patch("anakot_cli.config.detect_install_method", return_value="git"):
-        assert recommended_update_command() == "anakot update"
 
 
 @pytest.mark.parametrize("false_value", ["false", "0", "no", "off", "FALSE"])

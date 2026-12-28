@@ -1,6 +1,7 @@
 import { anakotApiAs } from '@/api/client'
 import type {
   AnakotGitBaseBranch,
+  AnakotGitCommit,
   AnakotGitBranch,
   AnakotGitWorktree,
   AnakotRepoPullRequests,
@@ -227,7 +228,22 @@ function remoteGitVia(api: GitApi): GitBridge {
       prList: (repoPath, branches, numbers) =>
         gitPost<AnakotRepoPullRequests>('review/pr-list', { branches, numbers: numbers ?? [], path: repoPath }),
 
-      createPr: repoPath => gitPost('review/create-pr', { path: repoPath })
+      createPr: repoPath => gitPost('review/create-pr', { path: repoPath }),
+
+      // Gitmap log: the remote gateway may predate this route; a failure reads as
+      // an empty map rather than a broken pane.
+      log: async (repoPath, limit) => {
+        try {
+          const res = await gitGet<{ commits: AnakotGitCommit[] }>('review/log', {
+            limit: limit === undefined ? undefined : String(limit),
+            path: repoPath
+          })
+
+          return res.commits ?? []
+        } catch {
+          return []
+        }
+      }
     },
 
     // Host owns `desktop.repo_scan_roots` and crawls its own disk via

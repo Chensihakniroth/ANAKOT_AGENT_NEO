@@ -6,19 +6,25 @@ import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { DiffCount } from '@/components/ui/diff-count'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { TabDropdown } from '@/components/ui/tab-dropdown'
 import { Tip } from '@/components/ui/tooltip'
 import { useDelayedTrue } from '@/hooks/use-delayed-true'
 import { useI18n } from '@/i18n'
+import { sessionTitle } from '@/lib/chat-runtime'
 import { displayPath } from '@/lib/display-path'
 import { cn } from '@/lib/utils'
+import { $gitmapLoading, $reviewTab, refreshGitmap, type ReviewTab } from '@/store/gitmap'
 import { $panesFlipped } from '@/store/layout'
 import { notifyError } from '@/store/notifications'
+import { $projectTree } from '@/store/project-tree'
 import {
   $reviewDiff,
   $reviewDiffLoading,
   $reviewFiles,
   $reviewIsRepo,
   $reviewLoading,
+  $reviewPinnedChatId,
   $reviewRevertTarget,
   $reviewScope,
   $reviewSelectedPath,
@@ -33,12 +39,15 @@ import {
   toggleReviewTreeMode,
   unstageReviewFile
 } from '@/store/review'
+import { $cronSessions, $messagingSessions, $sessions, $unlistedSessionOwnerRows } from '@/store/session'
+import { loadedSessionRow } from '@/store/session-states'
 import { usePortalShell } from '@/store/shell-variant'
 
 import { SidebarPanelLabel } from '../../shell/sidebar-label'
 import { PaneEmptyState, RightSidebarSectionHeader } from '../index'
 
 import { ReviewFileTree } from './file-tree'
+import { ReviewGitmap } from './gitmap'
 import { ReviewScopeRow } from './scope-row'
 import { ReviewShipBar } from './ship-bar'
 
@@ -65,6 +74,9 @@ export function ReviewPane() {
   const revertTarget = useStore($reviewRevertTarget)
   const treeMode = useStore($reviewTreeMode)
   const scope = useStore($reviewScope)
+  const tab = useStore($reviewTab)
+  const gitmapLoading = useStore($gitmapLoading)
+  const isGitmap = tab === 'gitmap'
   // Stage / unstage / revert and the ship bar act on the working tree, so they
   // only apply to the uncommitted scope; branch / last-turn are read-only.
   const isUncommitted = scope === 'uncommitted'
@@ -99,51 +111,55 @@ export function ReviewPane() {
                 says "review", so the zone header hides it (styles.css). */}
             <SidebarPanelLabel data-pane-self-label="">{c.review}</SidebarPanelLabel>
           </div>
-          <Tip label={treeMode === 'tree' ? c.viewAsList : c.viewAsTree}>
-            <Button
-              aria-label={treeMode === 'tree' ? c.viewAsList : c.viewAsTree}
-              className={ACTION_BTN}
-              disabled={!hasFiles}
-              onClick={toggleReviewTreeMode}
-              size="icon-xs"
-              variant="ghost"
-            >
-              <Codicon name={treeMode === 'tree' ? 'list-flat' : 'list-tree'} size="0.8125rem" />
-            </Button>
-          </Tip>
-          <Tip label={c.stageAll}>
-            <Button
-              aria-label={c.stageAll}
-              className={ACTION_BTN}
-              disabled={!hasFiles || !isUncommitted}
-              onClick={() => void stageReviewFile(null).catch(err => notifyError(err, c.stageAll))}
-              size="icon-xs"
-              variant="ghost"
-            >
-              <Codicon name="add" size="0.8125rem" />
-            </Button>
-          </Tip>
-          <Tip label={c.revertAll}>
-            <Button
-              aria-label={c.revertAll}
-              className={ACTION_BTN}
-              disabled={!hasFiles || !isUncommitted}
-              onClick={() => requestRevert(null)}
-              size="icon-xs"
-              variant="ghost"
-            >
-              <Codicon name="discard" size="0.8125rem" />
-            </Button>
-          </Tip>
+          {!isGitmap && (
+            <>
+              <Tip label={treeMode === 'tree' ? c.viewAsList : c.viewAsTree}>
+                <Button
+                  aria-label={treeMode === 'tree' ? c.viewAsList : c.viewAsTree}
+                  className={ACTION_BTN}
+                  disabled={!hasFiles}
+                  onClick={toggleReviewTreeMode}
+                  size="icon-xs"
+                  variant="ghost"
+                >
+                  <Codicon name={treeMode === 'tree' ? 'list-flat' : 'list-tree'} size="0.8125rem" />
+                </Button>
+              </Tip>
+              <Tip label={c.stageAll}>
+                <Button
+                  aria-label={c.stageAll}
+                  className={ACTION_BTN}
+                  disabled={!hasFiles || !isUncommitted}
+                  onClick={() => void stageReviewFile(null).catch(err => notifyError(err, c.stageAll))}
+                  size="icon-xs"
+                  variant="ghost"
+                >
+                  <Codicon name="add" size="0.8125rem" />
+                </Button>
+              </Tip>
+              <Tip label={c.revertAll}>
+                <Button
+                  aria-label={c.revertAll}
+                  className={ACTION_BTN}
+                  disabled={!hasFiles || !isUncommitted}
+                  onClick={() => requestRevert(null)}
+                  size="icon-xs"
+                  variant="ghost"
+                >
+                  <Codicon name="discard" size="0.8125rem" />
+                </Button>
+              </Tip>
+            </>
+          )}
           <Tip label={t.rightSidebar.refreshTree}>
             <Button
               aria-label={t.rightSidebar.refreshTree}
               className={ACTION_BTN}
-              onClick={() => void refreshReview()}
+              onClick={() => void (isGitmap ? refreshGitmap() : refreshReview())}
               size="icon-xs"
               variant="ghost"
             >
-              <Codicon name="refresh" size="0.8125rem" spinning={loading} />
+              <Codicon name="refresh" size="0.8125rem" spinning={isGitmap ? gitmapLoading : loading} />
             </Button>
           </Tip>
           <Button aria-label={c.close} className={ACTION_BTN} onClick={closeReview} size="icon-xs" variant="ghost">
@@ -152,9 +168,18 @@ export function ReviewPane() {
         </RightSidebarSectionHeader>
       )}
 
-      {showChrome && <ReviewScopeRow />}
+      {showChrome && <ReviewModeRow />}
 
-      {showChrome ? (
+      {showChrome && !isGitmap && (
+        <>
+          <ReviewPinnedChat />
+          <ReviewScopeRow />
+        </>
+      )}
+
+      {isGitmap ? (
+        <ReviewGitmap />
+      ) : showChrome ? (
         hasFiles ? (
           <ReviewFileTree />
         ) : showTreeSkeleton ? (
@@ -170,7 +195,7 @@ export function ReviewPane() {
       )}
 
       {/* Selected file's diff — reuses the shiki-highlighted FileDiffPanel. */}
-      {selectedFile && (
+      {!isGitmap && selectedFile && (
         <div
           className={cn('flex flex-col border-t border-(--ui-stroke-secondary)', diffSize)}
           data-slot="review-diff"
@@ -224,7 +249,7 @@ export function ReviewPane() {
         </div>
       )}
 
-      <ReviewShipBar />
+      {!isGitmap && <ReviewShipBar />}
 
       <ConfirmDialog
         confirmLabel={revertingAll ? c.revertAll : c.revert}
@@ -252,4 +277,83 @@ export function ReviewPane() {
       />
     </aside>
   )
+}
+
+const REVIEW_TAB_OPTIONS: { id: ReviewTab; key: 'review' | 'gitmap' }[] = [
+  { id: 'review', key: 'review' },
+  { id: 'gitmap', key: 'gitmap' }
+]
+
+/** Review · Gitmap switch: the pane's two views share one header and one repo scope. */
+function ReviewModeRow() {
+  const { t } = useI18n()
+  const c = t.statusStack.coding
+  const tab = useStore($reviewTab)
+  const options = REVIEW_TAB_OPTIONS.map(option => ({
+    id: option.id,
+    label: option.key === 'gitmap' ? c.gitmap : c.review
+  }))
+
+  return (
+    <div className="@container shrink-0 px-2 pb-1.5" data-suppress-pane-reveal-side="">
+      <SegmentedControl<ReviewTab>
+        className="hidden w-full @[13.5rem]:grid [&>button]:px-2"
+        onChange={$reviewTab.set}
+        options={options}
+        value={tab}
+      />
+      <div className="flex h-[1.5625rem] items-center pl-1.5 @[13.5rem]:hidden">
+        <TabDropdown
+          align="start"
+          items={options.map(option => ({
+            active: option.id === tab,
+            id: option.id,
+            label: option.label,
+            onSelect: () => $reviewTab.set(option.id)
+          }))}
+        />
+      </div>
+    </div>
+  )
+}
+
+/** Names the chat this Review belongs to while another chat is focused: the pane keeps its chat's
+ *  repo (it never jumps to the focused one), so the label says whose diff is on screen. */
+function ReviewPinnedChat() {
+  const { t } = useI18n()
+  const pinned = useStore($reviewPinnedChatId)
+  const title = useLoadedSessionTitle(pinned)
+
+  if (!pinned) {
+    return null
+  }
+
+  const label = title ? t.statusStack.coding.pinnedTo(title) : t.statusStack.coding.pinnedToOtherChat
+
+  return (
+    <div
+      className="flex min-w-0 items-center gap-1.5 px-3 pb-1.5 text-[0.7rem] text-(--ui-text-tertiary)"
+      data-slot="review-pinned-chat"
+      data-suppress-pane-reveal-side=""
+    >
+      <Codicon aria-hidden name="pinned" size="0.75rem" />
+      <span className="min-w-0 truncate" title={label}>
+        {label}
+      </span>
+    </div>
+  )
+}
+
+/** A chat's title from every slice the sidebar has loaded (recents, cron, messaging, unlisted rows,
+ *  and the project tree, where an older tile's row often lives), re-read when any of them lands. */
+function useLoadedSessionTitle(storedSessionId: null | string): null | string {
+  useStore($sessions)
+  useStore($cronSessions)
+  useStore($messagingSessions)
+  useStore($unlistedSessionOwnerRows)
+  useStore($projectTree)
+
+  const row = storedSessionId ? loadedSessionRow(storedSessionId) : undefined
+
+  return row ? sessionTitle(row) : null
 }

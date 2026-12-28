@@ -70,7 +70,7 @@ EXCLUDED: tuple[tuple[str, str, str], ...] = (
     ("anakot_cli/gateway.py", 'stop_mark = installation_command(project_root, module="gateway.systemd_stop_mark",', PERSISTED),
     ("anakot_cli/gateway_connections_ssh_remote.py", 'raw=open(f"/proc/{{pid}}/cmdline","rb").read()', IDENTITY),
     ("anakot_cli/gateway_launchd.py", 'module="anakot_cli.stderr_timestamp", python=_gw().get_python_path())', PERSISTED),
-    ("anakot_cli/gateway_windows.py", 'argv = [python_exe, "-m", "anakot_cli.main"]', PERSISTED),
+    ("anakot_cli/gateway_windows.py", 'argv = list(program or (python_exe, "-m", "anakot_cli.main"))', PERSISTED),
     ("anakot_cli/linux_desktop_entry.py", 'argv = [interpreter, "-m", "anakot_cli.main", *_desktop_argv_tail(project_root)]', PERSISTED),
     ("anakot_cli/main_dashboard.py", "if cmdline is not None and _norm(list(cmdline)) == _norm(argv):", IDENTITY),
     ("anakot_cli/main_desktop.py", "return release_dir in Path(proc.exe()).resolve().parents", IDENTITY),

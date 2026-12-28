@@ -543,38 +543,6 @@ class TestRestartMacosLaunchdGateways:
         assert rec.kickstarts == [f"gui/{UID}/ai.anakot.gateway-after"]
         assert restarted == ["ai.anakot.gateway", "ai.anakot.gateway-after"]
 
-    def test_timeout_during_kickstart_is_failed_and_rest_continue(
-        self, monkeypatch, tmp_path
-    ):
-        rec = _fleet(
-            monkeypatch,
-            tmp_path,
-            current="ai.anakot.gateway",
-            labels=[
-                "ai.anakot.gateway",
-                "ai.anakot.gateway-wedged",
-                "ai.anakot.gateway-after",
-            ],
-            located={
-                "ai.anakot.gateway": (f"gui/{UID}", 100),
-                "ai.anakot.gateway-wedged": (f"gui/{UID}", 200),
-                "ai.anakot.gateway-after": (f"gui/{UID}", 300),
-            },
-            kick_errors={
-                "ai.anakot.gateway-wedged": subprocess.TimeoutExpired(
-                    cmd=["launchctl", "kickstart"], timeout=90
-                )
-            },
-        )
-        restarted: list[str] = []
-        failed: list[str] = []
-
-        _restart_macos_launchd_gateways(restarted, failed, drain_budget=0.0)
-
-        assert failed == ["ai.anakot.gateway-wedged"]
-        assert rec.kickstarts == [f"gui/{UID}/ai.anakot.gateway-after"]
-        assert restarted == ["ai.anakot.gateway", "ai.anakot.gateway-after"]
-
     def test_sibling_that_never_comes_back_is_failed(self, monkeypatch, tmp_path):
         _fleet(
             monkeypatch,

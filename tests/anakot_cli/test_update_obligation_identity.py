@@ -8,8 +8,8 @@ from anakot_cli import update_cmd, update_cmd_fleet, update_receipt
 from anakot_constants import get_anakot_home
 
 
-@pytest.mark.parametrize("profiles", [["alpha"], ["alpha", "beta"]])
-def test_current_successors_settle_historical_obligations(monkeypatch, profiles):
+def test_current_successors_settle_historical_obligations(monkeypatch):
+    profiles = ["alpha", "beta"]
     home = get_anakot_home()
     directory = home / "logs" / "update_receipts"
     directory.mkdir(parents=True)

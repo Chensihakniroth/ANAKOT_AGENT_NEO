@@ -188,7 +188,7 @@ it('keeps gateway ownership through a real rename mirror tombstone and storage r
 
   const { mergeGroupChatSyncSnapshots, pullGroupChatServerState } = await vi.importActual<typeof GroupChatModule>('./group-chat')
 
-  const desktop = { engine: 'desktop' as const, watermarks: {}, log: [
+  const desktop = { engine: 'desktop' as const, watermarks: {}, members: [{ name: 'alpha' }], log: [
     { id: 'old-message', at: 1, from: { kind: 'user' as const, name: 'You' }, text: 'Desktop history' }
   ] }
 
@@ -201,7 +201,7 @@ it('keeps gateway ownership through a real rename mirror tombstone and storage r
   $groupChats.set({})
   updateGroupChat('Team', room => ({ ...room, roomId: engine.roomId, engine }), { sync: false })
   updateGroupChat('Ordinary', () => desktop, { sync: false })
-  request.mockResolvedValue({ profiles: [{ name: 'default', ui_meta: { 'anakot-bots-groups': mirror } }] })
+  request.mockResolvedValue({ profiles: [{ name: 'default', ui_meta: { 'anakot-bots-groups': mirror } }, { name: 'alpha' }] })
   await pullGroupChatServerState('owner')
   $groupChats.set({})
 

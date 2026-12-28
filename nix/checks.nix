@@ -752,6 +752,61 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
         # ── The NixOS module ─────────────────────────────────────────────
         # This check runs on Linux only. The evaluation of a NixOS module
         # needs a Linux hostPlatform.
+        workspace-activation-boundary =
+          let
+            common = import ./moduleCommon.nix { inherit lib; };
+            state = "/var/lib/anakot";
+            evaluate = stateDir: workingDirectory: (evalNixosModule {
+              enable = true;
+              container.enable = true;
+              inherit stateDir workingDirectory;
+            }).config;
+            check = stateDir: workingDirectory: external: cwd:
+              let
+                cfg = evaluate stateDir workingDirectory;
+                script = cfg.system.activationScripts."anakot-agent-setup".text;
+                installs = lib.count (line: lib.hasInfix "install -d -o anakot -g anakot -m 2770 " line) (
+                  lib.splitString "\n" script
+                );
+                # The generated config's store path includes its terminal.cwd setting.
+                expected = common.mkConfigFiles {
+                  inherit pkgs;
+                  cfg = cfg.services.anakot-agent;
+                  workingDirectory = cwd;
+                };
+              in
+              lib.optional (installs != (if external then 2 else 1)) "root installs: ${stateDir} -> ${workingDirectory}"
+              ++ lib.optional (
+                !lib.hasInfix (builtins.unsafeDiscardStringContext "${expected.generated}") script
+              ) "terminal.cwd: ${workingDirectory} -> ${cwd}"
+              ++ lib.optional (!lib.all (a: a.assertion) cfg.assertions) "rejected ${stateDir} -> ${workingDirectory}";
+            reject = option: value:
+              let
+                cfg = if option == "stateDir" then evaluate value "${state}/workspace" else evaluate state value;
+                matches = a: !a.assertion && lib.hasInfix "services.anakot-agent.${option}" a.message
+                  && lib.hasInfix value a.message;
+              in
+              lib.optional (!lib.any matches cfg.assertions) "missing assertion for ${option} = ${value}";
+            failures =
+              check state "${state}/workspace" false "/data/workspace"
+              ++ check "${state}/" "${state}/workspace" false "/data/workspace"
+              ++ check "${state}//" "${state}/workspace/" false "/data/workspace"
+              ++ check state "/var//lib/anakot//nested/workspace" false "/data/nested/workspace"
+              ++ check state state false "/data"
+              ++ check state "${state}2/workspace" true "${state}2/workspace"
+              ++ reject "workingDirectory" "/var/lib/../lib/anakot/workspace"
+              ++ reject "stateDir" "/var/lib/../lib/anakot"
+              ++ reject "workingDirectory" "${state}/../anakot2/workspace"
+              ++ reject "workingDirectory" "/var//lib/./anakot/workspace"
+              ++ reject "stateDir" "//var/./lib/anakot"
+              ++ reject "workingDirectory" "relative/workspace"
+              ++ reject "stateDir" "relative/state";
+          in
+          if failures != [ ] then
+            throw "workspace boundary: ${lib.concatStringsSep ", " failures}"
+          else
+            pkgs.runCommand "anakot-workspace-activation-boundary" { } "touch $out";
+
         nixos-module =
           let
             cfg = (evalNixosModule {
@@ -1037,6 +1092,150 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
             echo "ok" > $out/result
           '';
 
+        # ── Activation works below stateDir as the service user ──────────
+        # The service user owns the tree below stateDir and can put a link
+        # anywhere in it. Activation runs as root on each rebuild. This VM
+        # check plants links as the service user, activates again, and proves
+        # that the files the links name did not change, and that a root-only
+        # environmentFile still reaches .env.
+        #
+        # The package is a stub: the check needs only the activation, and
+        # the stub keeps the real package out of the VM closure.
+        activation-as-service-user =
+          let
+            savePython = pkgs.python3.withPackages (ps: [ ps.ruamel-yaml ps.python-dotenv ps.pyyaml ps.requests ps.rich ]);
+            stubVenv = pkgs.runCommand "anakot-stub-venv" { } ''
+              mkdir -p $out/bin $out/lib/anakot_cli
+              touch $out/lib/anakot_cli/__init__.py
+              echo 'DEFAULT_CONFIG = {"_config_version": 1}' > $out/lib/anakot_cli/config_defaults.py
+              printf '#!${pkgs.runtimeShell}\nPYTHONPATH=%s exec ${pkgs.python3}/bin/python3 "$@"\n' $out/lib > $out/bin/python3
+              chmod +x $out/bin/python3
+            '';
+            stubPackage =
+              (pkgs.writeShellScriptBin "anakot" "exit 0").overrideAttrs (_: {
+                passthru.anakotVenv = stubVenv;
+              });
+          in
+          pkgs.testers.runNixOSTest {
+            name = "anakot-activation-as-service-user";
+            nodes.machine =
+              { lib, ... }:
+              {
+                imports = [ inputs.self.nixosModules.default ];
+                users.users.localuser = {
+                  isNormalUser = true;
+                  extraGroups = [ "anakot" ];
+                };
+                services.anakot-agent = {
+                  enable = true;
+                  addToSystemPackages = true;
+                  package = stubPackage;
+                  settings.model.default = "test/model";
+                  # env-later is missing until the last step of the test.
+                  environmentFiles = [
+                    "/run/anakot-test/env"
+                    "/run/anakot-test/env-later"
+                  ];
+                  authFile = "/run/anakot-test/auth.json";
+                  workingDirectory = "/var/lib/anakot/workspace";
+                  documents."AGENTS.md" = "test document";
+                  documents."notes/oncall.md" = "updated";
+                  anakotHomeFiles."extra/docs.md" = "updated";
+                };
+                systemd.services.anakot-agent.wantedBy = lib.mkForce [ ];
+                # Named like the sops-nix snippet, so the module orders its
+                # setup after it. Both secrets are readable by root only.
+                system.activationScripts.setupSecrets.text = ''
+                  mkdir -p /run/anakot-test
+                  printf 'TEST_TOKEN=tok-TEST\n' > /run/anakot-test/env
+                  printf '{"probe": "auth"}\n' > /run/anakot-test/auth.json
+                  chmod 0400 /run/anakot-test/env /run/anakot-test/auth.json
+                '';
+              };
+            testScript = ''
+              machine.wait_for_unit("multi-user.target")
+              home = "/var/lib/anakot/.anakot"
+              machine.succeed("/run/current-system/activate >&2")
+              machine.succeed(f"grep -qx TEST_TOKEN=tok-TEST {home}/.env")
+              machine.succeed(f"grep -q auth {home}/auth.json")
+              # A group member saves through the same writer as /personality.
+              machine.succeed(
+                  f"runuser -u localuser -- env ANAKOT_HOME={home} PYTHONPATH=${inputs.self} "
+                  "${savePython}/bin/python3 -c 'from anakot_cli.personality import persist_personality; "
+                  "assert persist_personality(\"concise\")'"
+              )
+              machine.succeed(f"test $(stat -c %U:%G:%a {home}/config.yaml) = localuser:anakot:660")
+              machine.succeed("/run/current-system/activate >&2")
+              machine.succeed(f"grep -q concise {home}/config.yaml && grep -q test/model {home}/config.yaml")
+
+              # The global switch writes a whole document instead of a key.
+              machine.succeed(
+                  f"runuser -u localuser -- env ANAKOT_HOME={home} PYTHONPATH=${inputs.self} "
+                  "${savePython}/bin/python3 -c 'from anakot_cli.model_switch import ModelSwitchResult, persist_model_selection; "
+                  "persist_model_selection(ModelSwitchResult(success=True, new_model=\"test/other\", "
+                  "target_provider=\"openrouter\", is_global=True))'"
+              )
+              machine.succeed(f"grep -q test/other {home}/config.yaml")
+              machine.succeed(f"test $(stat -c %U:%G:%a {home}/config.yaml) = localuser:anakot:660")
+              machine.succeed("/run/current-system/activate >&2")
+              machine.succeed(f"grep -q concise {home}/config.yaml && grep -q test/model {home}/config.yaml")
+
+              # Older activations used root's install -D for nested documents.
+              parents = ["/var/lib/anakot/workspace/notes", f"{home}/extra"]
+              for parent, name in zip(parents, ["oncall.md", "docs.md"]):
+                  machine.succeed(f"chown root:anakot {parent} && chmod 2755 {parent} && echo old > {parent}/{name}")
+              machine.fail("/run/current-system/activate >&2")
+              machine.succeed(f"grep -qx old {parents[0]}/oncall.md && grep -qx old {parents[1]}/docs.md")
+              for parent in parents:
+                  machine.succeed(
+                      f"runuser -u anakot -- sh -c 'mv {parent} {parent}.old && mkdir {parent} "
+                      f"&& cp -R {parent}.old/. {parent}/'"
+                  )
+              machine.succeed("/run/current-system/activate >&2")
+              machine.succeed(f"grep -qx updated {parents[0]}/oncall.md && grep -qx updated {parents[1]}/docs.md")
+
+              machine.succeed(f"rm {home}/auth.json {home}/.env")
+              machine.succeed("printf 'probe: original\\n' > /etc/anakot-probe && chmod 0644 /etc/anakot-probe")
+
+              probe = "stat -c '%U:%G %a' /etc /etc/shadow /etc/anakot-probe; cat /etc/anakot-probe"
+              before = machine.succeed(probe)
+              machine.succeed(
+                  "runuser -u anakot -- sh -c '"
+                  "mv /var/lib/anakot/workspace /var/lib/anakot/workspace.old"
+                  " && ln -s /etc /var/lib/anakot/workspace"
+                  f" && ln -s /etc/shadow {home}/x.db"
+                  f" && rm -f {home}/config.yaml && ln -s /etc/anakot-probe {home}/config.yaml"
+                  "'"
+              )
+              # A step that would reach through a link now fails as the
+              # service user, so the activation may report an error here.
+              print(machine.execute("/run/current-system/activate 2>&1")[1])
+              after = machine.succeed(probe)
+              assert before == after, f"activation changed files outside stateDir:\n{before}\n->\n{after}"
+              machine.succeed("test ! -e /etc/AGENTS.md")
+
+              machine.succeed(f"test -f {home}/config.yaml && ! test -L {home}/config.yaml")
+              machine.succeed(f"grep -q test/model {home}/config.yaml")
+              machine.succeed(f"grep -qx TEST_TOKEN=tok-TEST {home}/.env")
+              machine.succeed(f"test \"$(stat -c '%U %a' {home}/.env)\" = 'anakot 640'")
+              machine.succeed(f"grep -q auth {home}/auth.json")
+              machine.succeed(f"test \"$(stat -c '%U' {home}/config.yaml)\" = anakot")
+
+              # An environmentFile that fails to read keeps the old .env and
+              # fails the activation.
+              machine.succeed(
+                  "runuser -u anakot -- sh -c '"
+                  "rm /var/lib/anakot/workspace && mv /var/lib/anakot/workspace.old /var/lib/anakot/workspace"
+                  "'"
+              )
+              machine.succeed("/run/current-system/activate >&2")
+              env_before = machine.succeed(f"sha256sum {home}/.env")
+              machine.succeed("mkdir /run/anakot-test/env-later")
+              machine.fail("/run/current-system/activate >&2")
+              assert machine.succeed(f"sha256sum {home}/.env") == env_before, ".env changed after a failed read"
+            '';
+          };
+
         # ── The command lines of the services ────────────────────────────
         # The modules build these command lines. This check runs each one
         # through the real parser of the CLI. A subcommand or a flag with a
@@ -1125,6 +1324,9 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
           test -x ${anakot-agent}/bin/anakot || (echo "FAIL: anakot binary missing"; exit 1)
           test -x ${anakot-agent}/bin/anakot-agent || (echo "FAIL: anakot-agent binary missing"; exit 1)
           echo "PASS: All binaries present"
+
+          ${anakotVenv}/bin/python3 -IB ${../scripts/ci/check_plugin_sdk_package.py} \
+            ${anakotVenv}/${pythonLock.interpreter.sitePackages}
 
           echo "=== Checking version ==="
           ${anakot-agent}/bin/anakot --version 2>&1 | grep -qi "anakot" || (echo "FAIL: version check"; exit 1)
@@ -1566,7 +1768,7 @@ json.dump(sorted(leaf_paths(DEFAULT_CONFIG)), sys.stdout, indent=2)
           '';
 
         # ── Config merge + round-trip test ────────────────────────────────
-        # Tests the merge script (Nix activation behavior) across 7
+        # Tests the merge script (Nix activation behavior) across 8
         # scenarios, then verifies Python's load_config() reads correctly.
         config-roundtrip = let
           # Nix settings used across scenarios
@@ -1764,6 +1966,36 @@ json.dump(load_config(), sys.stdout, default=str)
           echo "PASS: Scenario G"
 
           # ═══════════════════════════════════════════════════════════════
+          # Scenario H: A dump fault must leave the previous config intact
+          # ═══════════════════════════════════════════════════════════════
+          echo "=== Scenario H: Dump fault preservation ==="
+          H_HOME=$(mktemp -d)
+          install -m 0644 ${fixtureB} "$H_HOME/config.yaml"
+          H_ORIG=$(cat "$H_HOME/config.yaml")
+          MERGE_PY=$(head -n1 ${configMergeScript} | sed 's/^#!//')
+          if "$MERGE_PY" -c '
+import runpy, sys
+import ruamel.yaml as ry
+def _boom(self, data, stream=None, **kw):
+    raise OSError("synthetic dump fault")
+ry.YAML.dump = _boom
+script = sys.argv[1]
+sys.argv = ["anakot-config-merge", sys.argv[2], sys.argv[3]]
+runpy.run_path(script, run_name="__main__")
+' "${configMergeScript}" "${nixSettings}" "$H_HOME/config.yaml" 2>/dev/null; then
+            fail "H: synthetic dump fault did not fail the merge"
+          fi
+          if [ "$(cat "$H_HOME/config.yaml")" != "$H_ORIG" ]; then
+            fail "H: config bytes changed after a failed merge"
+          fi
+          # find and not ls: under nullglob, a glob with no match is
+          # dropped, and ls without arguments then succeeds.
+          if [ -n "$(find "$H_HOME" -name 'config.yaml.*.tmp')" ]; then
+            fail "H: temporary file left behind after a failed merge"
+          fi
+          echo "PASS: Scenario H"
+
+          # ═══════════════════════════════════════════════════════════════
           # Report
           # ═══════════════════════════════════════════════════════════════
           if [ -n "$ERRORS" ]; then
@@ -1774,7 +2006,7 @@ json.dump(load_config(), sys.stdout, default=str)
           fi
 
           echo ""
-          echo "=== All 7 merge scenarios passed ==="
+          echo "=== All 8 merge scenarios passed ==="
           mkdir -p $out
           echo "ok" > $out/result
         '';

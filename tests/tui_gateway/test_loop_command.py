@@ -25,8 +25,7 @@ def anakot_home(tmp_path, monkeypatch):
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setenv("ANAKOT_HOME", str(home))
 
-    from anakot_cli import goals
-
+    from anakot_cli.goals import manager as goals
     goals._DB_CACHE.clear()
     yield home
     goals._DB_CACHE.clear()

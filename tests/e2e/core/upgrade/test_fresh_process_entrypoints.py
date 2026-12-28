@@ -47,6 +47,7 @@ from pathlib import Path
 import pytest
 
 from anakot_agent.compat.paths import current_module
+from anakot_cli.version_info import VersionInfo, get_version_info
 from tests.e2e.core.upgrade._helpers import (
     WORKTREE,
     describe,
@@ -652,6 +653,17 @@ _ENTRIES = {
     "anakot-agent-help": Entry("anakot-agent", ("--help",), frozenset({0})),
 }
 
+
+def _matches_version(entry: Entry, stdout: str, info: VersionInfo) -> bool:
+    if not info.commit:
+        return False
+    has_commit = info.commit[:7] in stdout
+    if entry.via == "anakot-acp":
+        # Unlike the CLI banners, ACP prints only the derived version, which omits the SHA at a tag.
+        return stdout == f"{info.derived_version}\n" and (info.distance == 0 or has_commit)
+    return has_commit
+
+
 _SYSTEMCTL_LEADING_FLAGS = frozenset({
     "--user", "--system", "--no-pager", "--no-legend", "--plain", "--quiet", "-q",
 })
@@ -743,62 +755,6 @@ def test_every_console_script_is_in_the_entrypoint_matrix():
     assert set(PYPROJECT["project"]["scripts"]) <= {e.via for e in _ENTRIES.values()}
 
 
-def test_only_doctor_entrypoint_allows_readonly_service_probes():
-    assert {k for k, e in _ENTRIES.items() if e.allows_readonly_service_probes} == {"module-doctor"}
-
-
-def test_service_manager_fence_allows_only_local_readonly_systemctl_probes(tmp_path):
-    allowed = [
-        "systemctl --user list-unit-files --no-legend --no-pager --plain anakot-serve* anakot-dashboard* anakot-backend*",
-        "systemctl list-unit-files --no-legend --no-pager --plain anakot-serve* anakot-dashboard* anakot-backend*",
-        "systemctl --user list-units anakot-gateway-f1a93186 --plain --no-legend --no-pager",
-        "systemctl list-units anakot-gateway-f1a93186 --plain --no-legend --no-pager",
-        "systemctl --user show anakot-dashboard.service --no-pager --property=FragmentPath --property=Environment",
-        "systemctl --user show anakot-gateway -pMainPID --value",
-        "systemctl --user show anakot-gateway -PMainPID",
-        "systemctl --user show-environment",
-        "systemctl --user is-active anakot-gateway",
-        "systemctl is-enabled anakot-dashboard.service",
-        "systemctl is-system-running",
-    ]
-    rejected = [
-        "systemctl --user restart anakot-gateway",
-        "systemctl --user stop anakot-gateway",
-        "systemctl --user start anakot-gateway",
-        "systemctl --user reload anakot-gateway",
-        "systemctl --user enable --now anakot-gateway",
-        "systemctl --user disable anakot-gateway",
-        "systemctl --user daemon-reload",
-        "systemctl --user kill anakot-gateway",
-        "systemctl --user reset-failed anakot-gateway",
-        "systemctl --user set-property anakot-gateway CPUQuota=10%",
-        "systemctl -H show restart anakot-gateway",
-        "systemctl --host show list-units",
-        "systemctl --user show --host=remote anakot-gateway",
-        "systemctl --user show -H remote anakot-gateway",
-        "systemctl --user show -qM ctr anakot-gateway",
-        "systemctl --user list-unit-files --root /other",
-        "systemctl --user list-units --now",
-        "systemctl --user",
-        "systemctl -- list-units",
-        "sudo systemctl list-unit-files",
-        "loginctl enable-linger alice",
-        "loginctl show-user alice --property=Linger --value",
-        "launchctl print gui/1000/ai.anakot.gateway",
-        "journalctl --user -u anakot-gateway",
-    ]
-    log = tmp_path / "shim-calls.log"
-    assert _unexpected_service_calls(log, allow_readonly_probes=False) == []
-    assert _unexpected_service_calls(log, allow_readonly_probes=True) == []
-
-    log.write_text("\n".join(allowed) + "\n", encoding="utf-8")
-    assert _unexpected_service_calls(log, allow_readonly_probes=True) == []
-    assert _unexpected_service_calls(log, allow_readonly_probes=False) == allowed
-
-    log.write_text("\n".join(allowed + rejected) + "\n", encoding="utf-8")
-    assert _unexpected_service_calls(log, allow_readonly_probes=True) == rejected
-
-
 def _db_rows(db: Path, sql: str) -> list[tuple]:
     conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
     try:
@@ -837,9 +793,7 @@ def test_entrypoint_in_a_fresh_process(case, tmp_path):
     )
     assert not unexpected_calls, f"{case} called a service manager:\n" + "\n".join(unexpected_calls)
     if entry.prints_version:
-        from anakot_cli.version_info import get_version_info
-        commit = get_version_info().commit
-        assert commit and commit[:7] in cp.stdout, describe(cp)
+        assert _matches_version(entry, cp.stdout, get_version_info()), describe(cp)
     db = anakot_home / "state.db"
     if db.exists():
         assert _db_rows(db, "PRAGMA integrity_check") == [("ok",)], f"{case} left a corrupt state.db"

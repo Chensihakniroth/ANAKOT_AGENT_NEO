@@ -60,41 +60,6 @@ class TestApiServerProfileResolution:
             is _PROFILE_REJECTED
         )
 
-    def test_anakot_handle_aliases_to_default_profile(self, monkeypatch):
-        """A peer advertises its default profile's @handle as 'anakot' (botHandle()), but the
-        mirror is keyed by profile name — '/p/anakot/' must reach the same profile '/p/default/'
-        does (#118076), not 404."""
-        adapter = _make_adapter(multiplex=True)
-        monkeypatch.setattr(
-            "anakot_cli.profiles.profiles_to_serve",
-            lambda multiplex: [
-                ("default", "/profiles/default"),
-                ("worker", "/profiles/worker"),
-            ],
-        )
-
-        assert (
-            adapter._resolve_request_profile(cast(Any, _FakeReq("anakot")))
-            == "default"
-        )
-
-    def test_real_anakot_profile_is_not_shadowed_by_the_alias(self, monkeypatch):
-        """A gateway that genuinely serves a profile literally named 'anakot' must keep
-        resolving to itself, never silently redirect to 'default'."""
-        adapter = _make_adapter(multiplex=True)
-        monkeypatch.setattr(
-            "anakot_cli.profiles.profiles_to_serve",
-            lambda multiplex: [
-                ("default", "/profiles/default"),
-                ("anakot", "/profiles/anakot"),
-            ],
-        )
-
-        assert (
-            adapter._resolve_request_profile(cast(Any, _FakeReq("anakot")))
-            == "anakot"
-        )
-
 
 _UNKNOWN = {"error": "Unknown or unconfigured profile", "code": "profile_unknown"}
 _NOT_SERVED = "profile_not_served"

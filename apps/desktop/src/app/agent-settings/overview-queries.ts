@@ -1,3 +1,5 @@
+import { LOCAL_CONNECTION_ID } from '@anakot/shared'
+
 import { $apiRequestScope, resolveOwnerNow } from '@/api/client'
 import { getAnakotConfigRecord, getProfileSoul, getSkills, getToolsets } from '@/anakot'
 import { queryClient } from '@/lib/query-client'
@@ -81,7 +83,8 @@ const PREFETCH_STALE_MS = 30_000
 export async function prefetchLandingAgentOverview(): Promise<void> {
   const owner = $portalShell.get() ? landingOwner() : null
 
-  if (!owner) {
+  // A URL override need not have a registry id. Do not warm This device for it.
+  if (!owner || (owner.connectionId === LOCAL_CONNECTION_ID && globalThis.window?.anakotDesktop?.remoteOnlyBackend)) {
     return
   }
 

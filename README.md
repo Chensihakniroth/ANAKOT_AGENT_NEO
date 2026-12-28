@@ -1,11 +1,13 @@
 <p align="center">
-  <img src="assets/banner.png" alt="Anakot Agent" width="100%">
+  <a href="https://anakotagent.com/"><img src="assets/banner.png" alt="Anakot Agent" width="100%"></a>
 </p>
 
-# Anakot Agent ☤
+<h1 align="center">Anakot Agent ☤</h1>
+
 <p align="center">
   <a href="https://anakot-agent-doc.up.railway.app/">Anakot Agent</a> | <a href="https://anakot-agent-doc.up.railway.app/user-guide/desktop">Anakot Desktop</a>
 </p>
+
 <p align="center">
   <a href="https://anakot-agent-doc.up.railway.app/"><img src="https://img.shields.io/badge/Docs-anakot--agent--doc.up.railway.app-FFD700?style=for-the-badge" alt="Documentation"></a>
   <a href="https://github.com/Chensihakniroth/ANAKOT_AGENT_NEO/releases/latest/download/Anakot-Setup.exe"><img src="https://img.shields.io/badge/Download-Windows_Installer-2ea043?style=for-the-badge" alt="Download the Windows installer"></a>
@@ -31,7 +33,7 @@ Use any model you want — [Nous Portal](https://portal.nousresearch.com), OpenR
 <tr><td><b>Research-ready</b></td><td>Batch trajectory generation, trajectory compression for training the next generation of tool-calling models.</td></tr>
 </table>
 
----
+</details>
 
 ## Quick Install
 

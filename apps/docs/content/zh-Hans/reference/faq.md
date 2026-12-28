@@ -763,7 +763,7 @@ skills:
 
 ```bash
 # 在源机器上
-anakot profile export work ./work-backup.tar.gz
+anakot profile export work -o ./work-backup.tar.gz
 
 # 将文件复制到目标机器，然后：
 anakot profile import ./work-backup.tar.gz work

@@ -30,7 +30,7 @@ import fire
 from rich.progress import Progress, SpinnerColumn, TextColumn, BarColumn, TaskProgressColumn, TimeElapsedColumn, TimeRemainingColumn
 from rich.console import Console
 from anakot_constants import OPENROUTER_BASE_URL, get_anakot_home
-from agent.compression_marker import elide_middle
+from agent.compaction.compression_marker import elide_middle
 from agent.retry_utils import jittered_backoff
 from anakot_cli.env_loader import load_anakot_dotenv
 from anakot_cli._startup_fast import project_root_str

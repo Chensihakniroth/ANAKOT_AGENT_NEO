@@ -8,7 +8,7 @@
  *               apart into noise as it fades;
  *  - `hexdump`  the boot as a memory image, the offset climbing as it loads;
  *  - `terminal` a framed window that types the boot out, ending on `✓ ready`;
- *  - `rain`     columns of glyphs falling behind the decoded word, a scanline crossing.
+ *  - `rain`     columns of glyphs falling behind the decoded word.
  *
  * The overlay owns *when* — the boot's real progress, the exit phase and the fade
  * (`components/gateway-connecting-overlay.tsx`). A screen owns *what*: it is handed
@@ -355,15 +355,20 @@ function FramedTerminal({ leaving, ...copy }: BootScreenProps) {
 
 const RAIN_GLYPHS = '⠁⠂⠄⡀⣀⣤⣶⣿0123456789ABCDEF/\\|-_=+<>~:*'
 
+// Enough columns that the field reads as rain on a wide window, and a trail long enough to fall
+// across the whole screen rather than a short streak in the middle.
+const RAIN_COLUMNS = 20
+const RAIN_TRAIL = 34
+
 function GlyphRain({ leaving, ...copy }: BootScreenProps) {
   // One column set per mount: re-randomising every render would make the rain stutter.
   const columns = useMemo(
     () =>
-      Array.from({ length: 12 }, (_, index) => ({
-        left: `${(index * 100) / 12 + 2}%`,
+      Array.from({ length: RAIN_COLUMNS }, (_, index) => ({
+        left: `${(index * 100) / RAIN_COLUMNS + 1.5}%`,
         duration: `${6 + Math.random() * 7}s`,
         delay: `${-Math.random() * 8}s`,
-        glyphs: Array.from({ length: 26 }, () => RAIN_GLYPHS[(Math.random() * RAIN_GLYPHS.length) | 0]).join('')
+        glyphs: Array.from({ length: RAIN_TRAIL }, () => RAIN_GLYPHS[(Math.random() * RAIN_GLYPHS.length) | 0]).join('')
       })),
     []
   )
@@ -381,7 +386,6 @@ function GlyphRain({ leaving, ...copy }: BootScreenProps) {
           </div>
         ))}
       </div>
-      <div aria-hidden="true" className="boot-rain-scan" />
       <div className="boot-stack-copy">
         <DecodeText
           active

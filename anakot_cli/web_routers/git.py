@@ -20,8 +20,9 @@ from fastapi import APIRouter, HTTPException, Request
 from anakot_cli import github_pr_preview as _github_pr_preview
 from anakot_cli import web_git as _web_git
 from anakot_cli._subprocess_compat import bounded_probe_run
-from anakot_cli.web_routers._common import config_scoped_to_thread
+from anakot_cli.config_backend import ConfigBackendUnavailable
 from anakot_cli.web_deps import late
+from anakot_cli.web_routers._common import config_scoped_to_thread
 from anakot_cli.web_routers.files import _is_local_sensitive_path
 from anakot_cli.web_server_files import _fs_path, _hosted_fs_path_allowed, _hosted_fs_read_guard
 from anakot_cli.web_models import (
@@ -40,10 +41,19 @@ router = APIRouter()
 
 
 async def _git_op(fn, *args):
-    """Run a (blocking) git op off the event loop; map a failed mutation to 400."""
-    loop = asyncio.get_running_loop()
+    """Run a (blocking) git op off the event loop; map a failed mutation to 400, a worktree the
+    disk has no room for to 507 (the client may retry with ``ignoreDiskSpace``)."""
     try:
-        return await loop.run_in_executor(None, fn, *args)
+        # The request's profile scope rides the hop: worktree_add reads that profile's config.
+        return await asyncio.to_thread(fn, *args)
+    except ConfigBackendUnavailable as exc:  # a SystemExit: no `except Exception` stops it
+        raise HTTPException(status_code=503, detail=f"Anakot could not read its settings: {exc}") from None
+    except _web_git.WorktreeLowDisk as exc:
+        raise HTTPException(status_code=507, detail={
+            "code": "worktree_low_disk",
+            "message": f"{exc} Free some disk space, or create the worktree anyway.",
+            **exc.shortfall.as_detail(),
+        }) from None
     except RuntimeError as exc:
         raise HTTPException(status_code=400, detail=str(exc) or "git operation failed")
 
@@ -172,6 +182,12 @@ async def git_review_list_route(path: str, scope: str = "uncommitted", base: Opt
     return await _git_op(_web_git.review_list, _git_path(path), scope, base)
 
 
+@router.get("/api/git/review/log")
+async def git_review_log_route(path: str, limit: Optional[int] = None):
+    """Gitmap: recent commits for the review pane's graph tab."""
+    return {"commits": await _git_op(_web_git.review_log, _git_path(path), limit)}
+
+
 def _within(target: Path, root: Path) -> bool:
     return Path(os.path.normcase(target)).is_relative_to(os.path.normcase(root))
 
@@ -266,7 +282,8 @@ async def git_create_pr_route(body: GitPathBody):
 async def git_worktree_add_route(body: GitWorktreeAddBody):
     options = {
         key: value
-        for key, value in body.model_dump(include={"name", "branch", "base", "existingBranch"}).items()
+        for key, value in body.model_dump(
+            include={"name", "branch", "base", "existingBranch", "ignoreDiskSpace"}).items()
         if value
     }
     return await _git_op(_web_git.worktree_add, _git_path(body.path), options)

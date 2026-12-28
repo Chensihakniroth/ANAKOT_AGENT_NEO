@@ -6,7 +6,6 @@ import { setApiRequestConnection, setApiRequestLocalMode, setApiRequestProfile }
 import {
   __resetLinearIssuePreviewCache,
   isRestatedLinearIssueLabel,
-  linearIssueKey,
   loadLinearIssuePreview,
   parseLinearIssueUrl,
   peekLinearIssuePreview,
@@ -304,9 +303,5 @@ describe('loadLinearIssuePreview', () => {
   it('does not call anything without a bridge', async () => {
     Object.defineProperty(window, 'anakotDesktop', { configurable: true, value: undefined, writable: true })
     expect(await loadLinearIssuePreview(ref)).toEqual({ retryable: false, status: 'error' })
-  })
-
-  it('keys workspace case-insensitively and identifier upper-cased', () => {
-    expect(linearIssueKey({ identifier: 'hadesk-1', workspace: 'Anakot' })).toBe('anakot/HADESK-1')
   })
 })

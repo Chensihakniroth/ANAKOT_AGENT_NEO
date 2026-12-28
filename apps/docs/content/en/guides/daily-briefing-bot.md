@@ -239,7 +239,7 @@ Or ask conversationally:
 Remove my morning briefing cron job.
 ```
 
-Anakot will use `cronjob(action="list")` to find it and `cronjob(action="remove")` to delete it.
+Anakot will use `cronjob_manage(action="list")` to find it and `cronjob_manage(action="remove")` to delete it.
 
 ### Check Gateway Status
 

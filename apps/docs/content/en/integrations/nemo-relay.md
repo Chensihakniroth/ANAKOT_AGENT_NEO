@@ -6,13 +6,13 @@ description: "Record Anakot model and tool calls, export traces, and configure N
 
 # NeMo Relay
 
-[NeMo Relay](https://docs.nvidia.com/nemo/relay/v0.11.1/about-nemo-relay/overview) lets you follow a Anakot conversation through its model requests, tool calls, and delegated agents. You can see which commands ran, what they returned, which model requests were retried, and where the run spent its time.
+[NeMo Relay](https://docs.nvidia.com/nemo/relay/v1.0.0/about-nemo-relay/overview) lets you follow a Anakot conversation through its model requests, tool calls, and delegated agents. You can see which commands ran, what they returned, which model requests were retried, and where the run spent its time.
 
 Anakot supports Relay directly. Start Anakot normally; you do not need a separate Relay daemon, the `nemo-relay run` command, or a Anakot observability plugin.
 
 Start with a local trace file, then choose whether to keep files, send traces to a dashboard, or save completed trajectories for analysis. Relay plugins can also redact exported data and add cost and resource measurements.
 
-Beyond observability, Anakot also runs model and tool calls through Relay's [middleware](https://docs.nvidia.com/nemo/relay/v0.11.1/about-nemo-relay/concepts/middleware), including asynchronous middleware. Configured plugins can inspect or modify requests and results, apply policy checks, and serve cached responses. Observability redaction is separate: it changes exported copies without changing the live model or tool payload.
+Beyond observability, Anakot also runs model and tool calls through Relay's [middleware](https://docs.nvidia.com/nemo/relay/v1.0.0/about-nemo-relay/concepts/middleware), including asynchronous middleware. Configured plugins can inspect or modify requests and results, apply policy checks, and serve cached responses. Observability redaction is separate: it changes exported copies without changing the live model or tool payload.
 
 :::note[Different from Anakot Relay]
 NeMo Relay handles agent observability and middleware. [Anakot Relay](../user-guide/messaging/relay.md) connects a Anakot gateway to messaging platforms.
@@ -33,7 +33,7 @@ Relay records work that passes through Anakot's `AIAgent` conversation path. Tha
 | Delegated agents | Child Anakot sessions under the turn that started them when Anakot has that relationship. |
 | Skills, memory, and MCP | Calls made through Anakot tools, with their arguments and results. These are ordinary tool records, not a separate trace of everything inside those systems. |
 
-The available fields depend on the provider, codec, plugins, and export format. OpenAI Chat Completions, OpenAI Responses, and Anthropic Messages use [provider-aware codecs](https://docs.nvidia.com/nemo/relay/v0.11.1/integrate-into-frameworks/provider-codecs). Other routes use a generic JSON projection and may lack normalized model fields.
+The available fields depend on the provider, codec, plugins, and export format. OpenAI Chat Completions, OpenAI Responses, and Anthropic Messages use [provider-aware codecs](https://docs.nvidia.com/nemo/relay/v1.0.0/integrate-into-frameworks/provider-codecs). Other routes use a generic JSON projection and may lack normalized model fields.
 
 ### Reading one run
 
@@ -58,9 +58,9 @@ You can export the same run in more than one format from one observability compo
 
 | Output | What it contains | Choose it for |
 |---|---|---|
-| [ATOF](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/observability/atof) | Individual scope start/end events and marks, written incrementally as JSONL. | Inspecting recorded fields, debugging a run, or sending events to a custom collector. |
-| [ATIF](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/observability/atif) | A completed trajectory in JSON, organized into conversation and tool steps. It is written when the top-level agent scope closes. | Offline analysis and preparing evaluation or training datasets. |
-| [OpenTelemetry / OTLP](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/observability/opentelemetry) | Traces sent to an OTLP collector, with separate configuration for logs and metrics. Completed spans can appear before the whole session ends. | Viewing timing, failures, and nested calls in Phoenix or another observability backend. |
+| [ATOF](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/observability/atof) | Individual scope start/end events and marks, written incrementally as JSONL. | Inspecting recorded fields, debugging a run, or sending events to a custom collector. |
+| [ATIF](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/observability/atif) | A completed trajectory in JSON, organized into conversation and tool steps. It is written when the top-level agent scope closes. | Offline analysis and preparing evaluation or training datasets. |
+| [OpenTelemetry / OTLP](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/observability/opentelemetry) | Traces sent to an OTLP collector, with separate configuration for logs and metrics. Completed spans can appear before the whole session ends. | Viewing timing, failures, and nested calls in Phoenix or another observability backend. |
 
 **Start with ATOF** if you want to check exactly what Anakot is recording. Use **OpenTelemetry** for a trace dashboard and **ATIF** for a completed trajectory file. ATIF is not a recording that can automatically replay every external tool or model call.
 
@@ -72,7 +72,7 @@ The [Quick Start](#quick-start-write-a-local-trace) writes ATOF. The examples be
 
 Complete the normal Anakot setup and confirm that you can run a conversation with your model provider.
 
-Anakot uses `nemo-relay>=0.11,<0.12`. Its dependency configuration installs Relay on **Python 3.14** on these platforms:
+Anakot uses `nemo-relay>=1.0,<2`. Its dependency configuration installs Relay on **Python 3.14** on these platforms:
 
 | Operating system | Architecture |
 |---|---|
@@ -80,7 +80,7 @@ Anakot uses `nemo-relay>=0.11,<0.12`. Its dependency configuration installs Rela
 | Linux, including glibc and musl distributions | x86_64 or ARM64 |
 | Windows | x86_64 or ARM64 |
 
-Intel Macs and Android/Termux are not supported by this integration. A missing Relay binding does not prevent Anakot from running, but Relay recording and middleware are unavailable. Use the normal Anakot install or update process rather than changing packages in its managed environment. See Relay's [support matrix](https://docs.nvidia.com/nemo/relay/v0.11.1/reference/support-matrix).
+Intel Macs and Android/Termux are not supported by this integration. A missing Relay binding does not prevent Anakot from running, but Relay recording and middleware are unavailable. Use the normal Anakot install or update process rather than changing packages in its managed environment. See Relay's [support matrix](https://docs.nvidia.com/nemo/relay/v1.0.0/about-nemo-relay/support-matrix).
 
 Run `anakot doctor` to check whether Relay configuration already applies to the machine. Anakot reads Relay's user and system files; the optional override below replaces only the user file. An enabled observability component can also pick up inherited OTLP endpoint settings. Review [configuration](#how-configuration-is-applied) before assuming a test will export only to a local file.
 
@@ -109,7 +109,7 @@ filename = "events.jsonl"
 mode = "append"
 ```
 
-This writes [ATOF events](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/observability/atof) to `./anakot-relay/events.jsonl`. Relative output paths use Anakot's working directory, not the configuration file's directory. Use an absolute output path for a service.
+This writes [ATOF events](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/observability/atof) to `./anakot-relay/events.jsonl`. Relative output paths use Anakot's working directory, not the configuration file's directory. Use an absolute output path for a service.
 
 `enable_full_payloads = false` reduces repeated model history; it does **not** remove prompts, responses, tool arguments, or tool results. Treat the file as sensitive.
 
@@ -185,7 +185,7 @@ service_name = "anakot-agent"
 
 Start a fresh Anakot process and complete a request. Open [http://127.0.0.1:6006](http://127.0.0.1:6006) and select the `anakot-relay` project. Allow a few seconds for batched export. Stop the local test with `docker stop anakot-relay-phoenix`.
 
-This example binds Phoenix to your machine and has no authentication. Use your collector's authentication and deployment instructions for shared installations. The Relay [OpenInference reference](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/observability/openinference) covers the exported fields.
+This example binds Phoenix to your machine and has no authentication. Use your collector's authentication and deployment instructions for shared installations. The Relay [OpenInference reference](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/observability/openinference) covers the exported fields.
 
 ### Other OpenTelemetry collectors
 
@@ -194,12 +194,12 @@ Relay offers three OpenTelemetry trace projections. A projection chooses how Rel
 | Projection | Use it for |
 |---|---|
 | `openinference` | OpenInference-compatible agent, model, and tool spans, including the Phoenix example above. |
-| `gen_ai` | Standard OpenTelemetry GenAI fields for collectors that expect those conventions. It omits Relay-specific attributes and non-metric marks from traces. |
+| `gen_ai` | Standard OpenTelemetry GenAI fields. Omits Relay-specific attributes by default and leaves out non-metric marks; `attribute_mappings` can add selected fields. |
 | `full` | Relay's scope hierarchy, metadata, and non-metric marks when you need its detailed event view in an OTLP backend. |
 
 Choose a projection supported by your collector. Different projections must use separate destinations; Relay rejects conflicting projection types at the same endpoint. Configure log and metric pipelines separately if you need those signals.
 
-With Relay's observability component enabled, standard OTLP endpoint environment variables can configure automatic export without an explicit endpoint block. Explicitly configured endpoints and automatic exporters can coexist. Review inherited endpoint and header variables before adding another destination. See [OpenTelemetry configuration](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/observability/opentelemetry).
+With Relay's observability component enabled, standard OTLP endpoint environment variables can configure automatic export without an explicit endpoint block. Explicitly configured endpoints and automatic exporters can coexist. Review inherited endpoint and header variables before adding another destination. See [OpenTelemetry configuration](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/observability/opentelemetry).
 
 ### ATIF trajectories
 
@@ -214,9 +214,9 @@ output_directory = "./anakot-relay"
 filename_template = "trajectory-{session_id}.json"
 ```
 
-[ATIF](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/observability/atif) writes a trajectory when its top-level agent scope closes. A long-running gateway session may therefore show turn spans before it has a completed session trajectory; see [continuous gateway sessions](#continuous-gateway-sessions).
+[ATIF](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/observability/atif) writes a trajectory when its top-level agent scope closes. A long-running gateway session may therefore show turn spans before it has a completed session trajectory; see [continuous gateway sessions](#continuous-gateway-sessions).
 
-The filename uses a Relay trajectory identifier, not necessarily the ID shown by `anakot sessions`. If you need to join ATIF files to traces, use Relay's [correlation reference](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/observability/about#correlating-trajectories-and-traces).
+The filename uses a Relay trajectory identifier, not necessarily the ID shown by `anakot sessions`. If you need to join ATIF files to traces, use Relay's [correlation reference](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/observability/about#correlating-trajectories-and-traces).
 
 ## Available Relay plugins
 
@@ -224,20 +224,19 @@ Relay plugins are separate from [Anakot plugins](../user-guide/features/plugins.
 
 | Plugin | What it adds | Does it change live calls? |
 |---|---|---|
-| [`observability`](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/observability/about) | ATOF and ATIF files, or OpenTelemetry export. | No; it exports recorded activity. |
-| [`pii_redaction`](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/pii-redaction/about) | Removes detected sensitive values from observability copies before export. | No; model and tool payloads stay unchanged. |
-| [`pricing`](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/model-pricing) | Estimates model-call costs from configured prices and reported usage. | No; an estimate requires matching prices and usable usage data. |
-| [`resource_metrics`](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/resource-metrics) | CPU, memory, process, disk, network, and supported GPU measurements through polling or snapshots. Polling is off until enabled. | No call rewriting. Some readings are system/device-wide; availability depends on the platform and drivers. |
-| [`adaptive`](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/adaptive/about) | Prompt-cache planning, response caching, and other adaptive features. | It can. A cache hit can skip the real provider or tool call. |
-| [`nemo_guardrails`](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/nemo-guardrails/about) | Legacy Guardrails policy checks. **Deprecated; do not choose it for a new setup.** | Yes; policy checks can affect live execution. |
+| [`observability`](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/observability/about) | ATOF and ATIF files, or OpenTelemetry export. | No; it exports recorded activity. |
+| [`pii_redaction`](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/pii-redaction/about) | Removes detected sensitive values from observability copies before export. | No; model and tool payloads stay unchanged. |
+| [`pricing`](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/model-pricing) | Estimates model-call costs from configured prices and reported usage. | No; an estimate requires matching prices and usable usage data. |
+| [`resource_metrics`](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/resource-metrics) | CPU, memory, process, disk, network, and supported GPU measurements through polling or snapshots. Polling is off until enabled. | No call rewriting. Some readings are system/device-wide; availability depends on the platform and drivers. |
+| [`adaptive`](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/adaptive/about) | Prompt-cache planning, request hints, and other adaptive features. | It can change outgoing model requests. |
 
-[NeMo Switchyard](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/switchyard) is a separately installed NVIDIA plugin for model routing. It is not bundled with Anakot. Use a release compatible with your Relay version and follow its installation instructions.
+[NeMo Switchyard](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/switchyard/about), [NeMo Guardrails](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/nemo-guardrails/about), and [Response Cache](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/response-cache/about) are separately installed NVIDIA plugins for model routing, tool-call checks, and caching. They are not bundled with Anakot. Use releases compatible with Relay 1.0 and follow their installation instructions.
 
 For an observability setup, start with `observability`, add `pii_redaction` if needed, and then consider pricing or resource measurements. Execution-changing plugins need testing with your actual provider and tools. Observability redaction does not sanitize response-cache contents.
 
 ## Configure Relay plugins
 
-The examples below extend the Quick Start's `relay-plugins.toml`. For the other components, follow the configuration links in the catalogue. Relay's [configuration reference](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/plugin-configuration-files) describes the file structure.
+The examples below extend the Quick Start's `relay-plugins.toml`. For the other components, follow the configuration links in the catalogue. Relay's [configuration reference](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/plugin-configuration-files) describes the file structure.
 
 ### Redact common values from exports
 
@@ -268,7 +267,7 @@ action = "redact"
 detector = "api_key"
 ```
 
-This redacts detected emails and API keys from copied observability data. It does not redact the live tool or model payload, and it does not cover every kind of sensitive data. See [PII redaction](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/pii-redaction/configuration) for detectors and configuration.
+This redacts detected emails and API keys from copied observability data. It does not redact the live tool or model payload, and it does not cover every kind of sensitive data. See [PII redaction](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/pii-redaction/configuration) for detectors and configuration.
 
 ### Load a dynamic plugin
 
@@ -281,7 +280,7 @@ manifest = "./plugins/example/relay-plugin.toml"
 
 The manifest path is relative to the configuration file. If the plugin documents configuration fields, put them under `[plugins.dynamic.config]`.
 
-Anakot passes configuration to Relay's plugin host, which applies its validation, compatibility, integrity, and trust rules. A manifest entry alone does not bypass those checks. Use a plugin release compatible with your Relay version and follow Relay's [installation and validation instructions](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/discoverable-plugins).
+Anakot passes configuration to Relay's plugin host, which applies its validation, compatibility, integrity, and trust rules. A manifest entry alone does not bypass those checks. Use a plugin release compatible with your Relay version and follow Relay's [installation and validation instructions](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/discoverable-plugins).
 
 Anakot does not download artifacts or install dependencies when a conversation starts. Native plugins run inside the Anakot process; worker plugins run in separate processes, but are not security sandboxes. Restart Anakot after changing the configuration and exercise the plugin's documented behavior to confirm that it works.
 
@@ -298,7 +297,7 @@ Anakot can continue without Relay plugins after initialization fails. It also sk
 - Sessions remain separately scoped, but that is not separate plugin policy. Use separate Anakot processes when agents need different destinations or trust settings.
 - Changes take effect after the process restarts. Reading a file with no enabled component or selected dynamic plugin does not by itself enable managed middleware.
 
-Run `anakot doctor` to inspect the effective file paths and validation findings. See [Relay's configuration reference](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/plugin-configuration-files) for discovery locations and merge rules.
+Run `anakot doctor` to inspect the effective file paths and validation findings. See [Relay's configuration reference](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/plugin-configuration-files) for discovery locations and merge rules.
 
 ## Continuous gateway sessions
 
@@ -339,6 +338,21 @@ This example enables local collection, not remote sending by the shared-metrics 
 
 ## Migrate an older setup
 
+### Upgrade from Relay 0.11
+
+Review Relay's [1.0 migration guide](https://docs.nvidia.com/nemo/relay/v1.0.0/about-nemo-relay/migration-guides) before updating an existing installation:
+
+- Review existing `gen_ai` `attribute_mappings`; Relay 1.0 now exports those mapped fields.
+- Replace native and worker plugin bundles with releases built for Relay 1.0. Older bundles cannot load.
+- If you made an ID-specific exception for an unsigned plugin, add the approved `artifact_sha256` to that trust rule.
+- Remove built-in `nemo_guardrails` components. The separate Guardrails plugin checks tool calls through a hooks server; it does not replace the old model input/output checks.
+- Move `adaptive.response_cache` settings to the separate Response Cache plugin. Leaving the old section in place fails validation.
+- If a custom pricing catalog defines cache-write prices, replace `cache_write_per_million` and `cache_write_1h_per_million` with `cache_write_rates`.
+
+Test the new configuration and plugins before switching traffic. Relay does not support downgrading a 1.0 deployment to 0.11.
+
+### Migrate legacy Anakot exporter settings
+
 The former Anakot `observability/nemo_relay` plugin and the old `ANAKOT_NEMO_RELAY_ATOF_*` / `ANAKOT_NEMO_RELAY_ATIF_*` exporter variables are no longer the configuration path.
 
 `anakot update` migrates supported legacy exporter variables in Anakot's `.env`. To run the migration yourself:
@@ -364,12 +378,12 @@ Remove the former Anakot plugin entry from `plugins.enabled` as well; the export
 | A model or tool call is missing | Check overlapping turns, nested managed callbacks, work outside an agent turn, and the selected provider's codec support. |
 | Unexpected remote export | Inspect user/system configuration and inherited `OTEL_EXPORTER_OTLP_*ENDPOINT` variables. Explicit Relay endpoints and automatic export can coexist. |
 
-For more detail, enable [Relay operational logging](https://docs.nvidia.com/nemo/relay/v0.11.1/reference/operational-logging) before starting a fresh Anakot process. Relay's operational logs are separate from its exported OpenTelemetry logs.
+For more detail, enable [Relay operational logging](https://docs.nvidia.com/nemo/relay/v1.0.0/operate-and-troubleshoot/operational-logging) before starting a fresh Anakot process. Relay's operational logs are separate from its exported OpenTelemetry logs.
 
 ## Related documentation
 
-- [Relay observability](https://docs.nvidia.com/nemo/relay/v0.11.1/configure-plugins/observability/about)
-- [Relay plugin development](https://docs.nvidia.com/nemo/relay/v0.11.1/build-plugins/about)
+- [Relay observability](https://docs.nvidia.com/nemo/relay/v1.0.0/configure-plugins/observability/about)
+- [Relay plugin development](https://docs.nvidia.com/nemo/relay/v1.0.0/build-plugins/about)
 - [Anakot environment variables](../reference/environment-variables.md#nemo-relay)
 - [Anakot sessions](../user-guide/sessions.mdx)
 - [Anakot delegation](../user-guide/features/delegation.md)

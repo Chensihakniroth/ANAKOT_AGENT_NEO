@@ -236,8 +236,9 @@ _whatsapp_onboarding_sessions: dict[str, _WhatsAppOnboardingSession] = {}
 
 
 def _whatsapp_session_path() -> Path:
-    from anakot_constants import get_anakot_dir
-    return get_anakot_dir("platforms/whatsapp/session", "whatsapp/session")
+    from anakot_cli.home_layout import HomeLayout
+
+    return HomeLayout.active().whatsapp_session_dir
 
 
 _WHATSAPP_PAYLOAD_FIELDS = (

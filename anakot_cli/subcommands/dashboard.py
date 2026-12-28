@@ -19,7 +19,7 @@ from typing import Callable
 #: say the same.
 DASHBOARD_DEPRECATION = (
     "`anakot dashboard` is deprecated: the gateway's Webapp (`anakot webapp`) and Anakot Desktop replace it. "
-    "See what a move would do with `anakot gateway migrate --backends --apply --dry-run`.")
+    "See what a move would do with `anakot gateway migrate --backends`.")
 SERVE_DEPRECATION = (
     "`anakot serve` is deprecated as a way to host chats: the gateway is the supported backend for Anakot "
     "Desktop, the Webapp and the mobile apps.")

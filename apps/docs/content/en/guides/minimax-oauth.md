@@ -140,10 +140,10 @@ model:
 All of the following resolve to `minimax-oauth`:
 
 ```bash
-anakot --provider minimax-oauth    # canonical
-anakot --provider minimax-portal   # alias
-anakot --provider minimax-global   # alias
-anakot --provider minimax_oauth    # alias (underscore form)
+anakot chat --provider minimax-oauth    # canonical
+anakot chat --provider minimax-portal   # alias
+anakot chat --provider minimax-global   # alias
+anakot chat --provider minimax_oauth    # alias (underscore form)
 ```
 
 ## Environment Variables
@@ -158,7 +158,7 @@ The `minimax-oauth` provider does **not** use `MINIMAX_API_KEY` or `MINIMAX_BASE
 To use `minimax-oauth` as the active provider, set `model.provider: minimax-oauth` in `config.yaml` (use `anakot setup` for the guided flow), or pass `--provider minimax-oauth` for a single invocation:
 
 ```bash
-anakot --provider minimax-oauth
+anakot chat --provider minimax-oauth
 ```
 
 ## Models

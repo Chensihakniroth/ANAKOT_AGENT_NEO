@@ -19,7 +19,8 @@ import pytest
 
 import anakot_yaml
 from anakot_cli import lifecycle
-from anakot_cli.observability import relay_shared_metrics, shared_metrics
+from anakot_cli.observability import relay_shared_metrics
+from anakot_cli.observability.shared_metrics import store as shared_metrics
 from anakot_cli.observability import shared_metrics_contract as contract
 from anakot_cli.observability.shared_metrics import SharedMetricsStore
 from anakot_cli.observability.shared_metrics_config_off_default import off_default_settings

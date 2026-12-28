@@ -142,10 +142,10 @@ model:
 以下所有别名均解析为 `minimax-oauth`：
 
 ```bash
-anakot --provider minimax-oauth    # 规范名称
-anakot --provider minimax-portal   # 别名
-anakot --provider minimax-global   # 别名
-anakot --provider minimax_oauth    # 别名（下划线形式）
+anakot chat --provider minimax-oauth    # 规范名称
+anakot chat --provider minimax-portal   # 别名
+anakot chat --provider minimax-global   # 别名
+anakot chat --provider minimax_oauth    # 别名（下划线形式）
 ```
 
 ## 环境变量
@@ -160,7 +160,7 @@ anakot --provider minimax_oauth    # 别名（下划线形式）
 要将 `minimax-oauth` 设为活跃 provider，请在 `config.yaml` 中设置 `model.provider: minimax-oauth`（使用 `anakot setup` 进行引导式配置），或在单次调用时传入 `--provider minimax-oauth`：
 
 ```bash
-anakot --provider minimax-oauth
+anakot chat --provider minimax-oauth
 ```
 
 ## 模型
