@@ -3,7 +3,6 @@ import { useStore } from '@nanostores/react'
 import { Codicon } from '@/components/ui/codicon'
 import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
-import { $globalNavEffectiveWidth, globalNavProgress } from '@/store/global-nav'
 import type { MachineBehind } from '@/store/machine-versions'
 import { $updateSignal, type UpdateSignal } from '@/store/update-signal'
 import { openUpdateOverlayFor } from '@/store/updates'
@@ -11,8 +10,6 @@ import { openUpdateOverlayFor } from '@/store/updates'
 import { useDiscoveryCopy } from '../discovery/discovery-copy'
 import { SETTINGS_ROUTE } from '../routes'
 import { type MachineVersionCopy, useMachineVersionCopy } from '../settings/machine-version-copy'
-
-import { $widthClass } from './breakpoints'
 
 const GLYPHS: Record<UpdateSignal['phase'], string> = {
   available: 'cloud-download',
@@ -42,9 +39,6 @@ export function PortalUpdateRow() {
   const copy = useDiscoveryCopy()
   const signal = useStore($updateSignal)
   const machineCopy = useMachineVersionCopy()
-  const width = useStore($globalNavEffectiveWidth)
-  const compact = useStore($widthClass) === 'compact'
-  const collapsed = globalNavProgress(width) === 0 || compact
 
   if (!signal) {
     return null
@@ -62,7 +56,7 @@ export function PortalUpdateRow() {
   const tip = machines ? machinesLabel(machines, machineCopy) : label
 
   return (
-    <Tip disabled={!collapsed && !machines} label={tip} placement="left-rail">
+    <Tip disabled={!machines} label={tip} placement="control">
       <button
         aria-label={tip}
         className="portal-nav-row"

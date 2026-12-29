@@ -217,3 +217,36 @@
   background: var(--portal-raw-ink-4);
   color: var(--ui-text-primary);
 }
+
+/* ── The strip is the dock's home ──────────────────────────────────────────────────────────────
+   The global rail's destinations lead the status bar (portal-shell.css), so the strip runs the
+   window's whole width on the floor: destinations at the start, the readouts at the end. It is
+   always up — the bar's toggle folds the readouts, not the dock — so the frame always leaves it
+   the band. */
+@media (min-width: 640px) {
+  :root[data-shell='portal'] {
+    --portal-workspace-inset-bottom: var(--portal-status-bar-open-inset);
+  }
+}
+
+:root[data-shell='portal'] [data-slot='portal-status-bar'],
+:root[data-shell='portal'] [data-slot='portal-status-bar'][data-open] {
+  inset-inline-start: 0;
+  inset-inline-end: 0;
+  inset-block-end: 0;
+  block-size: var(--portal-status-bar-open-inset);
+  max-inline-size: none;
+  padding-inline: 0.375rem;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+:root[data-shell='portal'][data-butterbar] [data-slot='portal-status-bar'],
+:root[data-shell='portal'][data-butterbar] [data-slot='portal-status-bar'][data-open] {
+  inset-block-end: var(--portal-notice-strip-height);
+}
+
+:root[data-shell='portal'] [data-slot='portal-status-bar-items'] {
+  block-size: var(--portal-status-bar-height);
+  margin-inline-start: auto;
+}

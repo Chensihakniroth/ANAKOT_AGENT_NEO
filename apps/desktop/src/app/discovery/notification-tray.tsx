@@ -16,10 +16,8 @@ import {
   clearFailedFreeTierNoticeExperiments,
   evaluateFreeTierNoticeExperiments
 } from '@/store/free-tier-notices'
-import { $globalNavEffectiveWidth, globalNavProgress } from '@/store/global-nav'
 import { $renameSplashReopenable, reopenRenameSplash } from '@/store/rename-splash'
 
-import { $widthClass } from '../redesign/breakpoints'
 import { useRailMenuCollisionPadding } from '../redesign/portal-status-menu'
 import { NEW_CHAT_ROUTE } from '../routes'
 
@@ -45,9 +43,6 @@ export function NotificationBell() {
   const editorialUnseen = useStore($editorialUnseen)
   const renameReopenable = useStore($renameSplashReopenable)
   const firstTimeReopenable = useStore($firstTimeSplashReopenable)
-  const width = useStore($globalNavEffectiveWidth)
-  const compact = useStore($widthClass) === 'compact'
-  const collapsed = globalNavProgress(width) === 0 || compact
   const [open, setOpen] = useState(false)
   const [veil, setVeil] = useState(0)
   const [announcement, setAnnouncement] = useState('')
@@ -178,7 +173,7 @@ export function NotificationBell() {
   return (
     <TrayTipContext value={{ openId: openTip, setOpenId: setOpenTip }}>
       <Popover onOpenChange={onOpenChange} open={open}>
-        <Tip disabled={!collapsed} label={copy.tray.title} placement="left-rail">
+        <Tip label={copy.tray.title} placement="control">
           <PopoverTrigger asChild>{trigger}</PopoverTrigger>
         </Tip>
         <PopoverContent

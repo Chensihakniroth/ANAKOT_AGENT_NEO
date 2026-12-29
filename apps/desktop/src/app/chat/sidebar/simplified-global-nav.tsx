@@ -132,7 +132,6 @@ interface RailButtonProps {
   active: boolean
   area: string
   children: ReactNode
-  collapsed: boolean
   /** Something here needs the user (Routines: a failed or overdue routine), as a dot or count. */
   alert?: string
   unreadCount?: number
@@ -146,13 +145,12 @@ interface RailButtonProps {
 
 /** One global nav destination. The same row tree paints at every width (HADESK-326): the icon pill
  *  and its label interpolate from CSS custom properties, so crossing a threshold never remounts or
- *  recentres the glyph. The row's tooltip stays mounted but dormant above p = 0. */
+ *  recentres the glyph. The row's tooltip names it at every width — the dock is icon-only. */
 function RailButton({
   active,
   alert,
   area,
   children,
-  collapsed,
   unreadCount = 0,
   label,
   metric,
@@ -212,9 +210,8 @@ function RailButton({
 
   return (
     <Tip
-      disabled={!collapsed}
       label={panel ? <TipKeybindLabel actionId="view.toggleSidebar" text={panel.label} /> : tipLabel}
-      placement="left-rail"
+      placement="control"
     >
       {row}
     </Tip>
@@ -954,7 +951,6 @@ export function SimplifiedGlobalNav({ onNavigate, footer }: SimplifiedGlobalNavP
       active={item.active}
       alert={item.area === 'cron' ? routinesAlert : undefined}
       area={item.area}
-      collapsed={collapsed}
       key={item.id}
       label={item.label}
       metric={item.metric}

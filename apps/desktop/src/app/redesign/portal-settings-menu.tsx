@@ -1,14 +1,10 @@
-import { useStore } from '@nanostores/react'
 import { useLocation, useNavigate } from 'react-router'
 
 import { Codicon } from '@/components/ui/codicon'
 import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
-import { $globalNavEffectiveWidth, globalNavProgress } from '@/store/global-nav'
 
 import { SETTINGS_ROUTE } from '../routes'
-
-import { $widthClass } from './breakpoints'
 
 interface PortalSettingsMenuProps {
   active: boolean
@@ -24,9 +20,6 @@ export function PortalSettingsMenu({ active }: PortalSettingsMenuProps) {
   const { t } = useI18n()
   const navigate = useNavigate()
   const { pathname, search } = useLocation()
-  const width = useStore($globalNavEffectiveWidth)
-  const compact = useStore($widthClass) === 'compact'
-  const collapsed = globalNavProgress(width) === 0 || compact
 
   const params = new URLSearchParams(search)
   const onSettingsHome = pathname === SETTINGS_ROUTE && !params.get('tab') && !params.get('agentProfile')
@@ -52,7 +45,7 @@ export function PortalSettingsMenu({ active }: PortalSettingsMenuProps) {
   )
 
   return (
-    <Tip disabled={!collapsed} label={t.commandCenter.settings} placement="left-rail">
+    <Tip label={t.commandCenter.settings} placement="control">
       {trigger}
     </Tip>
   )
