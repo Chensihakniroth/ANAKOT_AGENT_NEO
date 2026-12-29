@@ -9,6 +9,7 @@
 
 import { useStore } from '@nanostores/react'
 import { type ComponentProps, memo, type ReactNode, Suspense, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router'
 
 import { ContribBoundary, ContribRender } from '@/contrib/react/boundary'
@@ -27,6 +28,7 @@ import { ChatSidebar } from '../chat/sidebar'
 import { PortalSidebar } from '../chat/sidebar/portal/portal-sidebar'
 import { SplashCoveredRoutes } from '../discovery/splash-layer'
 import { type PageFrameKind, WorkspacePageFallback } from '../overlays/page-header-skeleton'
+import { Panel } from '../overlays/panel'
 import {
   ArtifactsView,
   CapabilitiesView,
@@ -58,6 +60,7 @@ import { latestChatActions, latestSidebarActions } from './latest-actions'
 import { setStatusbarItemGroup, useStatusbarContributions } from './panes'
 import { useStatusRequester } from './status-requester'
 import type { SidebarActions, WiringActions } from './types'
+import { WorkspacePageHeaderHostContext } from './workspace-page-header'
 
 
 export function LegacySessionRedirect() {
@@ -219,6 +222,47 @@ export const StatusbarSurface = memo(function StatusbarSurface({
   return <StatusbarControls items={statusbarItems} leftItems={leftStatusbarItems} sidebar={portal} />
 })
 
+/** A contributed route's page. Painted bare over the kept chat by default; a contribution that asks
+ *  for the page window (`frame: 'page'`) gets the same floating card the built-in overlay pages
+ *  (Agents, Routines, Settings) render in. The card is portalled to the body: the workspace pane
+ *  carries `contain: layout`, which would size a fixed card to the pane instead of the window. */
+function ContributedPage({ route }: { route: ReturnType<typeof contributedRoutes>[number] }) {
+  const portal = usePortalShell()
+
+  const body = (
+    <ContribBoundary id={route.key}>
+      <ContribRender render={route.render} />
+    </ContribBoundary>
+  )
+
+  if (!portal || route.frame !== 'page') {
+    return (
+      <div className="flex h-full min-h-0 w-full flex-col" data-plugin-page="">
+        <div className="relative flex min-h-0 w-full flex-1 flex-col">{body}</div>
+      </div>
+    )
+  }
+
+  return createPortal(
+    <Panel
+      contentClassName="plugin-page-window"
+      hideClose
+      // The page is a route, not a stack entry: Escape has nowhere to return to.
+      onBack={null}
+      onClose={() => undefined}
+    >
+      {/* A page in this card owns its own header: controls a page projects into the workspace
+          pane's header band render in place instead, beside its own heading. */}
+      <WorkspacePageHeaderHostContext.Provider value={false}>
+        <div className="relative flex min-h-0 w-full flex-1 flex-col" data-plugin-page="">
+          {body}
+        </div>
+      </WorkspacePageHeaderHostContext.Provider>
+    </Panel>,
+    document.body
+  )
+}
+
 /** The workspace pane: the real route table (chat + full-page views + plugin
  *  routes). Subscribes to the gateway instance/state and ROUTES_AREA itself.
  *  ChatView subscribes to its own session atoms, so streaming never
@@ -334,19 +378,7 @@ export const ChatRoutesSurface = memo(function ChatRoutesSurface({ actions }: { 
             workspace pane like any built-in view — behind the same blast wall
             as every other contribution mount. */}
       {routeContributions.map(route => (
-        <Route
-          element={page(
-            <div className="flex h-full min-h-0 w-full flex-col" data-plugin-page="">
-              <div className="relative flex min-h-0 w-full flex-1 flex-col">
-                <ContribBoundary id={route.key}>
-                  <ContribRender render={route.render} />
-                </ContribBoundary>
-              </div>
-            </div>
-          )}
-          key={route.key}
-          path={route.path.slice(1)}
-        />
+        <Route element={page(<ContributedPage route={route} />)} key={route.key} path={route.path.slice(1)} />
       ))}
     </>
   )

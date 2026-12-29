@@ -80,6 +80,14 @@
   }
 }
 
+/* A contributed page hosted in the page window (routes contribution `frame: 'page'`): the card pads
+   nothing of its own — the page's own stage scroller takes the column insets, as an agent page's
+   does. */
+:where(:root[data-shell='portal']) [data-page-surface] .management-panel.plugin-page-window {
+  padding: 0;
+  overflow: hidden;
+}
+
 /* A page while its code loads (overlays/page-frame-fallback.tsx): the same stage, so the loaded
    page's header lands exactly where the placeholder's stood. */
 :where(:root[data-shell='portal']) [data-page-surface] .management-panel.page-frame-fallback {

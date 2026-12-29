@@ -1,19 +1,20 @@
 import {
   Button,
   Codicon,
-  Contribute,
   EmptyState,
   ErrorState,
   host,
   Loader,
+  PanelHeader,
   queryClient,
   SearchField,
   SegmentedControl,
   surfaceModelSwitchConfirm,
-  useQuery,
-  WORKSPACE_PAGE_HEADER_AREA
+  useQuery
 } from '@anakot/plugin-sdk'
 import { useMemo, useState } from 'react'
+
+import './page.css'
 
 import { applyModel, CATALOG_KEY, fetchCatalog, verifyModels } from './api'
 import { filterFreeModelGroups, flattenFreeModelGroups, freeModelCount, type FreeProof, healthKey } from './catalog'
@@ -23,7 +24,7 @@ import type { ModelAssignmentResult, ModelHealth, ModelOptionProvider } from './
 
 type ViewFilter = 'all' | 'verified' | 'working' | 'stealth'
 
-function CatalogHeader({
+function CatalogHeaderActions({
   loading,
   onRefresh,
   onTestVisible,
@@ -39,24 +40,20 @@ function CatalogHeader({
   const copy = useFreeModels()
 
   return (
-    <>
-      <Contribute area={WORKSPACE_PAGE_HEADER_AREA} id="free-model-suite:test-visible">
-        <Button disabled={testDisabled} onClick={onTestVisible} size="sm" variant="ghost">
-          <Codicon
-            className={testProgressLabel ? 'animate-spin' : undefined}
-            name={testProgressLabel ? 'loading' : 'zap'}
-            size="0.75rem"
-          />
-          {testProgressLabel ?? copy.testVisible}
-        </Button>
-      </Contribute>
-      <Contribute area={WORKSPACE_PAGE_HEADER_AREA} id="free-model-suite:refresh">
-        <Button disabled={loading} onClick={onRefresh} size="sm" variant="ghost">
-          <Codicon className={loading ? 'animate-spin' : undefined} name="refresh" size="0.75rem" />
-          {copy.refresh}
-        </Button>
-      </Contribute>
-    </>
+    <div className="flex flex-wrap items-center gap-2">
+      <Button disabled={testDisabled} onClick={onTestVisible} size="sm" variant="secondary">
+        <Codicon
+          className={testProgressLabel ? 'animate-spin' : undefined}
+          name={testProgressLabel ? 'loading' : 'zap'}
+          size="0.75rem"
+        />
+        {testProgressLabel ?? copy.testVisible}
+      </Button>
+      <Button disabled={loading} onClick={onRefresh} size="sm" variant="secondary">
+        <Codicon className={loading ? 'animate-spin' : undefined} name="refresh" size="0.75rem" />
+        {copy.refresh}
+      </Button>
+    </div>
   )
 }
 
@@ -191,26 +188,25 @@ export function FreeModelSuitePage() {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-(--ui-surface-background)">
-      <CatalogHeader
-        loading={catalog.isFetching}
-        onRefresh={() => setRefreshGeneration(generation => generation + 1)}
-        onTestVisible={() => void runVerify()}
-        testDisabled={catalog.isPending || groups.length === 0 || testingKeys.size > 0}
-        testProgressLabel={testProgress ? copy.testProgress(testProgress.done, testProgress.total) : null}
-      />
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
-        <div className="mx-auto grid w-full max-w-4xl gap-4">
-          <header className="grid gap-1.5">
-            <div className="flex items-center gap-2">
-              <Codicon className="text-(--ui-accent)" name="sparkle" size="1rem" />
-              <h1 className="text-base font-semibold text-(--ui-text-primary)">{copy.title}</h1>
-            </div>
-            <p className="text-xs text-(--ui-text-tertiary)">
-              {catalog.data ? copy.stats(baseEntries.length, workingCount, providerCount) : copy.description(total)}
-            </p>
-          </header>
+    <div className="fms-page flex h-full min-h-0 flex-col">
+      <div className="fms-scroll page-stage min-h-0 flex-1" data-scrolls="">
+        <PanelHeader
+          actions={
+            <CatalogHeaderActions
+              loading={catalog.isFetching}
+              onRefresh={() => setRefreshGeneration(generation => generation + 1)}
+              onTestVisible={() => void runVerify()}
+              testDisabled={catalog.isPending || groups.length === 0 || testingKeys.size > 0}
+              testProgressLabel={testProgress ? copy.testProgress(testProgress.done, testProgress.total) : null}
+            />
+          }
+          subtitle={
+            catalog.data ? copy.stats(baseEntries.length, workingCount, providerCount) : copy.description(total)
+          }
+          title={copy.title}
+        />
 
+        <div className="grid gap-4">
           <SearchField
             containerClassName="w-full max-w-md"
             loading={catalog.isFetching}
@@ -298,7 +294,7 @@ export function FreeModelSuitePage() {
             </div>
           )}
 
-          <p className="pb-3 text-[0.65rem] text-(--ui-text-quaternary)">{copy.footer}</p>
+          <p className="text-[0.65rem] text-(--ui-text-quaternary)">{copy.footer}</p>
         </div>
       </div>
     </div>

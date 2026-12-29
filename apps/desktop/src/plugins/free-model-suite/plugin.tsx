@@ -27,7 +27,7 @@ const plugin: AnakotPlugin = {
         id: 'page',
         area: ROUTES_AREA,
         title: 'Free Model Suite',
-        data: { path: '/free-models' } satisfies RouteContribution,
+        data: { path: '/free-models', frame: 'page' } satisfies RouteContribution,
         render: () => <FreeModelSuitePage />
       },
       {

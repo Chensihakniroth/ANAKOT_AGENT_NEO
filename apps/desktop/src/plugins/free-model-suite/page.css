@@ -1,0 +1,18 @@
+/* The Free Model Suite page. Inside the portal page window the stage contract
+   (app/redesign/portal-pages.css) lays the column and reserves the scrollbar; only the vertical
+   rhythm is the page's own. Outside it (classic, a split tile) the stage keeps a plain inset. */
+.fms-scroll {
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 1.25rem;
+}
+
+:root[data-shell='portal'] [data-page-surface] .fms-scroll {
+  padding-block: var(--portal-page-top) var(--portal-page-end-space);
+}
+
+@media (max-width: 639.98px) {
+  :root[data-shell='portal'] [data-page-surface] .fms-scroll {
+    padding-block-start: 0.5rem;
+  }
+}

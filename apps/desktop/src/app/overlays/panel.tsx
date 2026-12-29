@@ -42,6 +42,8 @@ interface PanelProps {
   closeLabel?: string
   contentClassName?: string
   hideClose?: boolean
+  /** `null` stands the card's Escape dismissal down (a page that is a route, not a stack entry). */
+  onBack?: (() => void) | null
   onClose: () => void
 }
 
@@ -51,6 +53,7 @@ export function Panel({
   closeLabel = translateNow('common.close'),
   contentClassName,
   hideClose = false,
+  onBack,
   onClose
 }: PanelProps) {
   return (
@@ -64,6 +67,7 @@ export function Panel({
         contentClassName
       )}
       hideClose={hideClose}
+      onBack={onBack}
       onClose={onClose}
       rootClassName={cn('flex h-full w-full flex-col', className)}
     >

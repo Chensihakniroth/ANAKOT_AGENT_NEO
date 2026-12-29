@@ -21,6 +21,7 @@ vi.mock('@/store/session-focus', () => ({
   $focusedStoredSessionId: atom(null)
 }))
 vi.mock('@/store/session', () => ({
+  $connection: atom(null),
   $freshDraftReady: atom(false),
   $gatewayState: atom('open')
 }))

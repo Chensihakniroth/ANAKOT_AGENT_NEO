@@ -111,6 +111,10 @@ export const ROUTES_AREA = 'routes'
 export interface RouteContribution {
   /** Absolute path, e.g. `/kanban`. One segment; no params. */
   path: string
+  /** Host the page in the standard page window — the rounded card and page header every built-in
+   *  page gets — instead of painting it edge to edge over the chat in the workspace pane. Portal
+   *  shell only; classic keeps the bare page. */
+  frame?: 'page'
 }
 
 /** Bumps whenever the `routes` area mutates. For non-React consumers that
@@ -125,12 +129,13 @@ onMount($routesVersion, () => registry.subscribeArea(ROUTES_AREA, () => $routesV
 // can stay memoized across a late registration the subscription DID deliver.
 export function contributedRoutes(
   contributions: readonly Contribution[] = registry.getArea(ROUTES_AREA)
-): Array<{ key: string; path: string; title?: string; render: () => ReactNode }> {
+): Array<{ key: string; path: string; title?: string; frame?: 'page'; render: () => ReactNode }> {
   return contributions
     .map(c => ({
       key: `${c.source ?? 'core'}:${c.id}`,
       path: (c.data as RouteContribution | undefined)?.path ?? '',
       title: c.title,
+      frame: (c.data as RouteContribution | undefined)?.frame,
       render: c.render!
     }))
     .filter(route => Boolean(route.path.startsWith('/') && route.render) && !RESERVED_PATHS.has(route.path))
