@@ -16,12 +16,12 @@ const fonts = [
   { name: 'Mona Sans', data: font('mona-sans-400.ttf'), weight: 400 as const },
 ];
 
-const INK = '#f2f2f2';
-const NAVY = '#00002e';
+const INK = '#e9e4d8';
+const NAVY = '#0c0b0d';
 const DEFAULT_DESCRIPTION = 'Anakot Agent documentation. The self-improving AI agent.';
 
 /** Oswald Light averages about 0.42 em per character: one line from 168 px down to 96 px, else two
- * lines at up to 76 px, inside the 740 px title column left of the wing. */
+ * lines at up to 76 px, inside the 740 px title column left of the brand mark. */
 function titleSize(title: string) {
   const oneLine = Math.floor(740 / (title.length * 0.42));
   return oneLine >= 96 ? Math.min(168, oneLine) : Math.max(56, Math.min(76, Math.floor(1480 / (title.length * 0.42))));
@@ -56,7 +56,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ slu
           <div style={{ display: 'flex', width: 740, marginLeft: -6, color: INK, fontFamily: 'Oswald', fontWeight: 300, fontSize: size, lineHeight: 1.02 }}>
             {title}
           </div>
-          <div style={{ display: 'block', marginTop: 22, color: 'rgb(207,207,242)', fontSize: 29, lineHeight: 1.28, lineClamp: 2 }}>
+          <div style={{ display: 'block', marginTop: 22, color: 'rgb(203,196,183)', fontSize: 29, lineHeight: 1.28, lineClamp: 2 }}>
             {description}
           </div>
         </div>

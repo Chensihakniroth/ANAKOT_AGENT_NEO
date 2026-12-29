@@ -1,6 +1,7 @@
 # Docs share cards
 
-`card.html` is the source of the docs share card: the OASIS navy field, the ANAKOT AGENT wordmark set in Rostex (the
+`card.html` is the source of the docs share card in the Black Swordsman palette (black-armour field, bone ink, blood
+red accent): the ANAKOT AGENT wordmark set in Rostex (the
 app's display face, dithered), the Brand of Sacrifice and the tone ramp, with a deterministic `render(t)` for the
 looping video. It produces three committed files:
 
