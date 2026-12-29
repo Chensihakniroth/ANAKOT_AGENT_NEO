@@ -9,6 +9,7 @@ import { Codicon } from '@/components/ui/codicon'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { HOVERABLE_TIP_DELAY_MS, Tip } from '@/components/ui/tooltip'
 import { X } from '@/lib/icons'
+import { usePortalShell } from '@/store/shell-variant'
 import { $editorialListed, $editorialUnseen, markAllEditorialSeen } from '@/store/editorial-notices'
 import { $firstTimeSplashReopenable, reopenFirstTimeSplash } from '@/store/first-time-splash'
 import {
@@ -18,6 +19,7 @@ import {
 } from '@/store/free-tier-notices'
 import { $renameSplashReopenable, reopenRenameSplash } from '@/store/rename-splash'
 
+import { $widthClass } from '../redesign/breakpoints'
 import { useRailMenuCollisionPadding } from '../redesign/portal-status-menu'
 import { NEW_CHAT_ROUTE } from '../routes'
 
@@ -26,6 +28,9 @@ import { EditorialTrayCard, notificationTray, TrayItemClearContext, TrayItemRead
 
 /** The header ×'s tooltip, in the one-open-tip ledger the tray shares with its cards. */
 const CLOSE_TRAY_TIP = 'close-tray'
+
+/** Clearance between the docked bell row and the tray opened above it (the floating gutter). */
+const DOCK_TRAY_GAP = 8
 
 /**
  * The rail's bell and its tray (Figma E6 18677:29931, as a popover): what the app has to tell you,
@@ -50,6 +55,9 @@ export function NotificationBell() {
   // ledger, so Escape can close whichever is open before the popover sees the key.
   const [openTip, setOpenTip] = useState<null | string>(null)
   const collisionPadding = useRailMenuCollisionPadding()
+  // The portal's global nav is a dock along the window floor at desktop widths (portal-shell.css),
+  // so its tray opens upward from the bell; the classic rail column keeps the tray beside the row.
+  const docked = usePortalShell() && useStore($widthClass) !== 'compact'
   useEffect(() => setOpen(false), [pathname, search])
   const pendingTrayExperiment = useStore($pendingTrayNoticeExperiment)
   useEffect(() => {
@@ -177,7 +185,7 @@ export function NotificationBell() {
           <PopoverTrigger asChild>{trigger}</PopoverTrigger>
         </Tip>
         <PopoverContent
-          align="end"
+          align={docked ? 'start' : 'end'}
           aria-label={copy.tray.title}
           className="portal-rail-popover discovery-tray"
           collisionPadding={collisionPadding}
@@ -189,8 +197,8 @@ export function NotificationBell() {
             }
           }}
           ref={trayRef}
-          side="right"
-          sideOffset={0}
+          side={docked ? 'top' : 'right'}
+          sideOffset={docked ? DOCK_TRAY_GAP : 0}
           tabIndex={-1}
           variant="menu"
         >

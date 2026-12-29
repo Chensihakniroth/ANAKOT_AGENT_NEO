@@ -275,6 +275,22 @@ describe('the notifications tray', () => {
     expect(bell.getAttribute('aria-expanded')).toBe('false')
   })
 
+  it('opens above the docked bell in the portal dock, and beside the rail column on a narrow window', () => {
+    renderShell()
+    fireEvent.click(screen.getByRole('button', { name: copy.tray.title }))
+    const docked = screen.getByRole('dialog', { name: copy.tray.title })
+    expect(docked.getAttribute('data-side')).toBe('top')
+    expect(docked.getAttribute('data-align')).toBe('start')
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    $widthClass.set('compact')
+    fireEvent.click(screen.getByRole('button', { name: copy.tray.title }))
+    const compact = screen.getByRole('dialog', { name: copy.tray.title })
+    expect(compact.getAttribute('data-side')).toBe('right')
+    expect(compact.getAttribute('data-align')).toBe('end')
+    $widthClass.set('wide')
+  })
+
   it('announces a newer deployed build with a way to load it now', () => {
     renderShell()
     act(() => $newVersionReady.set(true))
