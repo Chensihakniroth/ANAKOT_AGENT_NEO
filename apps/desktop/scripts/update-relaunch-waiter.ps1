@@ -40,9 +40,113 @@ function Write-WaiterLog([string]$Message) {
   } catch {}
 }
 
+# --- the update window ---------------------------------------------------------------------------
+# Once Anakot has quit, Windows has nothing of ours on screen while the package swaps. This is the
+# one window the user sees until the new version opens: a small frameless anakot-styled progress
+# card. WPF is loaded lazily and every failure here is swallowed — the update itself never depends
+# on it, and a copy with no desktop (no interactive session) simply runs without the window.
+$script:UpdateWindow = $null
+
+function Get-StagedVersion([string]$FullName) {
+  $parts = $FullName -split '_'
+  if ($parts.Count -ge 2 -and $parts[1]) { return $parts[1] }
+  return ''
+}
+
+function Show-UpdateWindow([string]$FromVersion, [string]$ToVersion) {
+  if ($script:UpdateWindow) { return }
+  try {
+    # Loaded by reflection, not Add-Type: the WinRT registration path owns Add-Type here, and a
+    # checkout that shadows it (tests, hardened hosts) must not decide whether the window loads.
+    foreach ($assembly in 'PresentationFramework', 'PresentationCore', 'WindowsBase') {
+      [void][System.Reflection.Assembly]::LoadWithPartialName($assembly)
+    }
+    [xml]$xaml = @'
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" SizeToContent="WidthAndHeight" Topmost="True"
+        ShowInTaskbar="True" WindowStartupLocation="CenterScreen" Title="Updating Anakot">
+  <Border CornerRadius="16" Background="#14131a" BorderBrush="#2a2833" BorderThickness="1" Padding="24,20,24,18" Width="460">
+    <Border.Effect>
+      <DropShadowEffect BlurRadius="36" ShadowDepth="6" Opacity="0.55" Color="#000000"/>
+    </Border.Effect>
+    <StackPanel>
+      <Grid>
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*"/>
+          <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <StackPanel Grid.Column="0">
+          <TextBlock Text="UPDATE" Foreground="#fab283" FontSize="10" FontWeight="Bold" FontFamily="Consolas" Margin="0,0,0,4"/>
+          <TextBlock Text="Updating Anakot..." Foreground="#f2f0f7" FontSize="21" FontWeight="Light" FontFamily="Segoe UI"/>
+          <TextBlock x:Name="VersionText" Text="Anakot" Foreground="#9a97a8" FontSize="12" Margin="0,4,0,0" FontFamily="Segoe UI"/>
+        </StackPanel>
+        <TextBlock x:Name="PercentText" Grid.Column="1" Text="0%" Foreground="#fab283" FontSize="30" FontWeight="Light" FontFamily="Segoe UI" VerticalAlignment="Top" Margin="0,6,0,0"/>
+      </Grid>
+      <StackPanel Orientation="Horizontal" Margin="0,18,0,0">
+        <TextBlock x:Name="StatusGlyph" Text="&#x25CC;" Foreground="#fab283" FontSize="13" Width="18" FontFamily="Segoe UI"/>
+        <TextBlock x:Name="StatusText" Text="Installing the update" Foreground="#f2f0f7" FontSize="13" FontFamily="Segoe UI"/>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" Margin="0,6,0,14">
+        <Border Width="18"/>
+        <TextBlock x:Name="HintText" Text="Windows is installing the new version." Foreground="#9a97a8" FontSize="12" FontFamily="Segoe UI"/>
+      </StackPanel>
+      <Border CornerRadius="999" Height="6" Background="#26242f" ClipToBounds="True">
+        <Grid x:Name="Track">
+          <Border x:Name="Fill" CornerRadius="999" HorizontalAlignment="Left" Width="0" Background="#fab283">
+            <Border.Effect>
+              <DropShadowEffect BlurRadius="14" ShadowDepth="0" Opacity="0.75" Color="#fab283"/>
+            </Border.Effect>
+          </Border>
+        </Grid>
+      </Border>
+      <TextBlock Text="Safe to close - Anakot opens again on its own." Foreground="#6f6c7c" FontSize="11" Margin="0,10,0,0" FontFamily="Segoe UI"/>
+    </StackPanel>
+  </Border>
+</Window>
+'@
+    $window = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $xaml))
+    if ($ToVersion -and $ToVersion -ne $FromVersion) {
+      $window.FindName('VersionText').Text = "Anakot $FromVersion  ->  $ToVersion"
+    } else {
+      $window.FindName('VersionText').Text = "Anakot $FromVersion"
+    }
+    $window.Show()
+    $script:UpdateWindow = $window
+  } catch {
+    Write-WaiterLog ('update window unavailable: ' + ($_ | Out-String).Trim())
+    $script:UpdateWindow = $null
+  }
+}
+
+function Set-UpdateWindow([string]$Status, [string]$Hint, [int]$Percent) {
+  $window = $script:UpdateWindow
+  if (-not $window) { return }
+  try {
+    $window.FindName('StatusText').Text = $Status
+    $window.FindName('HintText').Text = $Hint
+    $window.FindName('PercentText').Text = "$Percent%"
+    $track = $window.FindName('Track')
+    $width = $track.ActualWidth
+    if ($width -le 0) { $width = 412 }
+    $window.FindName('Fill').Width = [Math]::Max(0, [Math]::Min($width, $width * $Percent / 100))
+    # A non-modal WPF window only repaints while its dispatcher runs: pump one render tick.
+    $window.Dispatcher.Invoke([Action]{}, [Windows.Threading.DispatcherPriority]::Render)
+  } catch {}
+}
+
+function Hide-UpdateWindow {
+  $window = $script:UpdateWindow
+  $script:UpdateWindow = $null
+  if (-not $window) { return }
+  try { $window.Close() } catch {}
+}
+
 # Anakot has quit and its gateway was drained or stopped, but the update did not install: start the
 # installed app again so its normal startup brings the gateway back (gateway ensure). Best effort.
 function Start-AnakotAgain {
+  Hide-UpdateWindow
   Write-WaiterLog 'the update did not install; starting Anakot again so its gateway returns'
   try { Start-Process "shell:AppsFolder\$($script:familyName)!$($script:appId)" }
   catch { Write-WaiterLog ('could not start Anakot again: ' + ($_ | Out-String).Trim()) }
@@ -331,6 +435,14 @@ try {
   }
   $appQuit = $true
 
+  # Anakot is gone: the window that says the update is happening appears now. A staged install is
+  # the only path that shows it (App Installer still draws its own window when we fall back).
+  $toVersion = Get-StagedVersion $StagedPackageFullName
+  if ($StagedPackageFullName) {
+    Show-UpdateWindow -FromVersion $fromVersion -ToVersion $toVersion
+    Set-UpdateWindow -Status 'Installing the update' -Hint 'Closing Anakot and letting its work finish.' -Percent 40
+  }
+
   if (-not $Swap) {
     # Best effort: a failed process query must not cost the swap its own attempt.
     try { Wait-PackageRelease $installLocation (Read-PausedGateways) }
@@ -341,11 +453,13 @@ try {
 
   if ($StagedPackageFullName) {
     # Anakot has already quit: a registration that throws must still reach the descriptor fallback.
+    Set-UpdateWindow -Status 'Installing the update' -Hint 'Windows is registering the new version.' -Percent 62
     try { $registered = Register-StagedPackage $StagedPackageFullName }
     catch { Write-WaiterLog ('staged registration threw: ' + ($_ | Out-String).Trim()); $registered = $false }
     if (-not $registered) {
       if ($FallbackInstallerFile -and (Test-Path -LiteralPath $FallbackInstallerFile)) {
         Write-WaiterLog "staged registration failed; falling back to App Installer descriptor $FallbackInstallerFile"
+        Hide-UpdateWindow
         Start-Process -FilePath $FallbackInstallerFile
       } else {
         Write-WaiterLog 'staged registration failed and no fallback descriptor is available'
@@ -353,12 +467,16 @@ try {
         exit 5
       }
     }
+    Set-UpdateWindow -Status 'Finishing the update' -Hint 'Waiting for Windows to publish the new version.' -Percent 86
   }
 
   while ((Get-Date) -le $deadline) {
     $current = Get-AppxPackage -Name $IdentityName | Select-Object -First 1
     if ($current -and $current.Version -ne $fromVersion -and $current.PackageFamilyName -eq $familyName) {
       Write-WaiterLog "package is now $($current.Version); launching"
+      Set-UpdateWindow -Status 'Starting Anakot' -Hint 'Opening the new version.' -Percent 100
+      Start-Sleep -Milliseconds 450
+      Hide-UpdateWindow
       Start-Process "shell:AppsFolder\$familyName!$appId"
       Write-WaiterLog 'launched'
       exit 0
@@ -376,6 +494,7 @@ try {
   exit 1
 } finally {
   Set-Location $env:TEMP
+  Hide-UpdateWindow
   if ($Swap) { Remove-OutsideTask (Get-SwapTaskName $Attempt) }
   Remove-Item -LiteralPath $ReadyFile -Force -ErrorAction SilentlyContinue
   if ([IO.Path]::GetFileName($PSScriptRoot).StartsWith('anakot-relaunch-')) {

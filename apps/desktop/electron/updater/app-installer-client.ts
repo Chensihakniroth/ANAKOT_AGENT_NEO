@@ -74,17 +74,15 @@ export function createAppInstallerStrategy(deps: AppInstallerClientDeps, target?
 
           return entry.version || null
         },
-    stagePackage: target
-      ? undefined
-      : (descriptorFile, descriptorUrl, onProgress) =>
-          stageMsixPackage({
-            descriptorFile,
-            descriptorUrl,
-            identityName: deps.identityName,
-            scriptPath: stageMsixScript(deps.resourcesPath),
-            onProgress,
-            log: deps.log
-          }),
+    stagePackage: (descriptorFile, descriptorUrl, onProgress) =>
+      stageMsixPackage({
+        descriptorFile,
+        descriptorUrl,
+        identityName: deps.identityName,
+        scriptPath: stageMsixScript(deps.resourcesPath),
+        onProgress,
+        log: deps.log
+      }),
     teardownBundledBackend: deps.teardownBundledBackend,
     restoreBundledBackend: deps.restoreBundledBackend,
     emitUpdateProgress: deps.emitUpdateProgress,

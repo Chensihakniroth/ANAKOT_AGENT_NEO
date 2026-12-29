@@ -323,8 +323,9 @@ it.each([
   }
 )
 
-it('pinned channel feeds skip pre-stop staging and preserve verified App Installer handoff', async (): Promise<void> => {
+it('pinned channel feeds stage the verified package and hand it to the waiter, not App Installer', async (): Promise<void> => {
   const events: string[] = []
+  let handoff: unknown
 
   const { deps } = makeDeps({
     appVersion: '26.1130.23.2922',
@@ -338,7 +339,10 @@ it('pinned channel feeds skip pre-stop staging and preserve verified App Install
     stagePackage: async () => {
       events.push('stage-package')
 
-      return { stagedFullName: 'NousResearch.AnakotBundledCanary_26.1201.2.4413_x64__e60prshbsznhj' }
+      return {
+        stagedFullName: 'NousResearch.AnakotBundledCanary_26.1201.2.4413_x64__e60prshbsznhj',
+        version: '26.1201.2.4413'
+      }
     },
     installer: {
       prepare: async (): Promise<string> => {
@@ -352,6 +356,12 @@ it('pinned channel feeds skip pre-stop staging and preserve verified App Install
         return ''
       }
     },
+    registerPendingRelaunch: async (_from, staged) => {
+      events.push('relaunch-marker')
+      handoff = staged
+
+      return { automatic: true, cancel: async () => {} }
+    },
     teardownBundledBackend: (): void => {
       events.push('teardown')
     },
@@ -363,7 +373,54 @@ it('pinned channel feeds skip pre-stop staging and preserve verified App Install
   const result = await new AppInstallerStrategy(deps).apply()
 
   expect(result.handedOff).toBe(true)
-  expect(events).toEqual(['prepare', 'verify-prepared', 'teardown', 'open', 'quit'])
+  expect(events).toEqual(['prepare', 'verify-prepared', 'stage-package', 'relaunch-marker', 'teardown', 'quit'])
+  expect(handoff).toEqual({
+    stagedPackageFullName: 'NousResearch.AnakotBundledCanary_26.1201.2.4413_x64__e60prshbsznhj',
+    fallbackInstallerFile: 'C:\\temp\\channel.appinstaller'
+  })
+})
+
+it('a pinned channel feed pre-stages in the background once the descriptor verifies', async (): Promise<void> => {
+  const events: string[] = []
+
+  const { deps } = makeDeps({
+    appVersion: '26.1130.23.2922',
+    feed: {
+      url: 'https://updates.example/hermes-desktop/win32/channel/channel.appinstaller',
+      version: '26.1201.2.4413',
+      verifyPrepared: async (): Promise<void> => {
+        events.push('verify-prepared')
+      }
+    },
+    installer: {
+      prepare: async (): Promise<string> => {
+        events.push('prepare')
+
+        return 'C:\\temp\\channel.appinstaller'
+      },
+      open: async (): Promise<string> => 'open'
+    },
+    stagePackage: async () => {
+      events.push('stage-package')
+
+      return {
+        stagedFullName: 'NousResearch.AnakotBundledCanary_26.1201.2.4413_x64__e60prshbsznhj',
+        version: '26.1201.2.4413'
+      }
+    }
+  })
+
+  const strategy = new AppInstallerStrategy(deps)
+
+  expect(strategy.canPrestage).toBe(true)
+  expect(await strategy.check()).toMatchObject({ prestageSupported: true, updateAvailable: true })
+  expect(await strategy.prepare()).toEqual({ version: '26.1201.2.4413' })
+  expect(events).toEqual(['prepare', 'verify-prepared', 'stage-package'])
+  expect(await strategy.check()).toMatchObject({
+    updateAvailable: true,
+    preparedVersion: '26.1201.2.4413',
+    prestageStatus: 'ready'
+  })
 })
 
 it('pre-stages MSIX in the background while Anakot runs so apply skips staging and restarts immediately', async (): Promise<void> => {

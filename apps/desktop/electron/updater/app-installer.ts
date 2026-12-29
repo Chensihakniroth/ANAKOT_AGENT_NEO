@@ -122,7 +122,7 @@ export class AppInstallerStrategy {
   private descriptorChain: Promise<void> = Promise.resolve()
 
   constructor(private readonly deps: AppInstallerStrategyDeps) {
-    this.canPrestage = Boolean(deps.stagePackage && !deps.feed)
+    this.canPrestage = Boolean(deps.stagePackage)
   }
 
   preparedVersion(): string | undefined {
@@ -185,12 +185,18 @@ export class AppInstallerStrategy {
 
   async check(): Promise<UpdaterStatusWire> {
     if (this.deps.feed) {
+      const available = newerWindowsVersion(this.deps.feed.version, this.deps.appVersion)
+      const preparedVersion =
+        available && this.prepared?.version === this.deps.feed.version ? this.prepared.version : undefined
+
       return {
         supported: true,
         mechanism: this.mechanism,
-        prestageSupported: false,
+        prestageSupported: this.canPrestage,
+        preparedVersion,
+        prestageStatus: preparedVersion ? 'ready' : undefined,
         currentVersion: this.deps.appVersion,
-        updateAvailable: newerWindowsVersion(this.deps.feed.version, this.deps.appVersion),
+        updateAvailable: available,
         fetchedAt: Date.now()
       }
     }
@@ -264,6 +270,9 @@ export class AppInstallerStrategy {
       }
 
       this.prepared = null
+      // A channel feed is only trusted once its pinned artifact verifies: the feed URL alone is
+      // not the pin, so verify the descriptor before Windows stages what it points at.
+      await this.deps.feed?.verifyPrepared(file)
       const staged = await stagePackage(file, appinstallerUrl, () => undefined)
 
       if (staged?.alreadyCurrent) {
@@ -350,7 +359,9 @@ export class AppInstallerStrategy {
           }
         }
 
-        if (this.prepared && !this.deps.feed) {
+        const preparedIsCurrent = this.prepared !== null && (!this.deps.feed || this.prepared.version === this.deps.feed.version)
+
+        if (this.prepared && preparedIsCurrent) {
           file = this.prepared.descriptorFile
           stagedHandoff = {
             stagedPackageFullName: this.prepared.stagedFullName,
@@ -360,7 +371,7 @@ export class AppInstallerStrategy {
           file = prefetchedFile ?? (await this.serializeDescriptor(() => this.deps.installer.prepare(appinstallerUrl)))
           await this.deps.feed?.verifyPrepared(file)
 
-          if (this.deps.stagePackage && !this.deps.feed) {
+          if (this.deps.stagePackage) {
             this.deps.emitUpdateProgress({
               stage: 'fetch',
               message: 'Downloading and staging the Anakot update.',
