@@ -131,7 +131,9 @@
   block-size: 1.75rem;
 }
 
-:root[data-shell='portal'] [data-slot='portal-chat-bar-tools'] :is(.portal-chat-view, [data-slot='button']) {
+:root[data-shell='portal']
+  [data-slot='portal-chat-bar-tools']
+  :is(.portal-chat-view, :is(button, a)[data-size][data-variant]) {
   block-size: 1.75rem;
 }
 /* The status pill (the conversation's machine // agent): quiet mono ink, no band of its own. */

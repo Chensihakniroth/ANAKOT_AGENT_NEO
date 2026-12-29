@@ -973,10 +973,13 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
   line-height: 1.4;
 }
 
+/* A Tip (or a menu trigger) overwrites Button's data-slot with its own, so match the button itself —
+   otherwise the one plain button in the row (Review's close) takes the offset and its neighbors
+   don't, and the row sits 4px out. */
 :root[data-shell='portal']
   :is([data-slot='files-pane'], [data-slot='review-pane'])
   [data-slot='pane-section-header']
-  [data-slot='button'] {
+  :is(button, a)[data-size][data-variant] {
   margin-block-start: 0.25rem;
   border-radius: var(--portal-radius-control);
 }
@@ -1576,7 +1579,7 @@ html[data-hermes-desktop-host='browser']:root[data-shell='portal'] [data-slot='g
   pointer-events: auto;
 }
 
-:root[data-shell='portal'] .portal-session-tab [data-slot='button'] {
+:root[data-shell='portal'] .portal-session-tab :is(button, a)[data-size][data-variant] {
   flex-shrink: 0;
   -webkit-app-region: no-drag;
 }
