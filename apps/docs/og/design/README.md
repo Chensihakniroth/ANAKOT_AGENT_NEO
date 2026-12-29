@@ -1,8 +1,8 @@
 # Docs share cards
 
-`card.html` is the source of the docs share card: the navy Nous "Retro" field, the pixel ANAKOT-AGENT wordmark, the
-Brand of Sacrifice and the tone ramp, with a deterministic `render(t)` for the looping video. It produces three committed
-files:
+`card.html` is the source of the docs share card: the OASIS navy field, the ANAKOT AGENT wordmark set in Rostex (the
+app's display face, dithered), the Brand of Sacrifice and the tone ramp, with a deterministic `render(t)` for the
+looping video. It produces three committed files:
 
 | File | What |
 |---|---|
@@ -23,4 +23,5 @@ cp "$OUT/docs.png" "$OUT/docs.mp4" ../../public/img/og/ && cp "$OUT/page-bg.png"
 ```
 
 Fonts: Oswald, Mona Sans and DM Mono (SIL Open Font License), fetched from Google Fonts for the render; the static
-TTFs in `../assets/fonts/` are the ones the build uses.
+TTFs in `../assets/fonts/` are the ones the build uses. The wordmark is set in Rostex (and its outline twin, for the
+blue echo), copied from `apps/desktop/src/fonts/` — the app's own display face.

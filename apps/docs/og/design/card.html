@@ -6,11 +6,12 @@ canvas{display:block;width:1200px;height:630px}
 </style></head>
 <body><canvas id="c"></canvas>
 <script>
-// The docs share card: Nous "Retro" navy field, flat #f2f2f2 pixel wordmark with blue echoes, the
-// Brand of Sacrifice beside it. Deterministic render(t), t in [0,1]; render(null) is the settled still.
+// The docs share card: OASIS navy field, the Anakot Agent wordmark set in Rostex (the app's
+// display face, dithered) with blue echoes, the Brand of Sacrifice beside it. Deterministic
+// render(t), t in [0,1]; render(null) is the settled still.
 // Query: ?bg=1 renders the per-page background (src/app/og/[...slug]/route.tsx sets the text over it);
 // ?title=&section=&desc= previews a per-page card.
-const BANNER = "__BANNER__", BRAND = "__BRAND__";
+const BRAND = "__BRAND__";
 const Q = new URLSearchParams(location.search);
 const BG = Q.has('bg'); const PAGE = Q.has('title') || BG;
 const TITLE = Q.get('title') || '', SECTION = Q.get('section') || '', DESC = Q.get('desc') || '';
@@ -19,7 +20,7 @@ const W = 1200, H = 630, DPR = window.devicePixelRatio || 1;
 const NAVY = '#00002e', INK = '#f2f2f2', BLUE = '#0000f2';
 const RAMP = [...Array(8)].map((_, k) => { const f = k/7, c = v => Math.round(v); return `rgb(${c(242*f)},${c(242*f)},242)`; });
 const MUTED = RAMP[5], META = RAMP[4];
-const SRC = {x: 20, y: 20, w: 1124, h: 156};              // trimmed wordmark box (source px)
+const SRC = {x: 0, y: 0, w: 1124, h: 156};                // wordmark box the type is fitted into (source px)
 const CELL = 8;                                           // dither cell (source px)
 const B8 = [0,32,8,40,2,34,10,42,48,16,56,24,50,18,58,26,12,44,4,36,14,46,6,38,60,28,52,20,62,30,54,22,
             3,35,11,43,1,33,9,41,51,19,59,27,49,17,57,25,15,47,7,39,13,45,5,37,63,31,55,23,61,29,53,21];
@@ -36,16 +37,35 @@ const ease = p => 1 - Math.pow(1 - clamp(p), 3);
 const easeIO = p => { p = clamp(p); return p < .5 ? 4*p*p*p : 1 - Math.pow(-2*p + 2, 3)/2; };
 
 async function prep(){
-  const im = new Image(); im.src = BANNER; await im.decode();
   brandImg = new Image(); brandImg.src = BRAND; await brandImg.decode();
-  const w = im.width, h = im.height, src = mk(w, h), sx = src.getContext('2d');
-  sx.drawImage(im, 0, 0);
+  // The wordmark is set in Rostex — the app's display face — not lifted from a bitmap: the solid
+  // and outline faces are drawn onto the cell source grid, and the ordered-dither dissolve and
+  // its blue echoes work on that grid exactly as before.
+  await Promise.all([
+    document.fonts.load('400 100px Rostex', 'ANAKOT AGENT'),
+    document.fonts.load('400 100px "Rostex Outline"', 'ANAKOT AGENT'),
+  ]);
+  const TXT = 'ANAKOT AGENT';
+  const w = SRC.w, h = SRC.h, src = mk(w, h), sx = src.getContext('2d');
+  sx.font = '400 100px Rostex'; sx.textBaseline = 'alphabetic';
+  const p0 = sx.measureText(TXT);
+  const fs = Math.min(100 * (w * 0.99) / p0.width, 100 * (h * 0.92) / (p0.actualBoundingBoxAscent + p0.actualBoundingBoxDescent));
+  sx.font = `400 ${fs}px Rostex`;
+  const m = sx.measureText(TXT);
+  const asc = m.actualBoundingBoxAscent, desc = m.actualBoundingBoxDescent;
+  const tx = (w - m.width) / 2, ty = (h - (asc + desc)) / 2 + asc;
+  sx.fillStyle = '#fff'; sx.fillText(TXT, tx, ty);
+
+  // echo: the outline face, a hollow ring around the same lettering.
+  const oc = mk(w, h), ox = oc.getContext('2d');
+  ox.font = `400 ${fs}px "Rostex Outline"`; ox.textBaseline = 'alphabetic'; ox.fillStyle = '#fff';
+  ox.fillText(TXT, tx, ty);
+
   const d = sx.getImageData(0, 0, w, h).data;
-  const FILLS = [[255,215,0],[255,191,0],[205,127,50]];
-  const near = i => FILLS.some(f => Math.abs(d[i]-f[0]) + Math.abs(d[i+1]-f[1]) + Math.abs(d[i+2]-f[2]) < 24);
-  // fill = solid letter pixels (morphological opening strips the thin echo outlines); rest = echoes
+  const od = ox.getImageData(0, 0, w, h).data;
+  // fill = solid letter pixels (morphological opening strips thin outline noise); rest = echoes
   const solid = new Uint8Array(w*h);
-  for (let p=0;p<w*h;p++) solid[p] = near(p*4) ? 1 : 0;
+  for (let p=0;p<w*h;p++) solid[p] = d[p*4+3] > 128 ? 1 : 0;
   const er = new Uint8Array(w*h);
   for (let y=2;y<h-2;y++) for (let x=2;x<w-2;x++){ let ok=1; for(let dy=-2;dy<=2&&ok;dy++) for(let dx=-2;dx<=2;dx++) if(!solid[(y+dy)*w+x+dx]){ok=0;break;} er[y*w+x]=ok; }
   const fm = new Uint8Array(w*h);
@@ -56,7 +76,7 @@ async function prep(){
   for (let p=0;p<w*h;p++){
     const i = p*4;
     if (fm[p]) { fd.data.set([242,242,242,255], i); bd.data.set([69,69,242,255], i); continue; }
-    const a = clamp((Math.max(d[i],d[i+1],d[i+2]) - 20) / 235);
+    const a = od[i+3] / 255;
     if (a < 0.03) continue;
     ea[p] = a;
     ed.data.set([40,40,255, Math.round(255*clamp(a*1.6))], i);   // blue echo outlines
@@ -100,7 +120,7 @@ function wordmark(dx, dy, s, t){
   }
   for (const c of fillCells){
     if (pin < 1 && c.thr >= pin) continue;
-    const age = (pin - c.thr) / 0.12;                 // freshly-lit cells read Nous blue first
+    const age = (pin - c.thr) / 0.12;                 // freshly-lit cells read brand blue first
     const img = (!out && pin < 1 && age < 1) ? fillB : fillW;
     ctx.drawImage(img, c.x, c.y, CELL, CELL, D(c.x), E(c.y), cw + 0.4, cw + 0.4);
   }
@@ -185,7 +205,7 @@ function render(t){
   ctx.drawImage(bgC, 0, 0, W, H); ctx.textBaseline = 'alphabetic';
   if (!PAGE){
     const cwid = chip('Docs', 100, 84, 20);
-    label('// Nous Research', 100 + cwid + 14, 84, 20, MUTED, 2);
+    label('// OASIS', 100 + cwid + 14, 84, 20, MUTED, 2);
     label('// Open-source agent', 1100, 84, 20, META, 2, 'right');
     const s = 760 / SRC.w;                                       // wordmark x 100..860
     wordmark(100, 158, s, tt);
