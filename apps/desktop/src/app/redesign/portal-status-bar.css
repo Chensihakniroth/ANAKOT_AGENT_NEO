@@ -250,3 +250,12 @@
   block-size: var(--portal-status-bar-height);
   margin-inline-start: auto;
 }
+
+/* Folded, the chips' `margin-inline-start: auto` is gone with them, and the toggle would be the
+   frame's first child on the leading edge — on top of the dock's first row (Chats). It keeps the
+   strip's end whether the readouts are up or not. */
+:root[data-shell='portal']
+  [data-slot='portal-status-bar']:not([data-open])
+  [data-slot='portal-status-bar-toggle'] {
+  margin-inline-start: auto;
+}
