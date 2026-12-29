@@ -8,7 +8,7 @@ import { PLUGIN_CATALOG_DOCS_URL, SKILLS_DOCS_URL, SUBMIT_MOD_URL } from '@/lib/
 
 import type { CatalogKind } from './catalog-data'
 
-/** One banner for every catalog. The wing, copy and docs links are shared; the page supplies its own management actions. */
+/** One banner for every catalog. The brand mark, copy and docs links are shared; the page supplies its own management actions. */
 export function CatalogDeveloper({ kind, actions }: { kind: CatalogKind; actions?: ReactNode }) {
   const { t } = useI18n()
   const d = t.catalog.developer

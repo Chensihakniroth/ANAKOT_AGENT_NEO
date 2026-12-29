@@ -1,8 +1,6 @@
 import { PORTAL_SHELL_RELEASE_ENABLED } from '@anakot/shared/portal-shell-flag'
 
-// Inlined: the notice shows when renderer assets may not load, so the wing cannot be a second request.
-import wingUrl from '../assets/catalog-wing-retro.svg?inline'
-
+import { BRAND_RUNE_PATH } from './brand-rune-path'
 import { isTransparentWindow } from './transparent-windows'
 const SHELL_CHOICE_KEY = 'anakot.desktop.agentShell.v1'
 
@@ -54,48 +52,25 @@ export function readBootPalette(): BootPalette | null {
   }
 }
 
-/** The brand wing, as `.brand-wing` (styles.css) draws it: restated inline because that
- *  stylesheet may be what failed to load. The drawing is optional: a mask that fails to
- *  load paints nothing, and the notice below it stands on its own. */
-function brandWing(): HTMLElement {
-  const wing = document.createElement('div')
-  wing.setAttribute('aria-hidden', 'true')
-  Object.assign(wing.style, {
-    aspectRatio: '1008.72 / 433.61',
+/** The Brand of Sacrifice, as `.brand-sacrifice` (styles.css) and the installer's hero draw
+ *  it, restated as an inline SVG because React and the stylesheet may be what failed to load. */
+function brandMark(): Element {
+  const mark = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  mark.setAttribute('aria-hidden', 'true')
+  mark.setAttribute('viewBox', '0 0 15 34')
+  Object.assign(mark.style, {
+    aspectRatio: '15 / 34',
     color: '#0000f2',
+    fill: 'currentColor',
     flexShrink: '0',
-    isolation: 'isolate',
-    margin: '0 0 24px',
-    position: 'relative',
-    width: 'min(48rem, 100%, 80vh)'
+    height: 'min(9rem, 24vh)',
+    margin: '0 0 24px'
   })
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  path.setAttribute('d', BRAND_RUNE_PATH)
+  mark.append(path)
 
-  // The wing in the brand blue, then its green and red fringes: [colour, left %, top %].
-  const layers = [
-    ['currentColor', 48.262, 45.957],
-    ['#79f200', 48.262 + 0.558, 45.957 + 1.296],
-    ['#f20000', 48.262 - 0.928, 45.957 - 0.862]
-  ] as const
-
-  layers.forEach(([background, left, top], index) => {
-    const drawing = document.createElement('div')
-    Object.assign(drawing.style, {
-      ...(index > 0 && { mixBlendMode: 'color-dodge', opacity: '0.45' }),
-      aspectRatio: '78.1 / 156.92',
-      background,
-      left: `${left}%`,
-      mask: `url("${wingUrl}") center / contain no-repeat`,
-      maskMode: 'luminance',
-      position: 'absolute',
-      rotate: '45deg',
-      top: `${top}%`,
-      translate: '-50% -50%',
-      width: '50.142%'
-    })
-    wing.append(drawing)
-  })
-
-  return wing
+  return mark
 }
 
 // Keep this independent of the app graph: its JavaScript or CSS may have failed to load.
@@ -190,6 +165,6 @@ export function showBootFailure(
   const alert = document.createElement('div')
   alert.setAttribute('role', 'alert')
   alert.append(heading, message)
-  notice.append(brandWing(), alert, actions)
+  notice.append(brandMark(), alert, actions)
   root.append(notice)
 }

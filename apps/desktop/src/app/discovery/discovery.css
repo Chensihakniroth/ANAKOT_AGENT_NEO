@@ -1365,8 +1365,9 @@
   max-block-size: calc(100dvh - 2rem);
 }
 
-/* Behind the content: the wing in the upper-right and its static grain. Neither takes a pointer. */
-:root[data-shell='portal'] :is(.discovery-tray-wing, .discovery-tray-grain) {
+/* Behind the content: the Brand of Sacrifice in the upper-right and its static grain. Neither
+   takes a pointer. */
+:root[data-shell='portal'] :is(.discovery-tray-sigil, .discovery-tray-grain) {
   position: absolute;
   z-index: -1;
   inset-block-start: 0;
@@ -1377,18 +1378,18 @@
 }
 
 /* The final state is 0.17; the entrance fades to it once, when the popover mounts. */
-:root[data-shell='portal'] .discovery-tray-wing {
+:root[data-shell='portal'] .discovery-tray-sigil {
   opacity: 0.17;
   mask-image: linear-gradient(to bottom, var(--portal-raw-black), transparent 174px);
   mask-mode: alpha;
-  animation: discovery-tray-wing-in var(--portal-motion-tray-wing) ease-out both;
+  animation: discovery-tray-sigil-in var(--portal-motion-tray-sigil) ease-out both;
 }
 
-:root[data-shell='portal'] .discovery-tray-wing::before {
+:root[data-shell='portal'] .discovery-tray-sigil::before {
   position: absolute;
   inset: 0;
   background-color: var(--portal-text-primary);
-  mask: url('../../assets/catalog-wing-retro.svg') top right / contain no-repeat;
+  mask: url('../../assets/brand-sacrifice.svg') top right / contain no-repeat;
   mask-mode: luminance;
   content: '';
 }
@@ -1404,7 +1405,7 @@
   background-image: url('../../assets/portal-noise-light.svg');
 }
 
-@keyframes discovery-tray-wing-in {
+@keyframes discovery-tray-sigil-in {
   from {
     opacity: 0;
   }
@@ -1415,13 +1416,13 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root[data-shell='portal'] .discovery-tray-wing {
+  :root[data-shell='portal'] .discovery-tray-sigil {
     opacity: 0.17;
     animation: none;
   }
 }
 
-:root[data-shell='portal'][data-renderer-animations-paused] .discovery-tray-wing {
+:root[data-shell='portal'][data-renderer-animations-paused] .discovery-tray-sigil {
   opacity: 0.17;
   animation: none;
 }

@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 
 /**
  * The oversized display lettering of a bot's empty chat: its name, fitted to
- * the column. Anakot' own empty chat is titled with the wing instead (`Wing`).
+ * the column. Anakot' own empty chat is titled with its wordmark instead (`intro.tsx`).
  *
  * The doubled children are load-bearing, not a typo: `.fit-text` sizes the
  * visible span from a container query and needs the `aria-hidden` twin laid

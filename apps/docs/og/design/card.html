@@ -7,10 +7,10 @@ canvas{display:block;width:1200px;height:630px}
 <body><canvas id="c"></canvas>
 <script>
 // The docs share card: Nous "Retro" navy field, flat #f2f2f2 pixel wordmark with blue echoes, the
-// engraved wing beside it. Deterministic render(t), t in [0,1]; render(null) is the settled still.
+// Brand of Sacrifice beside it. Deterministic render(t), t in [0,1]; render(null) is the settled still.
 // Query: ?bg=1 renders the per-page background (src/app/og/[...slug]/route.tsx sets the text over it);
 // ?title=&section=&desc= previews a per-page card.
-const BANNER = "__BANNER__", WING = "__WING__";
+const BANNER = "__BANNER__", BRAND = "__BRAND__";
 const Q = new URLSearchParams(location.search);
 const BG = Q.has('bg'); const PAGE = Q.has('title') || BG;
 const TITLE = Q.get('title') || '', SECTION = Q.get('section') || '', DESC = Q.get('desc') || '';
@@ -28,7 +28,7 @@ const bayer = (i, j) => (B8[((j + OY) % 8) * 8 + ((i + OX) % 8)] + 0.5) / 64;
 const cv = document.getElementById('c');
 cv.width = W*DPR; cv.height = H*DPR;
 const ctx = cv.getContext('2d'); ctx.scale(DPR, DPR);
-let fillW, fillB, echoC, wingImg, bgC, fillCells = [], echoCells = [], ready = false;
+let fillW, fillB, echoC, brandImg, bgC, fillCells = [], echoCells = [], ready = false;
 
 function mk(w, h){ const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 const clamp = (v, a=0, b=1) => Math.min(b, Math.max(a, v));
@@ -37,7 +37,7 @@ const easeIO = p => { p = clamp(p); return p < .5 ? 4*p*p*p : 1 - Math.pow(-2*p 
 
 async function prep(){
   const im = new Image(); im.src = BANNER; await im.decode();
-  wingImg = new Image(); wingImg.src = WING; await wingImg.decode();
+  brandImg = new Image(); brandImg.src = BRAND; await brandImg.decode();
   const w = im.width, h = im.height, src = mk(w, h), sx = src.getContext('2d');
   sx.drawImage(im, 0, 0);
   const d = sx.getImageData(0, 0, w, h).data;
@@ -106,21 +106,20 @@ function wordmark(dx, dy, s, t){
   }
 }
 
-// ---------- engraved wing: sweeps in after the letters settle ----------
-const wingCv = mk(W*DPR, H*DPR), wx = wingCv.getContext('2d');
-function wing(cx, cy, h, t){
+// ---------- Brand of Sacrifice: sweeps in after the letters settle ----------
+const brandCv = mk(W*DPR, H*DPR), wx = brandCv.getContext('2d');
+function brand(cx, cy, h, t){
   // out .06-.18 (lifts away right), in .56-.80 (sweeps up from the base, wipe base->tips)
   let p, out = false;
   if (t < 0.25){ p = 1 - clamp((t - 0.06)/0.12); out = true; } else p = clamp((t - 0.56)/0.24);
   if (p <= 0) return;
   const e = out ? p : easeIO(p);
-  const ww = h * 61.9875/124.537;
+  const ww = h * 15/34;
   wx.setTransform(DPR,0,0,DPR,0,0); wx.globalCompositeOperation = 'source-over';
   wx.clearRect(0,0,W,H);
   wx.save();
   wx.translate(cx + (1-e)*(out ? 40 : -70), cy + (1-e)*(out ? -10 : 36));
-  wx.rotate(Math.PI / 4);
-  wx.drawImage(wingImg, -ww/2, -h/2, ww, h);
+  wx.drawImage(brandImg, -ww/2, -h/2, ww, h);
   wx.restore();
   // soft wipe from base (left) to tips (right)
   wx.globalCompositeOperation = 'destination-in';
@@ -130,7 +129,7 @@ function wing(cx, cy, h, t){
   wx.fillStyle = e >= 1 ? '#000' : gr; wx.fillRect(0,0,W,H);
   ctx.save(); ctx.setTransform(1,0,0,1,0,0);
   ctx.globalAlpha = out ? clamp(p*1.4) : 1;
-  ctx.drawImage(wingCv, 0, 0);
+  ctx.drawImage(brandCv, 0, 0);
   ctx.restore();
 }
 
@@ -190,7 +189,7 @@ function render(t){
     label('// Open-source agent', 1100, 84, 20, META, 2, 'right');
     const s = 760 / SRC.w;                                       // wordmark x 100..860
     wordmark(100, 158, s, tt);
-    wing(992, 214, 250, tt);
+    brand(992, 214, 250, tt);
     ctx.font = '300 74px Oswald'; ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.letterSpacing = '0px';
     ctx.fillText('The self-improving AI agent', 98, 376);
     mono('Learns skills from experience // keeps memory // knows you across sessions', 100, 428, 21, MUTED);
@@ -199,7 +198,7 @@ function render(t){
     const s = 330 / SRC.w;
     wordmark(100, 64, s, tt);
     label('// Docs', 100 + 330 + 18, 92, 20, MUTED, 2);
-    wing(1012, 262, 240, tt);
+    brand(1012, 262, 240, tt);
     if (BG) { footer(null); ramp(tt); return true; }
     const sec = SECTION && SECTION.trim().toLowerCase() !== TITLE.trim().toLowerCase() ? SECTION : '';
     let ty = 318;

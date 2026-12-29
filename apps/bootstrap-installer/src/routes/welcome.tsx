@@ -4,7 +4,7 @@ import { Switch, Tooltip } from 'radix-ui'
 import { useId } from 'react'
 
 import { HackeryButton } from '../components/hackery-button'
-import { Wing } from '../components/wing'
+import { BrandSacrifice } from '../components/brand-sacrifice'
 import { $installGatewayService, startInstall } from '../store'
 
 // Same words as the desktop's `gatewayAutostart` copy (apps/desktop/src/i18n/en_gateway_autostart.ts);
@@ -17,14 +17,14 @@ const AUTOSTART_TOOLTIP =
  * Welcome screen.
  *
  * Mirrors the desktop's chat intro (apps/desktop/src/components/chat/intro.tsx):
- * the brand wing in the surface's ink, over one line of copy.
+ * the Brand of Sacrifice in the surface's ink, over one line of copy.
  *
  * No install-path footer. The default install location is correct for
  * 99% of users; the rest will use the CLI installer with a -AnakotHome
  * flag. Showing %LOCALAPPDATA% to grandma is developer-brain.
  *
  * The one option is a single quiet line under Install with its why in an ⓘ tooltip, so the
- * screen stays wing, sentence, button.
+ * screen stays mark, sentence, button.
  */
 export default function Welcome() {
   const installGatewayService = useStore($installGatewayService)
@@ -34,7 +34,7 @@ export default function Welcome() {
     <div className="anakot-fade-in flex h-full flex-col items-center justify-center px-12 py-10">
       {/* Hero — same recipe the desktop's chat/intro.tsx uses */}
       <div className="w-full max-w-lg min-w-0 text-center">
-        <Wing className="mb-6" />
+        <BrandSacrifice className="mb-6" />
 
         <p className="m-0 text-balance text-center text-base leading-normal tracking-tight text-muted-foreground">
           The agent that grows with you. We&rsquo;ll set things up in the

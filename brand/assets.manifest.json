@@ -402,8 +402,8 @@
       "sha256": "5fcba2252621facc"
     },
     "apps/desktop/src/app/discovery/first-time.test.tsx": {
-      "bytes": 31219,
-      "sha256": "977d7a3bcdbb9b21"
+      "bytes": 31253,
+      "sha256": "9e08c4f2cf350042"
     },
     "apps/desktop/src/app/redesign/artwork.test.ts": {
       "bytes": 9050,
@@ -477,13 +477,9 @@
       "bytes": 265758,
       "sha256": "7cacf1708f60c0a1"
     },
-    "apps/desktop/src/assets/catalog-wing-retro.svg": {
-      "bytes": 256846,
-      "sha256": "ba4cf44dff4cd317"
-    },
-    "apps/desktop/src/assets/catalog-wing.svg": {
-      "bytes": 50708,
-      "sha256": "6ee276e9bff5a166"
+    "apps/desktop/src/assets/brand-sacrifice.svg": {
+      "bytes": 659,
+      "sha256": "bc1fe944bbdb67e3"
     },
     "apps/desktop/src/assets/tiers/feature-automation.webp": {
       "bytes": 5410,
@@ -604,6 +600,10 @@
     "web/public/fonts-terminal/JetBrainsMono-Regular.woff2": {
       "bytes": 92380,
       "sha256": "f1a7a03672cdd494"
+    },
+    "website/static/img/anakot-agent-banner.png": {
+      "bytes": 12333,
+      "sha256": "75e85ef6fecf5a62"
     }
   },
   "note": "Brand-owned assets. rebrand.py --verify fails if any hash differs after an upstream sync."

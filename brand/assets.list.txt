@@ -33,8 +33,7 @@ apps/desktop/public/anakot-frames/anakot-frame-7.png
 apps/desktop/public/nous-girl-dark.png
 apps/desktop/public/nous-girl.png
 apps/desktop/public/apple-touch-icon.png
-apps/desktop/src/assets/catalog-wing-retro.svg
-apps/desktop/src/assets/catalog-wing.svg
+apps/desktop/src/assets/brand-sacrifice.svg
 apps/desktop/src/assets/tiers/feature-automation.webp
 apps/desktop/src/assets/tiers/feature-connect.webp
 apps/desktop/src/assets/tiers/feature-memory.webp

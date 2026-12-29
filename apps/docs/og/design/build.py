@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inline the banner, the wing and the fonts into card.html, writing a self-contained page to $OUT/card.html."""
+"""Inline the banner, the brand mark and the fonts into card.html, writing a self-contained page to $OUT/card.html."""
 import base64, os, re, sys, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -29,7 +29,7 @@ def uri(path, mime):
 html = open(os.path.join(HERE, 'card.html'), encoding='utf-8').read()
 html = html.replace('<style>', '<style>' + faces + '\n', 1)
 html = html.replace('__BANNER__', uri(BANNER, 'image/png'))
-html = html.replace('__WING__', uri(os.path.join(HERE, 'wing-white.svg'), 'image/svg+xml'))
+html = html.replace('__BRAND__', uri(os.path.join(HERE, 'brand-sacrifice.svg'), 'image/svg+xml'))
 os.makedirs(OUT, exist_ok=True)
 open(os.path.join(OUT, 'card.html'), 'w', encoding='utf-8').write(html)
 print('wrote', os.path.join(OUT, 'card.html'))

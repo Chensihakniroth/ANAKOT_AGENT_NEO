@@ -1,7 +1,7 @@
 # Docs share cards
 
 `card.html` is the source of the docs share card: the navy Nous "Retro" field, the pixel ANAKOT-AGENT wordmark, the
-engraved wing and the tone ramp, with a deterministic `render(t)` for the looping video. It produces three committed
+Brand of Sacrifice and the tone ramp, with a deterministic `render(t)` for the looping video. It produces three committed
 files:
 
 | File | What |

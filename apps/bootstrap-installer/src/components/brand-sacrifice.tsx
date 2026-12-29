@@ -1,18 +1,17 @@
 import { type RefObject, useEffect, useRef } from 'react'
 
-import { cn } from '@/lib/utils'
+import { cn } from '../lib/utils'
 
-// How far the pointer can pull each fringe, as a share of the wing's width.
+// How far the pointer can pull each fringe, as a share of the mark's width.
 const PULL = 0.006
 
-/** Leans the wing's colour fringes toward the pointer: its offset from the wing's centre, over
- *  half the window, sets `--wing-pull-x/-y` for `.brand-wing` to apply. The wing sits in
- *  click-through chrome, so this listens on the window. */
+/** Leans the mark's colour fringes toward the pointer: its offset from the mark's centre, over
+ *  half the window, sets `--brand-pull-x/-y` for `.brand-sacrifice` to apply. */
 function usePointerPull(ref: RefObject<HTMLElement | null>) {
   useEffect(() => {
-    const wing = ref.current
+    const mark = ref.current
 
-    if (!wing) {
+    if (!mark) {
       return
     }
 
@@ -21,31 +20,31 @@ function usePointerPull(ref: RefObject<HTMLElement | null>) {
 
     const rest = () => {
       cancelAnimationFrame(frame)
-      delete wing.dataset.pulled
-      wing.style.removeProperty('--wing-pull-x')
-      wing.style.removeProperty('--wing-pull-y')
+      delete mark.dataset.pulled
+      mark.style.removeProperty('--brand-pull-x')
+      mark.style.removeProperty('--brand-pull-y')
     }
 
     const move = ({ clientX, clientY }: PointerEvent) => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
-        const box = wing.getBoundingClientRect()
+        const box = mark.getBoundingClientRect()
         const reach = box.width * PULL
         const lean = (offset: number, span: number) => Math.max(-1, Math.min(1, offset / (span / 2))) * reach
 
-        wing.dataset.pulled = ''
-        wing.style.setProperty(
-          '--wing-pull-x',
+        mark.dataset.pulled = ''
+        mark.style.setProperty(
+          '--brand-pull-x',
           `${lean(clientX - box.left - box.width / 2, window.innerWidth).toFixed(2)}px`
         )
-        wing.style.setProperty(
-          '--wing-pull-y',
+        mark.style.setProperty(
+          '--brand-pull-y',
           `${lean(clientY - box.top - box.height / 2, window.innerHeight).toFixed(2)}px`
         )
       })
     }
 
-    // The preference can change while the wing is up, so follow it instead of reading it once.
+    // The preference can change while the mark is up, so follow it instead of reading it once.
     const follow = () => {
       if (reduced?.matches) {
         window.removeEventListener('pointermove', move)
@@ -68,18 +67,21 @@ function usePointerPull(ref: RefObject<HTMLElement | null>) {
   }, [ref])
 }
 
-/**
- * The wing Anakot' empty chat is titled with, in the brand blue on every theme.
- * The drawing and its geometry live in `.brand-wing` (styles.css); the inner
- * elements are the upright wing that rule turns onto its side, then its green
- * and red fringes.
- */
-export function Wing({ className }: { className?: string }) {
+// The Brand of Sacrifice every installer screen opens with, drawn by
+// `.brand-sacrifice` in the desktop stylesheet this app imports (the three
+// children are the mark and its green and red fringes).
+export function BrandSacrifice({ className, ...props }: React.ComponentProps<'div'>) {
   const ref = useRef<HTMLDivElement>(null)
   usePointerPull(ref)
 
   return (
-    <div aria-label="Anakot Agent" className={cn('brand-wing', className)} ref={ref} role="img">
+    <div
+      aria-label="Anakot Agent"
+      className={cn('brand-sacrifice', className)}
+      ref={ref}
+      role="img"
+      {...props}
+    >
       <span />
       <span />
       <span />

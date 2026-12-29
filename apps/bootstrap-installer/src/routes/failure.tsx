@@ -2,7 +2,7 @@ import { useStore } from '@nanostores/react'
 import { FileText, RefreshCw } from 'lucide-react'
 
 import { Button } from '../components/button'
-import { Wing } from '../components/wing'
+import { BrandSacrifice } from '../components/brand-sacrifice'
 import {
   $logPath,
   $mode,
@@ -17,7 +17,7 @@ interface FailureProps {
 }
 
 /*
- * Failure screen. Same hero treatment as Welcome/Success — the wing
+ * Failure screen. Same hero treatment as Welcome/Success — the Brand of Sacrifice
  * carries the brand, so we keep it across every terminal state.
  *
  * The actual error message lives below in muted text. Two affordances on
@@ -31,7 +31,7 @@ export default function Failure({ bootstrap }: FailureProps) {
   return (
     <div className="anakot-fade-in flex h-full flex-col items-center justify-center gap-6 px-12 py-10">
       <div className="w-full max-w-2xl min-w-0 text-center">
-        <Wing className="mb-6" />
+        <BrandSacrifice className="mb-6" />
 
         <h1 className="mb-2 text-xl font-semibold tracking-tight text-destructive">
           {isUpdate ? 'Update didn\u2019t finish' : 'Install didn\u2019t finish'}

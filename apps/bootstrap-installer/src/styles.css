@@ -14,7 +14,7 @@
  *     deep under the same repo root, `../../../node_modules` lands in the
  *     same place. (Verify if either app ever moves.)
  *   - The desktop's relative `url('./fonts/...')` and `url('./assets/...')`
- *     references (JetBrains Mono, the brand wing) are rewritten against the
+ *     references (JetBrains Mono, the Brand of Sacrifice) are rewritten against the
  *     desktop stylesheet's own directory, so they resolve from here too.
  *
  * Follows the OS appearance: the installer has no in-app theme switcher, so

@@ -9,7 +9,6 @@ import { Codicon } from '@/components/ui/codicon'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { HOVERABLE_TIP_DELAY_MS, Tip } from '@/components/ui/tooltip'
 import { X } from '@/lib/icons'
-import { usePortalShell } from '@/store/shell-variant'
 import { $editorialListed, $editorialUnseen, markAllEditorialSeen } from '@/store/editorial-notices'
 import { $firstTimeSplashReopenable, reopenFirstTimeSplash } from '@/store/first-time-splash'
 import {
@@ -18,6 +17,7 @@ import {
   evaluateFreeTierNoticeExperiments
 } from '@/store/free-tier-notices'
 import { $renameSplashReopenable, reopenRenameSplash } from '@/store/rename-splash'
+import { usePortalShell } from '@/store/shell-variant'
 
 import { $widthClass } from '../redesign/breakpoints'
 import { useRailMenuCollisionPadding } from '../redesign/portal-status-menu'
@@ -57,7 +57,9 @@ export function NotificationBell() {
   const collisionPadding = useRailMenuCollisionPadding()
   // The portal's global nav is a dock along the window floor at desktop widths (portal-shell.css),
   // so its tray opens upward from the bell; the classic rail column keeps the tray beside the row.
-  const docked = usePortalShell() && useStore($widthClass) !== 'compact'
+  const portalShell = usePortalShell()
+  const compactWidth = useStore($widthClass) === 'compact'
+  const docked = portalShell && !compactWidth
   useEffect(() => setOpen(false), [pathname, search])
   const pendingTrayExperiment = useStore($pendingTrayNoticeExperiment)
   useEffect(() => {
@@ -202,7 +204,7 @@ export function NotificationBell() {
           tabIndex={-1}
           variant="menu"
         >
-          <div aria-hidden className="discovery-tray-wing" data-slot="tray-wing" />
+          <div aria-hidden className="discovery-tray-sigil" data-slot="tray-sigil" />
           <div aria-hidden className="discovery-tray-grain" data-slot="tray-grain" />
           <header className="discovery-tray-header">
             <div className="discovery-tray-heading">

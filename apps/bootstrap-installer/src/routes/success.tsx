@@ -3,7 +3,7 @@ import { AlertCircle } from 'lucide-react'
 import { useState } from 'react'
 
 import { HackeryButton } from '../components/hackery-button'
-import { Wing } from '../components/wing'
+import { BrandSacrifice } from '../components/brand-sacrifice'
 import { LaunchStillOpenError } from '../lib/launch'
 import { $gatewayServiceOutcome, launchAnakotDesktop } from '../store'
 
@@ -13,7 +13,7 @@ interface LaunchFailure {
 }
 
 /*
- * Success screen. The brand wing stays as the visual anchor (as on Welcome
+ * Success screen. The Brand of Sacrifice stays as the visual anchor (as on Welcome
  * and the desktop chat intro), with the status as the heading below it.
  *
  * Launching the desktop can fail (e.g. Stage-Desktop was skipped and
@@ -47,7 +47,7 @@ export default function Success() {
   return (
     <div className="anakot-fade-in flex h-full flex-col items-center justify-center gap-8 px-12 py-10">
       <div className="w-full max-w-2xl min-w-0 text-center">
-        <Wing className="mb-6" />
+        <BrandSacrifice className="mb-6" />
 
         <h1 className="mb-2 text-xl font-semibold tracking-tight text-foreground">Anakot is ready</h1>
 
