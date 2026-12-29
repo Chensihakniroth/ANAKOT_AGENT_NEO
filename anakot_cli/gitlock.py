@@ -448,12 +448,12 @@ def clear_stale_tmp_packs(repo_root: Path, *, min_age_seconds: Optional[int] = N
     )
 
 
-def _git_stdout_lines(repo_root: Path, args: list[str]) -> list[str]:
+def _git_stdout_lines(repo_root: Path, args: list[str], *, timeout: int = 10) -> list[str]:
     """Run a read-only git query in ``repo_root``; [] on any failure."""
     try:
         result = run_git(
             ["git"], [*args], cwd=str(repo_root),
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout,
             creationflags=windows_hide_flags(),
         )
         if result.returncode != 0:
@@ -590,6 +590,22 @@ def _write_shallow(shallow_path: Path, content: str, *, suffix: str) -> None:
     os.replace(tmp_path, shallow_path)
 
 
+_SHALLOW_WALK_TIMEOUT_SECONDS = 60
+
+
+def _remote_reflog_entries(repo_root: Path) -> list[tuple[str, str]]:
+    """Return ``(sha, refname)`` pairs across all ``refs/remotes/`` reflogs in one git call."""
+    reflog = _git_stdout_lines(
+        repo_root, ["reflog", "show", "--all", "--format=%H%x00%gD"], timeout=_SHALLOW_WALK_TIMEOUT_SECONDS,
+    )
+    pairs: list[tuple[str, str]] = []
+    for entry in reflog:
+        sha, sep, selector = entry.partition("\x00")
+        if sep and selector.startswith("refs/remotes/"):
+            pairs.append((sha, selector.rsplit("@{", 1)[0]))
+    return pairs
+
+
 def repair_broken_shallow_boundaries(repo_root: Path) -> int:
     """Re-append shallow boundaries for reflog-reachable commits whose parents
     were never fetched (#108286).
@@ -608,7 +624,7 @@ def repair_broken_shallow_boundaries(repo_root: Path) -> int:
         # Cheap gate: repair only when the walk the corruption breaks already fails.
         probe = run_git(
             ["git"], ["rev-list", "--count", "--all", "--reflog"],
-            cwd=str(repo_root), capture_output=True, timeout=10,
+            cwd=str(repo_root), capture_output=True, timeout=_SHALLOW_WALK_TIMEOUT_SECONDS,
             creationflags=windows_hide_flags(),
         )
         if probe.returncode == 0:
@@ -629,14 +645,7 @@ def repair_broken_shallow_boundaries(repo_root: Path) -> int:
             # installs (scripts/install.sh) record their tip only in HEAD's reflog
             # and are NOT candidates — new corruption of that shape is prevented by
             # the prune's reflog fail-safe instead.
-            reflog = _git_stdout_lines(
-                repo_root, ["reflog", "show", "--all", "--format=%H%x00%gD"])
-            candidates = sorted({
-                sha
-                for entry in reflog
-                for sha, selector in [entry.split("\x00", 1)]
-                if selector.startswith("refs/remotes/")
-            })
+            candidates = sorted({sha for sha, _ref in _remote_reflog_entries(repo_root)})
             broken = _batch_missing_parents(repo_root, candidates)
             repaired = broken - existing
             if not repaired:
@@ -645,7 +654,9 @@ def repair_broken_shallow_boundaries(repo_root: Path) -> int:
                            suffix=".anakot-repair")
             # Self-check under the same lock hold (rev-list never takes
             # shallow.lock): the rollback cannot be defeated by lock contention.
-            if not _git_stdout_lines(repo_root, ["rev-list", "--count", "--all", "--reflog"]):
+            if not _git_stdout_lines(
+                repo_root, ["rev-list", "--count", "--all", "--reflog"], timeout=_SHALLOW_WALK_TIMEOUT_SECONDS,
+            ):
                 shallow_path.write_bytes(original)
                 logger.debug("shallow boundary repair self-check failed; file restored")
                 return 0
@@ -684,7 +695,9 @@ def prune_stale_shallow_grafts(repo_root: Path) -> int:
             keep = set(lines) & {
                 *(_git_stdout_lines(repo_root, ["rev-parse", "HEAD"]) or []),
                 *(_git_stdout_lines(repo_root, ["rev-parse", "--verify", "--quiet", "FETCH_HEAD"]) or []),
-                *_git_stdout_lines(repo_root, ["for-each-ref", "--format=%(objectname)"]),
+                *_git_stdout_lines(
+                    repo_root, ["for-each-ref", "--format=%(objectname)"], timeout=_SHALLOW_WALK_TIMEOUT_SECONDS,
+                ),
             }
             if len(keep) == len(lines):
                 return 0
@@ -693,26 +706,32 @@ def prune_stale_shallow_grafts(repo_root: Path) -> int:
             # back on every run — grafts keep accumulating and the next update falls
             # into orphan divergence (#124645). Fetch-history reflogs are the only safe
             # ones to expire; reflogs users read (HEAD, local branches) keep their
-            # entries, and the fail-safe still rolls the prune back for those.
+            # entries, and the fail-safe still rolls the prune back for those. Batch
+            # all remote reflogs via a single ``reflog show --all`` scan instead of
+            # spawning one ``git reflog show`` per ref (upstream remotes can carry
+            # thousands of refs, which stalls updates for minutes and exhausts threads).
             dropped = set(lines) - keep
-            for ref in _git_stdout_lines(
-                repo_root, ["for-each-ref", "--format=%(refname)", "refs/remotes/"]
-            ):
-                entries = _git_stdout_lines(repo_root, ["reflog", "show", "--format=%H", ref])
-                if set(entries) & dropped:
-                    run_git(
-                        ["git"], ["reflog", "expire", "--expire=now", ref],
-                        cwd=str(repo_root), capture_output=True, timeout=10,
-                        creationflags=windows_hide_flags(),
-                    )
+            pinning_refs = sorted({ref for sha, ref in _remote_reflog_entries(repo_root) if sha in dropped})
+            for ref in pinning_refs:
+                run_git(
+                    ["git"], ["reflog", "expire", "--expire=now", ref],
+                    cwd=str(repo_root), capture_output=True, timeout=_SHALLOW_WALK_TIMEOUT_SECONDS,
+                    creationflags=windows_hide_flags(),
+                )
             _write_shallow(shallow_path, "\n".join(sorted(keep)) + "\n", suffix=".anakot-prune")
             # Fail-safe: if any reachable walk now crosses a boundary we wrongly
             # removed, put the grafts back — a growing file beats a broken repo.
             # Runs under the same lock hold (rev-list never takes shallow.lock) so
             # the rollback cannot be defeated by lock contention.
-            still_walks = _git_stdout_lines(repo_root, ["rev-list", "--count", "HEAD"]) and \
-                _git_stdout_lines(repo_root, ["rev-list", "--count", "--all"]) and \
-                _git_stdout_lines(repo_root, ["rev-list", "--count", "--all", "--reflog"])
+            still_walks = (
+                _git_stdout_lines(repo_root, ["rev-list", "--count", "HEAD"], timeout=_SHALLOW_WALK_TIMEOUT_SECONDS)
+                and _git_stdout_lines(
+                    repo_root, ["rev-list", "--count", "--all"], timeout=_SHALLOW_WALK_TIMEOUT_SECONDS,
+                )
+                and _git_stdout_lines(
+                    repo_root, ["rev-list", "--count", "--all", "--reflog"], timeout=_SHALLOW_WALK_TIMEOUT_SECONDS,
+                )
+            )
             if not still_walks:
                 shallow_path.write_bytes(original)
                 logger.debug("shallow prune self-check failed; grafts restored")

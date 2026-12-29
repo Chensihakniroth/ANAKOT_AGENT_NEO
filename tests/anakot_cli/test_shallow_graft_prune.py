@@ -195,3 +195,28 @@ def test_prune_still_rolls_back_when_user_reflogs_pin_the_graft(tmp_path):
     assert removed == 0  # the fail-safe still rolls the prune back
     assert len(_shallow_lines(clone)) == 3
     assert _git(clone, "reflog", "show", "--format=%H", "HEAD").split() == head_reflog
+
+
+def test_prune_batches_remote_reflog_scan_across_many_remote_refs(tmp_path, monkeypatch):
+    """Remote reflog inspection runs in one batched ``reflog show --all`` call, not once per remote ref."""
+    from anakot_cli import gitlock
+
+    clone = _mk_sparse_shallow_scenario(tmp_path)
+    tip_sha = _git(clone, "rev-parse", "origin/main")
+    for idx in range(15):
+        _git(clone, "update-ref", f"refs/remotes/upstream/branch-{idx}", tip_sha)
+
+    reflog_shows = []
+    real_run_git = gitlock.run_git
+
+    def spying_run_git(git_cmd, args, **kwargs):
+        if len(args) >= 2 and args[:2] == ["reflog", "show"]:
+            reflog_shows.append(list(args))
+        return real_run_git(git_cmd, args, **kwargs)
+
+    monkeypatch.setattr(gitlock, "run_git", spying_run_git)
+    removed = prune_stale_shallow_grafts(clone)
+
+    assert removed == 1
+    assert len(reflog_shows) == 1
+    assert "--all" in reflog_shows[0]
