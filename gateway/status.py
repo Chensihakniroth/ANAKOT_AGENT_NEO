@@ -1073,16 +1073,17 @@ def _prepare_runtime_status_update(
     platform_metrics: Any = _UNSET,
     ingress_url: Any = _UNSET, listener_base: Any = _UNSET, clear_profile_platforms: bool = False,
     drop_profile_platforms: Optional[str] = None, keep_platforms: Iterable[str] = (),
-    load_existing: bool = True, reload_existing: bool = False,
+    reload_existing: bool = False,
 ) -> tuple[Path, dict[str, Any], dict[str, Any]]:
     """Merge one update into the process-wide canonical status snapshot."""
     global _runtime_status_state_path, _runtime_status_state
     path = _get_runtime_status_path()
     with _runtime_status_state_lock:
         if reload_existing or _runtime_status_state_path != path or _runtime_status_state is None:
+            # Re-seed from what that path already holds: fabricating _build_runtime_status_record()
+            # here re-stamps "starting" after a path blip and regresses a running gateway for good.
             _runtime_status_state_path = path
-            _runtime_status_state = (
-                (_read_json_file(path) if load_existing else None) or _build_runtime_status_record())
+            _runtime_status_state = _read_json_file(path) or _build_runtime_status_record()
         # The module snapshot is only ever reassigned (never mutated in place) and
         # submit() copies again, so the previous snapshot can be handed out as-is.
         previous_payload = _runtime_status_state
@@ -1169,8 +1170,7 @@ def publish_runtime_status(**fields: Any) -> int:
     Keyword ``fields`` are those of ``_prepare_runtime_status_update``.
     """
     with _runtime_status_state_lock:
-        path, payload, previous_payload = _prepare_runtime_status_update(
-            load_existing=False, **fields)
+        path, payload, previous_payload = _prepare_runtime_status_update(**fields)
         generation = _get_runtime_status_writer().submit(path, payload)
     _emit_runtime_status_transition(previous_payload, payload)
     return generation

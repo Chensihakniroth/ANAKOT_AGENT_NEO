@@ -332,6 +332,33 @@ class TestGatewayRuntimeStatus:
 
         assert status.read_runtime_status()["platforms"] == {}
 
+    def test_publish_while_a_profile_home_is_mirrored_keeps_the_live_gateway_state(
+        self, tmp_path, monkeypatch
+    ):
+        """Regression: deleting a profile mirrors its home into ``ANAKOT_HOME`` for the service
+        cleanup call. A heartbeat publishing inside that window moved the status snapshot onto
+        that absent file and rebuilt it from scratch; after the env was restored the next publish
+        rebuilt it again and left the hosting gateway's ``gateway_state`` on "starting" for the
+        rest of its life (desktop showed the gateway degraded while it was serving fine)."""
+        host = tmp_path / "host"
+        host.mkdir()
+        monkeypatch.setenv("ANAKOT_HOME", str(host))
+        monkeypatch.setattr(status, "_runtime_status_state", None)
+        monkeypatch.setattr(status, "_runtime_status_state_path", None)
+        status.write_runtime_status(gateway_state="running", reload_existing=True)
+        assert status.flush_runtime_status(timeout=2.0)
+
+        monkeypatch.setenv("ANAKOT_HOME", str(tmp_path / "deleted-profile"))
+        status.publish_runtime_status(active_agents=1)
+
+        monkeypatch.setenv("ANAKOT_HOME", str(host))
+        status.publish_runtime_status(active_agents=2)
+        assert status.flush_runtime_status(timeout=2.0)
+
+        runtime = status.read_runtime_status()
+        assert runtime["gateway_state"] == "running"
+        assert runtime["active_agents"] == 2
+
 
     def test_write_runtime_status_overwrites_stale_pid_on_restart(self, tmp_path, monkeypatch):
         """Regression: setdefault() preserved stale PID from previous process (#1631)."""
