@@ -616,10 +616,10 @@ describe('the resize splitter and its one render tree (HADESK-326)', () => {
     fireEvent.pointerMove(chats, { pointerType: 'mouse' })
     expect((await screen.findByRole('tooltip')).textContent).toBeTruthy()
 
+    fireEvent.pointerLeave(chats, { pointerType: 'mouse' })
     act(() => $globalNavDragWidth.set(120))
     fireEvent.pointerMove(screen.getByRole('button', { name: en.simplifiedAgents.chats }), { pointerType: 'mouse' })
-    await new Promise(resolve => setTimeout(resolve, 120))
-    expect(screen.queryByRole('tooltip')).toBeTruthy()
+    expect((await screen.findByRole('tooltip')).textContent).toBeTruthy()
   })
 
   it('clamps any persisted wider width to the 240px maximum', () => {
