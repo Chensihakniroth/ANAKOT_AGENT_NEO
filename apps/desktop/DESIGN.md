@@ -418,8 +418,8 @@ sharing its peers' inactive, hover, and selected tones in both light and dark th
 rail destinations rest at .4 ink on navy tiles and the open one takes the brighter tile with its glyph in
 full ink.
 The Anakot Portal skin supplies only the seeds the roles read (`--ui-base`, `--ui-bg-chrome`, the
-floating `--ui-bg-elevated`, the canvas `--portal-skin-window`: navy `#0a0a1a` / `#07071a` /
-`#0d0d1e` on dark); the shell's panels derive from them. Custom theme choices and classic styling
+floating `--ui-bg-elevated`, the canvas `--portal-skin-window`: black armour `#0f0e10` / `#0c0b0d` /
+`#151317` on dark); the shell's panels derive from them. Custom theme choices and classic styling
 stay available.
 The **Redesigned interface** preference gates the setup guide, catalog/agent
 controls, composer layout, machine menu, and hidden-agent presentation as well as
@@ -605,12 +605,14 @@ Light. Every value lives in one folder, `src/app/redesign/tokens/`, imported onc
 by `main.tsx` right after `styles.css` (the order matters: the root-gated tokens
 tie `styles.css`'s own `:root.dark` rules on specificity and must come later).
 
-1. **Navy, flat, layered.** One navy family: canvas → translucent panels → stage
-   → cards. Depth comes from 2–5% ink layers and hairlines, not shadows; only
-   floating things (menus, popovers, dialogs, toasts, the composer) cast one.
-2. **One brand gesture.** `#0000F2` fills primary actions, toggles, checked
-   states and the active tab underline; everything else is neutral ink. Thin
-   blue (rings, links, counts) uses the lighter brand ink on dark.
+1. **Black armour, flat, layered.** One near-black family (the Black Swordsman
+   palette): canvas → translucent panels → stage → cards. Depth comes from 2–5%
+   ink layers and hairlines, not shadows; only floating things (menus, popovers,
+   dialogs, toasts, the composer) cast one.
+2. **One brand gesture.** Blood red `#B5121B` fills primary actions, toggles,
+   checked states, the active tab underline and the Brand of Sacrifice; everything
+   else is neutral bone ink. Thin blood (rings, links, counts) uses the lighter
+   brand ink `#FF8F8A` on dark.
 3. **Display for names, sans for everything else.** Oswald Light only for H1,
    panel/dialog titles and the wordmark; Mona Sans for UI; mono for paths, ids
    and code (OFL stand-ins for Figma's Rules Compressed / Aeonik Fono Pro).
@@ -721,8 +723,8 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 
 | Token | Dark | Light | Note |
 |---|---|---|---|
-| `--portal-raw-blue` | `#0000f2` | ″ | Figma primary/blue: fills of primary actions, toggles, checked states, the active tab underline. |
-| `--portal-raw-blue-ink-dark` | `#8585ff` | ″ | The blue lightened to AA for thin marks (rings, links, counts) on navy. |
+| `--portal-raw-blue` | `#b5121b` | ″ | Brand blood red (Black Swordsman): fills of primary actions, toggles, checked states, the active tab underline, the Brand of Sacrifice. |
+| `--portal-raw-blue-ink-dark` | `#ff8f8a` | ″ | The blood lightened to AA for thin marks (rings, links, counts) on the black-armour field. |
 | `--portal-raw-violet` | `#6d28d9` | ″ | "Make it yours" (Onboarding 18695:18059): the seven other colours the brand gesture can wear, in the swatches' order. Each is a fill, the ink on it, the brand ink on light and the brand ink on navy. Deep fills (violet, pink, red, orange) take white ink and are their own light ink; bright ones (yellow, green, cyan: Figma's secondary colours as drawn) take the navy ink and a darkened light ink. Every set keeps the blue's contrast duties: 4.5:1 for the on-brand ink, the brand ink on every light and dark panel, and the text on a brand selection (portal-accent-contrast.test.ts). |
 | `--portal-raw-violet-ink-dark` | `#b79cff` | ″ |  |
 | `--portal-raw-pink` | `#b0124f` | ″ |  |
@@ -739,15 +741,15 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 | `--portal-raw-green-ink-dark` | `#3fd68a` | ″ |  |
 | `--portal-raw-cyan` | `#00f2f2` | ″ |  |
 | `--portal-raw-cyan-ink-light` | `#00696b` | ″ |  |
-| `--portal-raw-navy` | `#0b0b24` | ″ | The ink on a bright fill: the dark canvas navy (--portal-raw-navy-channels). |
+| `--portal-raw-navy` | `#0c0b0d` | ″ | The ink on a bright fill: the dark canvas (--portal-raw-navy-channels). |
 | `--portal-raw-accent` | `var(--portal-raw-blue)` | ″ | The accent the brand gesture wears: the blue, or the person's pick (data-portal-accent, below). The navy family (veils, panels, the composer card) stays on the blue whatever the accent. |
 | `--portal-raw-accent-on` | `var(--portal-raw-white)` | ″ |  |
 | `--portal-raw-accent-ink-light` | `var(--portal-raw-blue)` | ″ |  |
 | `--portal-raw-accent-ink-dark` | `var(--portal-raw-blue-ink-dark)` | ″ |  |
-| `--portal-raw-white` | `#f2f2f2` | ″ | Figma primary/white: ink on the brand fill. |
+| `--portal-raw-white` | `#e9e4d8` | ″ | Bone white: ink on the brand fill, the light mode's paper. |
 | `--portal-raw-pure-white` | `#fff` | ″ |  |
 | `--portal-raw-black` | `#000` | ″ |  |
-| `--portal-raw-elevated-dark` | `#0d0d1e` | ″ | The floating fill (menus, popovers, dialogs, drawers, toasts): solid in both modes, never see-through (LB-08; Figma 878:6044 #0D0D1E on dark, white on light). |
+| `--portal-raw-elevated-dark` | `#151317` | ″ | The floating fill (menus, popovers, dialogs, drawers, toasts): solid in both modes, never see-through (LB-08; Figma 878:6044 #0D0D1E on dark, white on light). |
 | `--portal-raw-elevated-light` | `#ffffff` | ″ |  |
 | `--portal-raw-green` | `#00f279` | ″ | Figma secondary/green (live dots and gradients); at .6 it is the connected / online ink on dark (1089:8305). |
 | `--portal-raw-green-60` | `color-mix(in srgb, var(--portal-raw-green) 60%, transparent)` | ″ |  |
@@ -781,7 +783,7 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 | `--portal-raw-spectrum-red` | `#aa1515` | ″ | The composer's spectrum edge (906:19872). |
 | `--portal-raw-spectrum-yellow` | `#ddd61c` | ″ |  |
 | `--portal-raw-gray` | `#797979` | ″ | The neutral of a hovered sidebar row's gradient (1089:8351): the selected row's brand ramp in grayscale. |
-| `--portal-raw-navy-channels` | `11 11 36` | ″ | The HUD's transcript sheet: the dark canvas navy as channels, laid at the HUD's own alphas (styles.css). Always dark, in both modes: its ink is white over someone else's window. |
+| `--portal-raw-navy-channels` | `12 11 13` | ″ | The HUD's transcript sheet: the dark canvas navy as channels, laid at the HUD's own alphas (styles.css). Always dark, in both modes: its ink is white over someone else's window. |
 | `--portal-raw-shadow-4` | `rgb(0 0 0 / 0.04)` | ″ | Shadow inks. |
 | `--portal-raw-shadow-8` | `rgb(0 0 0 / 0.08)` | ″ |  |
 | `--portal-raw-shadow-20` | `rgb(0 0 0 / 0.2)` | ″ |  |
@@ -870,8 +872,8 @@ blocks'; an override under a media query (a width class, a coarse pointer) is no
 | `--portal-page-background` | `color-mix( in srgb, var(--portal-raw-pure-white) 5%, color-mix( in srgb, var(--portal-raw-black) 85%, color-mix(in srgb, var(--portal-surface-tint) 35%, var(--portal-surface-canvas)) ) )` | `color-mix(in srgb, var(--portal-raw-pure-white) 80%, var(--portal-surface-canvas))` | Routed pages lay their nav and body on the window canvas like chat (06 · Settings/Account 16292:19723): the band shows the art, the body is the new chat's stage, flattened here for what covers it. HADESK-861 "After B" keeps Settings, Connections and every page body on the stage's rung. |
 | `--portal-page-sidebar-background` | `var(--portal-sidebar-background)` | ″ |  |
 | `--portal-surface-collection` | `color-mix( in srgb, var(--portal-raw-pure-white) 2%, color-mix(in srgb, var(--portal-raw-black) 65%, color-mix(in srgb, var(--portal-surface-tint) 10%, transparent)) )` | `color-mix(in srgb, var(--portal-raw-black) 5%, transparent)` | A collection's cards and table on a page body (Library 1163:18113, 1163:18155): white .02 / black .50 / blue .10 over the stage. |
-| `--portal-surface-elevated` | `var(--portal-raw-elevated-dark)` | `var(--portal-raw-elevated-light)` | Menus, popovers, dialogs, drawers, toasts: the solid floating fill (#0D0D1E on dark, #FFFFFF on light). Solid, never see-through (LB-08). |
-| `--portal-surface-floating` | `var(--portal-raw-floating-dark)` | `var(--portal-surface-elevated)` | Model picker, filter, provider, effort, and help floating menus: opaque #202033 on dark, elevated white on light. |
+| `--portal-surface-elevated` | `var(--portal-raw-elevated-dark)` | `var(--portal-raw-elevated-light)` | Menus, popovers, dialogs, drawers, toasts: the solid floating fill (#151317 on dark, #FAF6EE on light). Solid, never see-through (LB-08). |
+| `--portal-surface-floating` | `var(--portal-raw-floating-dark)` | `var(--portal-surface-elevated)` | Model picker, filter, provider, effort, and help floating menus: opaque #201c20 on dark, elevated white on light. |
 | `--portal-surface-card` | `color-mix( in srgb, var(--portal-raw-pure-white) 7%, color-mix(in srgb, var(--portal-raw-black) 55%, color-mix(in srgb, var(--portal-surface-tint) 20%, transparent)) )` | `color-mix(in srgb, var(--portal-raw-black) 5%, transparent)` | Cards of grouped rows (1036:7576, 18563:9589): HADESK-861 "After B" lifts them off the page as content groups — white .07 / black .55 / blue .20, no outer rim. |
 | `--portal-settings-card` | `var(--portal-surface-card)` | `color-mix(in srgb, var(--portal-raw-black) 5%, transparent)` | Global Settings' and Connections' cards share that lifted fill (18563:9589); their dividers light/10 and section heads at .8 ink. |
 | `--portal-settings-divider` | `var(--portal-raw-ink-10)` | ″ |  |

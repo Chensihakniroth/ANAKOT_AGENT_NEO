@@ -247,20 +247,20 @@
   :root {
     color-scheme: light;
 
-    --theme-foreground: #17171a;
-    --theme-primary: #0053fd;
-    --theme-secondary: color-mix(in srgb, #0053fd 7%, #ffffff);
-    --theme-accent-soft: color-mix(in srgb, #0053fd 10%, #ffffff);
-    --theme-midground: #0053fd;
-    --theme-warm: #cf806d;
-    --theme-background-seed: #f8faff;
-    --theme-sidebar-seed: #f3f7ff;
-    --theme-card-seed: #ffffff;
-    --theme-elevated-seed: #ffffff;
-    --theme-bubble-seed: color-mix(in srgb, #0053fd 6%, #ffffff);
-    --theme-neutral-chrome: #f3f3f3;
-    --theme-neutral-sidebar: #f3f3f3;
-    --theme-neutral-card: #fcfcfc;
+    --theme-foreground: #17130f;
+    --theme-primary: #8f1016;
+    --theme-secondary: color-mix(in srgb, #8f1016 7%, #f4efe6);
+    --theme-accent-soft: color-mix(in srgb, #8f1016 10%, #f4efe6);
+    --theme-midground: #8f1016;
+    --theme-warm: #b5121b;
+    --theme-background-seed: #f4efe6;
+    --theme-sidebar-seed: #efe8dc;
+    --theme-card-seed: #faf6ee;
+    --theme-elevated-seed: #faf6ee;
+    --theme-bubble-seed: color-mix(in srgb, #b5121b 6%, #f4efe6);
+    --theme-neutral-chrome: #efe9df;
+    --theme-neutral-sidebar: #ece5d9;
+    --theme-neutral-card: #f7f1e7;
     --theme-mix-chrome: 92%;
     --theme-mix-sidebar: 100%;
     --theme-mix-card: 22%;
@@ -657,9 +657,9 @@
     --theme-mix-card: 38%;
     --theme-mix-elevated: 46%;
     --theme-mix-bubble: 46%;
-    --theme-neutral-chrome: #0d0d0e;
-    --theme-neutral-sidebar: #0a0a0b;
-    --theme-neutral-card: #161618;
+    --theme-neutral-chrome: #0f0e10;
+    --theme-neutral-sidebar: #0c0b0d;
+    --theme-neutral-card: #161418;
 
     /* Dark-only accent palette overrides. */
     --ui-red: #e75e78;
@@ -2191,8 +2191,8 @@ body.guest-pointer-lock :is(webview, iframe) {
 }
 
 /* The Brand of Sacrifice — the Berserk mark every installer screen opens with —
-   in the brand blue on every theme: it is a mark, not text, and its colour
-   fringes are tuned to that blue. Drawn by assets/brand-sacrifice.svg as a
+   in the brand blood red on every theme: it is a mark, not text, and its colour
+   fringes are tuned to that red. Drawn by assets/brand-sacrifice.svg as a
    luminance mask on the same 15 × 34 grid as the composer's BrandRune, upright.
    It stands 9rem tall, less in a short window. boot-failure.ts restates the mark
    inline, for when this stylesheet never loaded. */
@@ -2200,7 +2200,7 @@ body.guest-pointer-lock :is(webview, iframe) {
   position: relative;
   /* The fringes dodge against the mark alone, never the surface behind it. */
   isolation: isolate;
-  color: #0000f2;
+  color: #b5121b;
   height: min(9rem, 24vh);
   aspect-ratio: 15 / 34;
   margin-inline: auto;
@@ -2224,12 +2224,12 @@ body.guest-pointer-lock :is(webview, iframe) {
 }
 
 .brand-sacrifice > :nth-child(2) {
-  background: #79f200;
+  background: #ffb055;
   translate: calc(1.7% + var(--brand-pull-x, 0px)) calc(2.8% + var(--brand-pull-y, 0px));
 }
 
 .brand-sacrifice > :nth-child(3) {
-  background: #f20000;
+  background: #7a0d12;
   translate: calc(-1.7% - var(--brand-pull-x, 0px)) calc(-2.8% - var(--brand-pull-y, 0px));
 }
 

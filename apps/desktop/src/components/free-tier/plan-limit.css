@@ -1,9 +1,9 @@
-/* Nous plan blue stays vivid on the CTA; lift the icon/link ink on dark surfaces. */
+/* Brand blood stays vivid on the CTA; lift the icon/link ink on dark surfaces. */
 .free-plan-limit-card,
 .free-plan-limit-strip {
-  --plan-blue: #0000f2;
+  --plan-blue: #b5121b;
   --plan-accent: var(--plan-blue);
-  --plan-ink: #000d53;
+  --plan-ink: #3f0a0d;
 }
 
 :root.dark :is(.free-plan-limit-card, .free-plan-limit-strip) {

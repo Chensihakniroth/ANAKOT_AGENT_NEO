@@ -68,11 +68,11 @@ const closePage = (heading: string) =>
   <title>${heading} · Anakot</title>
   <style>
     ${callbackFonts}
-    body { margin: 0; background: #f2f2f2; color: #0000f2; font: 16px/1.5 "Mona Sans", system-ui, sans-serif; }
+    body { margin: 0; background: #f4efe6; color: #8f1016; font: 16px/1.5 "Mona Sans", system-ui, sans-serif; }
     main { display: grid; place-content: center; min-height: 100svh; box-sizing: border-box; padding: 24px; text-align: center; }
     h1 { margin: 0; font: 300 36px/1.1 Oswald, sans-serif; letter-spacing: -.04em; text-wrap: balance; }
     p { margin: 16px 0 0; text-wrap: balance; }
-    @media (prefers-color-scheme: dark) { body { background: #0000f2; color: #f2f2f2; } }
+    @media (prefers-color-scheme: dark) { body { background: #0c0b0d; color: #e9e4d8; } }
   </style>
 </head>
 <body>

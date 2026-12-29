@@ -60,7 +60,7 @@ function brandMark(): Element {
   mark.setAttribute('viewBox', '0 0 15 34')
   Object.assign(mark.style, {
     aspectRatio: '15 / 34',
-    color: '#0000f2',
+    color: '#b5121b',
     fill: 'currentColor',
     flexShrink: '0',
     height: 'min(9rem, 24vh)',

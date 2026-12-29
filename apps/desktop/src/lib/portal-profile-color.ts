@@ -19,13 +19,13 @@ export interface PortalAgentSwatch {
 
 const MASKS: readonly { at: number; swatch: PortalAgentSwatch }[] = [
   {
-    at: 240,
+    at: 357,
     swatch: {
-      hue: '#0000f2',
+      hue: '#b5121b',
       id: 'blue',
-      label: 'Blue',
-      solid: '#0000f2',
-      token: 'var(--portal-orb-mask-blue, #0000f2)'
+      label: 'Blood',
+      solid: '#b5121b',
+      token: 'var(--portal-orb-mask-blue, #b5121b)'
     }
   },
   {
@@ -100,7 +100,7 @@ const MASKS: readonly { at: number; swatch: PortalAgentSwatch }[] = [
   }
 ]
 
-/** The default agent, and any colour without a readable hue: the brand blue mask. */
+/** The default agent, and any colour without a readable hue: the brand blood mask. */
 const BRAND = MASKS[0]!.swatch
 
 /** All eight Figma theme color masks in Figma's exact order (17032:1351). */

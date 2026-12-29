@@ -4,8 +4,8 @@ import { portalAgentSwatch } from './portal-profile-color'
 
 describe('portalAgentSwatch', () => {
   it('draws the default agent and unreadable colours in the brand blue mask', () => {
-    expect(portalAgentSwatch(null)).toMatchObject({ hue: '#0000f2', id: 'blue', solid: '#0000f2' })
-    expect(portalAgentSwatch('var(--accent)')).toMatchObject({ hue: '#0000f2', id: 'blue', solid: '#0000f2' })
+    expect(portalAgentSwatch(null)).toMatchObject({ hue: '#b5121b', id: 'blue', solid: '#b5121b' })
+    expect(portalAgentSwatch('var(--accent)')).toMatchObject({ hue: '#b5121b', id: 'blue', solid: '#b5121b' })
     expect(portalAgentSwatch('#808080').id).toBe('blue')
   })
 

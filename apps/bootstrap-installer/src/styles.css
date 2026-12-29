@@ -52,75 +52,65 @@
 }
 
 /*
- * Dark appearance — EVA-01 seeds.
+ * Appearance — Black Swordsman seeds.
  *
- * The imported desktop :root.dark only flips the per-mode mix knobs + neutral
- * chrome; the seed COLORS are normally painted at runtime by the desktop's
- * applyTheme(). The installer has no theme runtime, so it supplies them here.
- *
- * These are deliberately NOT nousTheme.darkColors (the desktop ships the Nous
- * blue). Anakot Setup ships the Evangelion Unit-01 scheme instead: purple armor
- * with a neon-green accent. Palette: purple2 #523874 (deep armor), purple1
- * #711f8c (armor), green0 #33ff00 (neon), black0 #1f1d1c (joints). Every tier
- * between those is a color-mix step of the sourced colors, never a new hex. The
- * whole --ui-* / --dt-* chain in the imported stylesheet derives from these
- * seeds, so flipping them re-skins the app; we only additionally override the
- * few tokens applyTheme() sets inline that DON'T derive from a seed
- * (primary-foreground, destructive). Unlayered on purpose so it wins over the
- * imported @layer base :root light seeds.
+ * The imported desktop :root only flips the per-mode mix knobs + neutral chrome; the seed COLORS
+ * are normally painted at runtime by the desktop's applyTheme(). The installer has no theme
+ * runtime, so it supplies them here, in the same palette as the desktop's Portal skin: black-armour
+ * field, bone-white ink, blood-red action colour. Every tint between those is a color-mix step of
+ * the sourced colors, never a new hex. The whole --ui-* / --dt-* chain in the imported stylesheet
+ * derives from these seeds, so flipping them re-skins the installer; we only additionally override
+ * the few tokens applyTheme() sets inline that DON'T derive from a seed (primary-foreground,
+ * destructive). Unlayered on purpose so it wins over the imported @layer base :root light seeds.
  */
 
-/* Light appearance — EVA-01 armor, lit.
+/* Light appearance — bone parchment.
  *
- * The imported desktop :root carries upstream's white + Nous-blue seeds, so on a
- * light-mode Windows the installer would show someone else's product. These are
- * the same armor palette in its light end: pale lavender surfaces, deep purple
- * ink, EVA purple as the action colour, and the neon darkened to #1f7000 where
- * #33ff00 cannot clear AA on a pale surface. Unlayered, so they win. */
+ * The imported desktop :root carries the fallback seeds; the installer paints its own so the
+ * setup window matches the app in both Windows appearances. Pale bone surfaces, warm near-black
+ * ink, deep blood red as the action colour. Unlayered, so they win. */
 :root {
   color-scheme: light;
 
-  --theme-foreground: #241533;
-  --theme-primary: #711f8c;
-  --theme-secondary: #e9dff2;
-  --theme-accent-soft: #efe3f6;
-  --theme-midground: #1f7000;
-  --theme-warm: #711f8c;
-  --theme-background-seed: #f5eef8;
-  --theme-sidebar-seed: #ece1f4;
-  --theme-card-seed: #fbf7fd;
-  --theme-elevated-seed: #fbf7fd;
-  --theme-bubble-seed: #e2d2ee;
+  --theme-foreground: #17130f;
+  --theme-primary: #8f1016;
+  --theme-secondary: #e6ded1;
+  --theme-accent-soft: #eee7db;
+  --theme-midground: #8f1016;
+  --theme-warm: #b5121b;
+  --theme-background-seed: #f4efe6;
+  --theme-sidebar-seed: #efe8dc;
+  --theme-card-seed: #faf6ee;
+  --theme-elevated-seed: #faf6ee;
+  --theme-bubble-seed: #e9e1d4;
 
-  --dt-primary-foreground: #fdf7ff;
-  --dt-destructive: #b3352c;
-  --dt-destructive-foreground: #fff5f5;
+  --dt-primary-foreground: #fdf8f0;
+  --dt-destructive: #8f1016;
+  --dt-destructive-foreground: #fff5f0;
 }
 
-/* Dark appearance — EVA-01 seeds (the values the desktop's applyTheme() paints). */
+/* Dark appearance — the black armour. */
 :root.dark {
   color-scheme: dark;
 
-  --theme-foreground: #ffe6cb;
-  --theme-primary: #ffe6cb;
-  --theme-secondary: #711f8c;
-  --theme-accent-soft: #711f8c;
-  --theme-midground: #33ff00;
-  --theme-warm: #ffe6cb;
-  --theme-background-seed: #523874;
-  --theme-sidebar-seed: color-mix(in srgb, #523874 88%, #1f1d1c);
-  --theme-card-seed: color-mix(in srgb, #523874 80%, #711f8c);
-  --theme-elevated-seed: color-mix(in srgb, #523874 68%, #711f8c);
-  --theme-bubble-seed: color-mix(in srgb, #523874 72%, #711f8c);
+  --theme-foreground: #e9e4d8;
+  --theme-primary: #b5121b;
+  --theme-secondary: #241e21;
+  --theme-accent-soft: #2a2327;
+  --theme-midground: #ff8f8a;
+  --theme-warm: #b5121b;
+  --theme-background-seed: #0c0b0d;
+  --theme-sidebar-seed: color-mix(in srgb, #0c0b0d 86%, #241e21);
+  --theme-card-seed: #141216;
+  --theme-elevated-seed: #1b181b;
+  --theme-bubble-seed: #191619;
 
   /* Non-derived shadcn tokens applyTheme() paints inline. */
-  --dt-primary-foreground: #523874;
-  --dt-destructive: #c0473a;
-  --dt-destructive-foreground: #fef2f2;
+  --dt-primary-foreground: #f6efe2;
+  --dt-destructive: #8f1016;
+  --dt-destructive-foreground: #fbf1ec;
 
-  /* The tertiary text ramp is 54% of --ui-base in the imported sheet, tuned
-     against the darker Nous blue. On EVA-01's lighter purple it composites to
-     4.1:1 against the canvas — under AA for body text — so the installer raises
-     the ramp to 66% (~5.3:1). Primary (94%) and secondary (74%) already pass. */
+  /* The tertiary text ramp is 54% of --ui-base in the imported sheet. On the near-black field
+     54% already clears AA; the installer keeps 66% so the dimmest labels stay comfortable. */
   --ui-text-tertiary: color-mix(in srgb, var(--ui-base) 66%, transparent);
 }

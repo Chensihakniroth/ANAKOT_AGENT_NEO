@@ -5,9 +5,9 @@ import sandboxArt from '@/assets/tiers/feature-sandbox.webp'
 import { cn } from '@/lib/utils'
 
 // Reproduces the portal's tier-card hero treatment at thumbnail size: each webp sits
-// over a solid Nous-blue well and blends into it. This blue well is the ONLY place
-// Nous blue appears in the billing page — everything else stays on the app's own tokens.
-const NOUS_BLUE = '#0000f2'
+// over a solid blood-red well and blends into it. This well is the ONLY place
+// brand blood appears in the billing page — everything else stays on the app's own tokens.
+const BRAND_BLOOD = '#b5121b'
 
 const BLEND_CLASS = {
   lighten: 'mix-blend-lighten',
@@ -57,7 +57,7 @@ export function TierArt({ className, name, size = 40 }: { className?: string; na
   return (
     <div
       className={cn('relative shrink-0 overflow-hidden rounded-md', className)}
-      style={{ background: NOUS_BLUE, height: size, width: size }}
+      style={{ background: BRAND_BLOOD, height: size, width: size }}
     >
       <img
         alt=""

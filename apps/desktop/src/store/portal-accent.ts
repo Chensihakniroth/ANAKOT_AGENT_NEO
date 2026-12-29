@@ -59,8 +59,8 @@ export function installPortalAccentAttribute(root: HTMLElement = document.docume
       root.style.setProperty('--portal-custom-fill', accent)
       root.style.setProperty('--portal-custom-on', readableOn(accent))
       // Selected controls use brand text over the accent tints in tokens/raw.css.
-      const lightSelection = mix('#f2f2f2', accent, 0.12)
-      const darkSelection = mix('#0b0b24', accent, 0.25)
+      const lightSelection = mix('#f4efe6', accent, 0.12)
+      const darkSelection = mix('#0c0b0d', accent, 0.25)
       root.style.setProperty('--portal-custom-light', ensureContrast(accent, lightSelection, 5, 0.05))
       root.style.setProperty('--portal-custom-dark', ensureContrast(accent, darkSelection, 5, 0.05))
       return
