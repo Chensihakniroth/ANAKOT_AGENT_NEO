@@ -799,11 +799,14 @@
 
 /* The open status drawer's last row ends where composer-fade begins, so the working-tree
    hairline sat right on the composer bar and the primary circle touched the rule. Give the
-   bar air under the hairline — one compact step, not the tight 8px that still read as touching. */
+   bar air under the hairline — one compact step, not the tight 8px that still read as touching.
+   Only while the drawer actually holds a row: outside a local git repo the coding row renders
+   nothing, and an open-but-empty drawer left a 12px dead band above the bar (the card read
+   66px instead of 54px on a chat with no project). */
 :root[data-shell='portal']
   [data-portal-composer]
   [data-slot='composer-surface']
-  > .status-drawer:not([data-collapsed])
+  > .status-drawer:not([data-collapsed]):has(.coding-status-bar)
   + [data-slot='composer-fade'] {
   padding-block-start: var(--portal-space-compact);
 }
