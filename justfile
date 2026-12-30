@@ -41,6 +41,20 @@ electron-runtime:
 desktop-rig *args:
     scripts/anakot-python -m scripts.desktop_rig "$@"
 
+# Preview the updater's shim window with no update running (`just update-ui 40` for a 40s hold;
+# `ANAKOT_SELFTEST_FAIL=1 just update-ui` for the error state)
+[group('desktop')]
+[windows]
+update-ui hold="25":
+    ANAKOT_SELFTEST_HOLD_SECONDS={{hold}} powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/desktop-update/windows.ps1 -SelfTestUi
+
+# Preview the updater's shim window with no update running (`just update-ui 40` for a 40s hold;
+# `ANAKOT_SELFTEST_FAIL=1 just update-ui` for the error state)
+[group('desktop')]
+[unix]
+update-ui hold="25":
+    ANAKOT_SELFTEST_HOLD_SECONDS={{hold}} bash scripts/desktop-update/posix.sh --self-test-ui
+
 # Run every blocking lint check CI runs (`just check --only health`)
 [group('check')]
 [positional-arguments]
