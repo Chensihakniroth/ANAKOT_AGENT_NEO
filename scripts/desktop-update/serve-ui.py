@@ -22,6 +22,7 @@ import time
 html_path, status_path = sys.argv[1], sys.argv[2]
 started_at = float(sys.argv[3]) if len(sys.argv) > 3 else time.time()
 owner_pid = int(sys.argv[4]) if len(sys.argv) > 4 else 0
+log_path = sys.argv[5] if len(sys.argv) > 5 else ""
 with open(html_path, "rb") as f:
     HTML = f.read()
 
@@ -52,6 +53,17 @@ def progress_body():
     return json.dumps(state).encode("utf-8")
 
 
+def log_tail_body():
+    """Last 200 lines of the hand-off log, for the page's details disclosure."""
+    try:
+        with open(log_path, "rb") as f:
+            text = f.read().decode("utf-8", "replace")
+    except Exception:
+        return b""
+
+    return "\n".join(text.splitlines()[-200:]).encode("utf-8")
+
+
 class Handler(http.server.BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
@@ -60,6 +72,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path.startswith("/progress"):
             body = progress_body()
             ctype = "application/json; charset=utf-8"
+        elif self.path == "/log" and log_path:
+            body = log_tail_body()
+            ctype = "text/plain; charset=utf-8"
         elif self.path == "/":
             body, ctype = HTML, "text/html; charset=utf-8"
         else:

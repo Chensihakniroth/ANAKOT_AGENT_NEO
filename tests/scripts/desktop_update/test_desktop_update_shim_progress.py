@@ -14,6 +14,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from urllib.error import HTTPError
 from urllib.request import urlopen
 
 import pytest
@@ -108,6 +109,59 @@ def test_unreadable_status_still_serves_a_running_state(progress):
 
     assert served["status"] == "running"
     assert served["elapsed_seconds"] >= 0
+
+
+def _serve(tmp_path, log_path=None):
+    """Start the real loopback server; return (port, process)."""
+    status = tmp_path / "anakot-update-status"
+    status.write_text(json.dumps({"status": "running", "message": ""}))
+    argv = [
+        sys.executable,
+        str(SHIM_DIR / "serve-ui.py"),
+        str(SHIM_DIR / "ui.html"),
+        str(status),
+        str(time.time()),
+        "0",
+    ]
+    if log_path is not None:
+        argv.append(str(log_path))
+    proc = subprocess.Popen(argv, stdout=subprocess.PIPE, text=True)
+    return int(proc.stdout.readline().strip()), proc
+
+
+def test_log_route_serves_the_tail_of_the_hand_off_log(tmp_path):
+    """The page's details row polls GET /log; it must carry the orchestrator's
+    own lines, tail-bounded so a 200KB hand-off log does not land in the window."""
+    log = tmp_path / "hand-off.log"
+    log.write_text("\n".join(f"line {i}" for i in range(1, 301)) + "\n", encoding="utf-8")
+    port, proc = _serve(tmp_path, log)
+    try:
+        with urlopen(f"http://127.0.0.1:{port}/log", timeout=5) as r:
+            body = r.read().decode("utf-8")
+            ctype = r.headers.get("Content-Type", "")
+    finally:
+        proc.kill()
+        proc.wait(timeout=5)
+
+    lines = body.splitlines()
+    assert ctype.startswith("text/plain")
+    assert len(lines) == 200
+    assert lines[0] == "line 101"
+    assert lines[-1] == "line 300"
+
+
+def test_log_route_is_absent_without_a_log_path(tmp_path):
+    """An older orchestrator hands serve-ui.py no log path: /log stays a 404
+    so the page keeps the details control hidden."""
+    port, proc = _serve(tmp_path)
+    try:
+        with pytest.raises(HTTPError) as caught:
+            urlopen(f"http://127.0.0.1:{port}/log", timeout=5)
+    finally:
+        proc.kill()
+        proc.wait(timeout=5)
+
+    assert caught.value.code == 404
 
 
 # ── posix.sh: the stages it publishes at its own gates ─────────────────────
