@@ -67,6 +67,9 @@ COMPAT_ONLY: dict[str, str] = {
 # External-plugin adapter bridges that legitimately hand a compat object to outside plugins.
 COMPAT_ONLY_ALLOWED_SITES: frozenset[tuple[str, str]] = frozenset({
     ("agent/compaction/conversation_compression_rotation.py", "anakot_state"),
+    # Registers the Hermes-era `hermes_state` module name as this compat module object, so a legacy
+    # plugin's dashboard API resolves it without editing the install.
+    ("anakot_cli/plugin_legacy_compat.py", "anakot_state"),
 })
 CALLERS_EXEMPT = (
     "tests/",
