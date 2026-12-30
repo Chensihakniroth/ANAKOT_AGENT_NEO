@@ -60,7 +60,7 @@ it('marks every non-Portal skin, both modes, and clears it when Portal returns',
 it('follows a highlight preview and restores the committed skin on clear', () => {
   mount()
 
-  act(() => seen?.previewTheme('nous', 'dark'))
+  act(() => seen?.previewTheme('noir', 'dark'))
   expect(window.document.documentElement.dataset.customSkin).toBe('')
 
   act(() => seen?.clearThemePreview())

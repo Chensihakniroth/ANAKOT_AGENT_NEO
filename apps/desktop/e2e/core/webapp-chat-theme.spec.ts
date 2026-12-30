@@ -67,9 +67,9 @@ for agent, title, reply in [('home', 'Garden plan', 'The herb bed is ready.'), (
       window.location.hash = '#/settings?tab=config:appearance'
     })
     await expect(page.getByText(/Saved for home —/)).toBeVisible()
-    await page.getByRole('button', { name: /^Ember\b/ }).click()
+    await page.getByRole('button', { name: /^Everforest\b/ }).click()
     await page.getByRole('group', { name: 'Color mode' }).getByText('Light', { exact: true }).click()
-    await expectAppearance('ember', 'light')
+    await expectAppearance('everforest', 'light')
     await page.evaluate(hash => {
       window.location.hash = hash
     }, chatHash)
@@ -78,6 +78,6 @@ for agent, title, reply in [('home', 'Garden plan', 'The herb bed is ready.'), (
     await openChat('Meeting plan', 'The meeting starts at noon.')
     await expectAppearance('catppuccin', 'light')
     await openChat('Garden plan', 'The herb bed is ready.')
-    await expectAppearance('ember', 'light')
+    await expectAppearance('everforest', 'light')
   })
 })

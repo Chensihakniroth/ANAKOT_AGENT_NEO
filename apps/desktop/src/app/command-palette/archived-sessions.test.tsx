@@ -24,7 +24,7 @@ vi.mock('@/themes/context', () => ({
     resolvedMode: 'dark',
     setMode: vi.fn(),
     setTheme: vi.fn(),
-    themeName: 'nous'
+    themeName: 'eva'
   })
 }))
 vi.mock('../settings/use-settings-search', () => ({

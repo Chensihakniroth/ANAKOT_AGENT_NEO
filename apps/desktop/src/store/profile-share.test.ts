@@ -52,14 +52,14 @@ afterEach(() => {
 
 describe('buildDesktopOverlay', () => {
   it('snapshots skin, mode, rail color, and the layout tree for the profile', () => {
-    skinPref.assign('glam', 'mono')
+    skinPref.assign('glam', 'everforest')
     modePref.assign('glam', 'dark')
     setProfileColor('glam', '#e91e63')
 
     const overlay = buildDesktopOverlay('glam')
 
     expect(overlay.version).toBe(1)
-    expect(overlay.skin).toBe('mono')
+    expect(overlay.skin).toBe('everforest')
     expect(overlay.mode).toBe('dark')
     expect(overlay.profileColor).toBe('#e91e63')
     // Built-in skin → no bundled theme definitions.
@@ -147,7 +147,7 @@ describe('runExportProfileFlow', () => {
   it('streams the archive download with desktop.json overlay in the browser Webapp', async () => {
     const { runExportProfileFlow } = await import('./profile-share')
     const { $notifications } = await import('./notifications')
-    skinPref.assign('glam', 'mono')
+    skinPref.assign('glam', 'everforest')
 
     await withBrowserWebapp(
       async () =>
@@ -172,7 +172,7 @@ describe('runExportProfileFlow', () => {
         expect(headers.get('X-Hermes-Session-Token')).toBe('served-token')
         const sentBody = JSON.parse(String(init.body)) as { extra_files?: Record<string, string> }
         const overlay = JSON.parse(sentBody.extra_files?.['desktop.json'] ?? '{}') as ProfileDesktopOverlay
-        expect(overlay.skin).toBe('mono')
+        expect(overlay.skin).toBe('everforest')
         expect(createObjectUrl).toHaveBeenCalledTimes(1)
         expect(clickSpy).toHaveBeenCalledTimes(1)
         expect($notifications.get().at(-1)?.kind).toBe('success')
@@ -311,7 +311,7 @@ describe('importProfileBundle', () => {
 
 describe('exportProfileBundle', () => {
   it('stages desktop.json into the archive through extra_files', async () => {
-    skinPref.assign('glam', 'mono')
+    skinPref.assign('glam', 'everforest')
 
     const archive = await exportProfileBundle('glam', '/tmp/glam.tar.gz')
 
@@ -319,7 +319,7 @@ describe('exportProfileBundle', () => {
     const call = vi.mocked(exportProfileArchive).mock.calls[0]
     expect(call[0]).toBe('glam')
     const overlay = JSON.parse(call[1]?.extraFiles?.['desktop.json'] ?? '{}') as ProfileDesktopOverlay
-    expect(overlay.skin).toBe('mono')
+    expect(overlay.skin).toBe('everforest')
     expect(call[1]?.output).toBe('/tmp/glam.tar.gz')
   })
 })

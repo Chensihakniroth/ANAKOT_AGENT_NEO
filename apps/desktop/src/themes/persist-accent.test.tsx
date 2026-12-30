@@ -7,11 +7,11 @@ import { $shellChoice } from '@/store/shell-variant'
 import { $accentOverride, setAccentOverride } from './accent-override'
 import { skinPref, ThemeProvider, useTheme } from './context'
 import { persistAccent } from './persist-accent'
-import { DEFAULT_SKIN_NAME, nousTheme } from './presets'
+import { DEFAULT_SKIN_NAME, evaTheme } from './presets'
 import type { DesktopTheme } from './types'
 import { $userThemes, installUserTheme, resolveTheme } from './user-themes'
 
-// These cases pin the CLASSIC shell's default skin (Nous); the redesign's own
+// These cases pin the CLASSIC shell's default skin (EVA-01); the redesign's own
 // default (Portal) is covered in shell-default-skin.test.tsx.
 beforeEach(() => $shellChoice.set(false))
 afterEach(() => $shellChoice.set(null))
@@ -36,7 +36,7 @@ afterEach(() => {
 })
 
 describe('persistAccent', () => {
-  it('saves an accent as the profile theme and returns to Nous on null', () => {
+  it('saves an accent as the profile theme and returns to the default skin on null', () => {
     render(
       <ThemeProvider>
         <ThemeProbe />
@@ -63,12 +63,12 @@ describe('persistAccent', () => {
 
   it('retints the active theme, keeping its own colours and CSS, exactly as the preview painted it', () => {
     const ember: DesktopTheme = {
-      ...nousTheme,
+      ...evaTheme,
       name: 'my-campfire',
       label: 'My campfire',
       description: 'A custom skin',
-      colors: { ...nousTheme.colors, background: '#fff4e8', foreground: '#2b1a0e', card: '#fffaf3', border: '#e8cfb5' },
-      darkColors: { ...nousTheme.darkColors!, background: '#1c120b', foreground: '#f5e6d6', card: '#24170e' },
+      colors: { ...evaTheme.colors, background: '#fff4e8', foreground: '#2b1a0e', card: '#fffaf3', border: '#e8cfb5' },
+      darkColors: { ...evaTheme.darkColors!, background: '#1c120b', foreground: '#f5e6d6', card: '#24170e' },
       customCSS: '.campfire-only { letter-spacing: 0.02em; }'
     }
 

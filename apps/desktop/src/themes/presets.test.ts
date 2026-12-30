@@ -6,8 +6,7 @@ import {
   BUILTIN_THEMES,
   DEFAULT_SKIN_NAME,
   DEFAULT_TYPOGRAPHY,
-  evaTheme,
-  nousTheme
+  evaTheme
 } from './presets'
 
 // #40364: none of the UI text/mono fonts carry emoji glyphs, so every font
@@ -41,7 +40,7 @@ describe('theme typography Latin Extended fallback (#61392)', () => {
       theme =>
         [
           `${theme.name}.effectiveFontMono`,
-          theme.typography?.fontMono ?? nousTheme.typography?.fontMono ?? DEFAULT_TYPOGRAPHY.fontMono
+          theme.typography?.fontMono ?? DEFAULT_TYPOGRAPHY.fontMono
         ] as [string, string]
     )
   ]

@@ -2171,12 +2171,9 @@ display:
   # Built-in skins:
   #   default        — Classic Anakot gold/kawaii
   #   ares           — Crimson/bronze war-god theme with spinner wings
-  #   mono           — Clean grayscale monochrome
-  #   slate          — Cool blue developer-focused
   #   daylight       — Bright light-mode theme
   #   warm-lightmode — Warm paper-tone light-mode theme
   #   poseidon       — Sea-green/teal Olympian theme
-  #   sisyphus       — Earthy stone-and-moss theme
   #   charizard      — Fiery orange dragon theme
   #
   # Custom skins: drop a YAML file in ~/.anakot/skins/<name>.yaml

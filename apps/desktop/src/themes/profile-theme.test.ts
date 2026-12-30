@@ -6,7 +6,7 @@ import { $shellChoice } from '@/store/shell-variant'
 import { modePref, skinPref } from './context'
 import { DEFAULT_SKIN_NAME } from './presets'
 
-// These cases pin the CLASSIC shell's default skin (Nous); the redesign's own
+// These cases pin the CLASSIC shell's default skin (EVA-01); the redesign's own
 // default (Portal) is covered in shell-default-skin.test.tsx.
 beforeEach(() => $shellChoice.set(false))
 afterEach(() => $shellChoice.set(null))
@@ -22,7 +22,7 @@ const cases = [
     name: 'skin',
     pref: skinPref as unknown as Pref,
     fallback: DEFAULT_SKIN_NAME,
-    a: 'ember',
+    a: 'noir',
     b: 'catppuccin',
     junk: 'nope'
   },

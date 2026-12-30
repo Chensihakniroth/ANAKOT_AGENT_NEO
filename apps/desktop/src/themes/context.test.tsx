@@ -6,7 +6,7 @@ import { $shellChoice } from '@/store/shell-variant'
 import { $backendThemes, __resetBackendSkinSync, ingestBackendSkin } from './backend-sync'
 import { readableInk } from './color'
 import { skinPref, ThemeProvider, useTheme } from './context'
-import { everforestTheme, midnightTheme } from './presets'
+import { evaTheme, everforestTheme } from './presets'
 import type { DesktopTheme } from './types'
 import { installUserTheme } from './user-themes'
 
@@ -264,10 +264,10 @@ describe('ThemeProvider highlight preview', () => {
     renderProbe()
 
     act(() => ctx.previewTheme('everforest', 'dark'))
-    act(() => ctx.setTheme('mono'))
+    act(() => ctx.setTheme('noir'))
 
-    expect(ctx.themeName).toBe('mono')
-    expect(skinPref.resolve('default')).toBe('mono')
+    expect(ctx.themeName).toBe('noir')
+    expect(skinPref.resolve('default')).toBe('noir')
     expect(cssVar('--theme-foreground')).not.toBe(everforestTheme.darkColors!.foreground)
   })
 
@@ -337,7 +337,7 @@ describe('ThemeProvider customCSS injection', () => {
     act(() =>
       ingestBackendSkin(
         {
-          name: 'mono',
+          name: 'everforest',
           colors: { background: '#ff00ff', ui_text: '#00ff00' },
           customCSS: '.status-bar { background: black; }'
         },
@@ -349,8 +349,8 @@ describe('ThemeProvider customCSS injection', () => {
     expect(customStyleEl()?.textContent).toBe('.status-bar { background: black; }')
     // …but the palette policy still holds: the backend theme is never
     // registered under a built-in name, so the painted background is the
-    // desktop's built-in mono, not the user YAML's #ff00ff.
-    expect($backendThemes.get().mono).toBeUndefined()
+    // desktop's built-in everforest, not the user YAML's #ff00ff.
+    expect($backendThemes.get().everforest).toBeUndefined()
     expect(cssVar('--theme-background-seed')).not.toBe('#ff00ff')
   })
 
@@ -379,10 +379,10 @@ describe('ThemeProvider theme typography (#41766)', () => {
     cleanup()
   })
 
-  // The merged typography is DEFAULT ← nous ← theme, so a user theme that sets
+  // The merged typography is DEFAULT ← theme, so a user theme that sets
   // only the new knobs still inherits the font stacks.
   const bigTypeTheme: DesktopTheme = {
-    ...midnightTheme,
+    ...evaTheme,
     name: 'bigtype',
     label: 'Big Type',
     description: 'Test theme with typography overrides',
@@ -421,7 +421,7 @@ describe('ThemeProvider theme typography (#41766)', () => {
 
     // Built-ins carry no size/leading/tracking opinion — the inline values must
     // go away so :root's own declarations apply again.
-    act(() => ctx!.setTheme('mono'))
+    act(() => ctx!.setTheme('eva'))
 
     expect(cssVar('--dt-base-size')).toBe('')
     expect(cssVar('--dt-line-height')).toBe('')
@@ -445,14 +445,14 @@ describe('ThemeProvider boot-failure palette', () => {
 
   it.each([true, false])('persists the resolved colours with explicit midground tokens: %s', explicit => {
     const colors = {
-      ...midnightTheme.colors,
+      ...evaTheme.colors,
       foreground: '#123456',
       ring: '#eeeeee',
       midground: explicit ? '#234567' : undefined,
       midgroundForeground: explicit ? '#fedcba' : undefined
     }
 
-    installUserTheme({ ...midnightTheme, name: 'boot-palette', colors, darkColors: colors })
+    installUserTheme({ ...evaTheme, name: 'boot-palette', colors, darkColors: colors })
     let ctx: ReturnType<typeof useTheme>
     render(
       <ThemeProvider>
@@ -475,8 +475,8 @@ describe('ThemeProvider boot-failure palette', () => {
 
   it('stores no snapshot for a theme whose accent is a var() the notice could not resolve', () => {
     window.localStorage.setItem('anakot-boot-palette', '{"stale":true}')
-    const colors = { ...midnightTheme.colors, midground: 'var(--theme-primary)', midgroundForeground: '#161616' }
-    installUserTheme({ ...midnightTheme, name: 'boot-palette-var', colors, darkColors: colors })
+    const colors = { ...evaTheme.colors, midground: 'var(--theme-primary)', midgroundForeground: '#161616' }
+    installUserTheme({ ...evaTheme, name: 'boot-palette-var', colors, darkColors: colors })
     let ctx: ReturnType<typeof useTheme>
     render(
       <ThemeProvider>

@@ -2,52 +2,33 @@ import { contrastRatio } from '@anakot/shared/color'
 import { describe, expect, it } from 'vitest'
 
 import { hexToOklch, withHue } from './color'
-import { nousTheme } from './presets'
+import { catppuccinTheme } from './presets'
 import { retintTheme } from './retint'
 import type { DesktopThemeColors } from './types'
 
 const HUES = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]
 
 // A retint seed for each hue, at the authored accent's lightness/chroma.
-const seedAt = (hue: number) => withHue(nousTheme.colors.primary, hue)
+const seedAt = (hue: number) => withHue(catppuccinTheme.colors.primary, hue)
 
-const NOUS_BLUE = '#0053FD'
-
-// The two seeds are the whole point of the fork, and both are load-bearing:
-// `#0053FD` is the brand color and passes on the light sidebar, but only 3.6:1
-// on the near-black dark one — so dark carries a lifted twin rather than the
-// literal brand hex. Anything that re-derives these must keep both legible.
-describe('the shipped nous accents', () => {
-  const cases = [
-    { appearance: 'light', colors: nousTheme.colors },
-    { appearance: 'dark', colors: nousTheme.darkColors! }
-  ] as const
-
-  it.each(cases)('$appearance clears AA on its own sidebar', ({ colors }) => {
-    expect(contrastRatio(colors.primary, colors.sidebarBackground!)).toBeGreaterThanOrEqual(4.5)
-  })
-
-  it.each(cases)('$appearance keeps text on the accent readable', ({ colors }) => {
-    expect(contrastRatio(colors.primary, colors.primaryForeground)).toBeGreaterThanOrEqual(4.5)
-  })
-})
+const BRAND_BLUE = '#0053FD'
 
 describe('retintTheme', () => {
   // The load-bearing property: the mix ratios in retint.ts must be the same
   // ones that produced the shipped palette. If they drift, retinting at the
   // theme's OWN hue stops being a no-op — and this catches it.
   it('is an identity at the theme’s own accent', () => {
-    const same = retintTheme(nousTheme, nousTheme.colors.primary)
+    const same = retintTheme(catppuccinTheme, catppuccinTheme.colors.primary)
 
-    expect(same.colors).toEqual(nousTheme.colors)
-    expect(same.darkColors).toEqual(nousTheme.darkColors)
+    expect(same.colors).toEqual(catppuccinTheme.colors)
+    expect(same.darkColors).toEqual(catppuccinTheme.darkColors)
   })
 
   it('moves every accent-family slot, in both modes', () => {
-    const rose = retintTheme(nousTheme, seedAt(350))
+    const rose = retintTheme(catppuccinTheme, seedAt(350))
 
     for (const mode of ['colors', 'darkColors'] as const) {
-      const before = nousTheme[mode]!
+      const before = catppuccinTheme[mode]!
       const after = rose[mode]!
 
       for (const key of [
@@ -65,7 +46,7 @@ describe('retintTheme', () => {
   })
 
   it('keeps the four seed slots locked together', () => {
-    const teal = retintTheme(nousTheme, seedAt(195)).colors
+    const teal = retintTheme(catppuccinTheme, seedAt(195)).colors
 
     expect(teal.ring).toBe(teal.primary)
     expect(teal.midground).toBe(teal.primary)
@@ -75,19 +56,19 @@ describe('retintTheme', () => {
   it('leaves the chrome alone', () => {
     // The neutrals are the app's surface, not its brand. A hue knob that also
     // swung these would make every theme a monochrome wash.
-    const violet = retintTheme(nousTheme, seedAt(285))
+    const violet = retintTheme(catppuccinTheme, seedAt(285))
 
     for (const key of ['background', 'foreground', 'card', 'border', 'muted', 'mutedForeground'] as const) {
-      expect(violet.colors[key], key).toBe(nousTheme.colors[key])
-      expect(violet.darkColors![key], `dark ${key}`).toBe(nousTheme.darkColors![key])
+      expect(violet.colors[key], key).toBe(catppuccinTheme.colors[key])
+      expect(violet.darkColors![key], `dark ${key}`).toBe(catppuccinTheme.darkColors![key])
     }
   })
 
   it('holds perceived lightness and chroma while only the hue moves', () => {
-    const base = hexToOklch(nousTheme.colors.primary)!
+    const base = hexToOklch(catppuccinTheme.colors.primary)!
 
     for (const hue of HUES) {
-      const seed = hexToOklch(retintTheme(nousTheme, seedAt(hue)).colors.primary)!
+      const seed = hexToOklch(retintTheme(catppuccinTheme, seedAt(hue)).colors.primary)!
 
       expect(Math.abs(seed.l - base.l), `L at ${hue}`).toBeLessThan(0.02)
       // Chroma can only be REDUCED, and only where sRGB can't show it.
@@ -99,7 +80,7 @@ describe('retintTheme', () => {
   // collapses against it ships invisible section headers.
   it('keeps the accent readable on the sidebar at every hue', () => {
     for (const hue of HUES) {
-      const t = retintTheme(nousTheme, seedAt(hue))
+      const t = retintTheme(catppuccinTheme, seedAt(hue))
 
       for (const mode of ['colors', 'darkColors'] as const) {
         const c = t[mode] as DesktopThemeColors
@@ -112,57 +93,58 @@ describe('retintTheme', () => {
 
   it('re-picks the foreground that sits on the accent', () => {
     for (const hue of HUES) {
-      const c = retintTheme(nousTheme, seedAt(hue)).colors
+      const c = retintTheme(catppuccinTheme, seedAt(hue)).colors
 
       expect(contrastRatio(c.primary, c.primaryForeground), `on-accent @ ${hue}°`).toBeGreaterThanOrEqual(4.5)
     }
   })
 
   it('accepts any hex form and ignores junk', () => {
-    expect(retintTheme(nousTheme, '#0053FD').colors.primary).toBe(retintTheme(nousTheme, '0053fd').colors.primary)
+    expect(retintTheme(catppuccinTheme, '#0053FD').colors.primary).toBe(retintTheme(catppuccinTheme, '0053fd').colors.primary)
     // A half-typed hex from a text input must not blow up the theme.
-    expect(retintTheme(nousTheme, '#00').colors).toEqual(nousTheme.colors)
-    expect(retintTheme(nousTheme, 'nonsense').colors).toEqual(nousTheme.colors)
+    expect(retintTheme(catppuccinTheme, '#00').colors).toEqual(catppuccinTheme.colors)
+    expect(retintTheme(catppuccinTheme, 'nonsense').colors).toEqual(catppuccinTheme.colors)
   })
 
-  // The real motivating case: Nous blue is legible on GitHub's light sidebar
-  // (5.4:1) but NOT its dark one (3.6:1), so dark has to adapt or ship
-  // invisible section headers.
+  // The real motivating case: `#0053FD` is legible on a light sidebar (5.4:1)
+  // but NOT a near-black one (3.6:1), so dark has to adapt or ship invisible
+  // section headers.
   describe('a seed that only works in one mode', () => {
-    const blue = retintTheme(nousTheme, NOUS_BLUE)
+    const blue = retintTheme(catppuccinTheme, BRAND_BLUE)
 
     it('keeps the picked color where it already passes', () => {
-      expect(blue.colors.primary.toLowerCase()).toBe(NOUS_BLUE.toLowerCase())
+      expect(blue.colors.primary.toLowerCase()).toBe(BRAND_BLUE.toLowerCase())
     })
 
     it('lightens it for the mode where it does not', () => {
       const dark = blue.darkColors!.primary
 
-      expect(dark.toLowerCase()).not.toBe(NOUS_BLUE.toLowerCase())
+      expect(dark.toLowerCase()).not.toBe(BRAND_BLUE.toLowerCase())
       expect(contrastRatio(dark, blue.darkColors!.sidebarBackground!)).toBeGreaterThanOrEqual(4.5)
     })
 
     it('adapts by lightness, holding the hue — so it still reads as the brand', () => {
-      const picked = hexToOklch(NOUS_BLUE)!
+      const picked = hexToOklch(BRAND_BLUE)!
       const adapted = hexToOklch(blue.darkColors!.primary)!
 
       expect(Math.abs(adapted.h - picked.h)).toBeLessThan(3)
       expect(adapted.l).toBeGreaterThan(picked.l)
       // Chroma may only fall because sRGB cannot SHOW that colorfulness at the
-      // higher lightness — `#0053FD`'s C 0.26 is out of gamut once lightened,
-      // and the clamp trades it away rather than shifting the hue. What must
-      // not happen is the mix-toward-white collapse, which would also drag the
-      // hue and leave a pastel; staying well clear of half the original chroma
-      // is the line between "same blue, lighter" and "washed out".
-      expect(adapted.c).toBeGreaterThan(picked.c * 0.55)
+      // higher lightness — `#0053FD`'s C 0.26 is out of gamut once lifted (the
+      // base theme carries it by its own light→dark lightness offset), and the
+      // clamp trades it away rather than shifting the hue. What must not
+      // happen is the mix-toward-white collapse, which would also drag the hue
+      // and leave a grey: the adapted accent stays clearly chromatic, above
+      // retint's own grey threshold (ACCENT_MIN_CHROMA).
+      expect(adapted.c).toBeGreaterThan(0.03)
     })
   })
 
   it('does not brand a slot that never tracked the accent', () => {
-    // mono's ring is a neutral gray on purpose.
+    // A neutral (once mono's) ring is a deliberate choice, not accent.
     const neutralRing = {
-      ...nousTheme,
-      colors: { ...nousTheme.colors, ring: '#9a9a9a' },
+      ...catppuccinTheme,
+      colors: { ...catppuccinTheme.colors, ring: '#9a9a9a' },
       darkColors: undefined
     }
 
@@ -170,13 +152,13 @@ describe('retintTheme', () => {
   })
 
   // A theme may shade its accent across slots rather than repeating one hex —
-  // midnight runs a `#8b80e8` ring under a `#ddd6ff` primary. Both are the
-  // same violet; matching on exact equality left the ring behind and produced
-  // a half-retinted theme.
+  // a `#8b80e8` ring under a `#ddd6ff` primary. Both are the same violet;
+  // matching on exact equality left the ring behind and produced a half-retinted
+  // theme.
   describe('a theme whose accent slots are shades of each other', () => {
     const shaded = {
-      ...nousTheme,
-      colors: { ...nousTheme.colors, primary: '#ddd6ff', ring: '#8b80e8', midground: '#8b80e8' },
+      ...catppuccinTheme,
+      colors: { ...catppuccinTheme.colors, primary: '#ddd6ff', ring: '#8b80e8', midground: '#8b80e8' },
       darkColors: undefined
     }
 

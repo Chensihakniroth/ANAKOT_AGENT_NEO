@@ -3,8 +3,8 @@ import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { useStatusSnapshot } from '@/app/shell/hooks/use-status-snapshot'
 import { getStatus } from '@/anakot'
+import { useStatusSnapshot } from '@/app/shell/hooks/use-status-snapshot'
 import { modelOptionsQueryKey } from '@/lib/model-options'
 import { $setupReadyTick } from '@/store/live-sync'
 import { $activeGatewayProfile } from '@/store/profile'
@@ -178,8 +178,8 @@ describe('handleLifecycleEvent multiplexed profile skins (HADESK-628)', () => {
 
   it('keeps live skin changes and built-in CSS with the focused chat, not the socket home', () => {
     const chat = 'saved-theme-chat'
-    const home = { profile: synthwave.profile, name: 'slate', customCSS: '.home {}' }
-    const other = { profile: 'default', name: 'slate', customCSS: '.other {}' }
+    const home = { profile: synthwave.profile, name: 'everforest', customCSS: '.home {}' }
+    const other = { profile: 'default', name: 'everforest', customCSS: '.other {}' }
     const source = { eventProfile: home.profile }
     setSessionOwnerHint(chat, { connectionId: 'local', profile: other.profile, targetProfile: 'default' })
 
@@ -188,13 +188,13 @@ describe('handleLifecycleEvent multiplexed profile skins (HADESK-628)', () => {
       handleLifecycleEvent(skinEventCtx('skin.changed', home, source))
       expect($pendingSkinApply.get()).toBeNull()
       handleLifecycleEvent(skinEventCtx('skin.changed', other, source))
-      expect($pendingSkinApply.get()).toBe('slate')
-      expect($backendCustomCSS.get().slate).toBe(other.customCSS)
+      expect($pendingSkinApply.get()).toBe('everforest')
+      expect($backendCustomCSS.get().everforest).toBe(other.customCSS)
 
       $selectedStoredSessionId.set(null)
-      expect($backendCustomCSS.get().slate).toBe(home.customCSS)
+      expect($backendCustomCSS.get().everforest).toBe(home.customCSS)
       $selectedStoredSessionId.set(chat)
-      expect($backendCustomCSS.get().slate).toBe(other.customCSS)
+      expect($backendCustomCSS.get().everforest).toBe(other.customCSS)
     } finally {
       $selectedStoredSessionId.set(null)
       forgetSessionOwnerHintsForSession(chat)
@@ -212,7 +212,7 @@ describe('handleLifecycleEvent multiplexed profile skins (HADESK-628)', () => {
 
   it('does not hijack the active secondary profile when launch-home default emits skin.changed', () => {
     const defaultChanged = {
-      name: 'slate',
+      name: 'everforest',
       profile: 'default',
       colors: { background: '#10141c', ui_accent: '#7aa2f7' },
       customCSS: '.default-only {}'
@@ -225,8 +225,8 @@ describe('handleLifecycleEvent multiplexed profile skins (HADESK-628)', () => {
     ).toBe(true)
 
     expect($pendingSkinApply.get()).toBeNull()
-    expect($backendCustomCSS.get().slate).toBeUndefined()
-    expect($backendProfileSkins.get().default).toBe('slate')
+    expect($backendCustomCSS.get().everforest).toBeUndefined()
+    expect($backendProfileSkins.get().default).toBe('everforest')
   })
 
   it('keeps a background secondary profile custom skin without repainting active default', () => {
@@ -325,7 +325,7 @@ describe('handleLifecycleEvent multiplexed profile skins (HADESK-628)', () => {
           skin: { name: 'default' },
           skin_profile: 'default',
           profile_skins: {
-            'anakot-contributor': { name: 'mono', profile: 'anakot-contributor', customCSS: '.work-mono {}' }
+            'anakot-contributor': { name: 'cyberpunk', profile: 'anakot-contributor', customCSS: '.work-mono {}' }
           }
         },
         { eventProfile: 'default' }
@@ -333,11 +333,11 @@ describe('handleLifecycleEvent multiplexed profile skins (HADESK-628)', () => {
     )
 
     $activeGatewayProfile.set('anakot-contributor')
-    expect($backendCustomCSS.get().mono).toBe('.work-mono {}')
+    expect($backendCustomCSS.get().cyberpunk).toBe('.work-mono {}')
 
-    // default never reported mono: a saved Desktop mono pick there paints stock Mono.
+    // default never reported cyberpunk: a saved Desktop cyberpunk pick there paints stock Cyberpunk.
     $activeGatewayProfile.set('default')
-    expect($backendCustomCSS.get().mono).toBeUndefined()
+    expect($backendCustomCSS.get().cyberpunk).toBeUndefined()
   })
 
   it("keeps a background profile's built-in skin CSS and paints it when that profile becomes active", () => {
@@ -347,22 +347,22 @@ describe('handleLifecycleEvent multiplexed profile skins (HADESK-628)', () => {
       skinEventCtx(
         'gateway.ready',
         {
-          skin: { name: 'mono', customCSS: '.default-mono {}' },
+          skin: { name: 'cyberpunk', customCSS: '.default-mono {}' },
           skin_profile: 'default',
           profile_skins: {
-            'anakot-contributor': { name: 'mono', profile: 'anakot-contributor', customCSS: '.work-mono {}' }
+            'anakot-contributor': { name: 'cyberpunk', profile: 'anakot-contributor', customCSS: '.work-mono {}' }
           }
         },
         { eventProfile: 'default' }
       )
     )
-    expect($backendCustomCSS.get().mono).toBe('.default-mono {}')
+    expect($backendCustomCSS.get().cyberpunk).toBe('.default-mono {}')
 
     $activeGatewayProfile.set('anakot-contributor')
-    expect($backendCustomCSS.get().mono).toBe('.work-mono {}')
+    expect($backendCustomCSS.get().cyberpunk).toBe('.work-mono {}')
 
     $activeGatewayProfile.set('default')
-    expect($backendCustomCSS.get().mono).toBe('.default-mono {}')
+    expect($backendCustomCSS.get().cyberpunk).toBe('.default-mono {}')
   })
 
   it('treats a profile a reconnect leaves out as a live switch to the stock skin', () => {
@@ -376,31 +376,31 @@ describe('handleLifecycleEvent multiplexed profile skins (HADESK-628)', () => {
     const stockCSS = { name: 'default', profile: 'anakot-contributor', customCSS: '.work-stock {}' }
     const launchStockCSS = { name: 'default', customCSS: '.launch-stock {}' }
 
-    // On screen: the stylesheet of its old `default` skin goes, and so does its fallback. Its mono
-    // overlay stays for a saved mono pick, as it does after a live switch to stock.
+    // On screen: the stylesheet of its old `default` skin goes, and so does its fallback. Its cyberpunk
+    // overlay stays for a saved cyberpunk pick, as it does after a live switch to stock.
     handleLifecycleEvent(skinEventCtx('skin.changed', stockCSS, { eventProfile: 'anakot-contributor' }))
     handleLifecycleEvent(
-      ready({ 'anakot-contributor': { name: 'mono', profile: 'anakot-contributor', customCSS: '.work-mono {}' } })
+      ready({ 'anakot-contributor': { name: 'cyberpunk', profile: 'anakot-contributor', customCSS: '.work-mono {}' } })
     )
-    expect($backendCustomCSS.get().nous).toBe('.work-stock {}')
+    expect($backendCustomCSS.get().eva).toBe('.work-stock {}')
     $pendingSkinApply.set(null)
 
     handleLifecycleEvent(ready({}))
-    expect($backendCustomCSS.get().nous).toBeUndefined()
+    expect($backendCustomCSS.get().eva).toBeUndefined()
     expect($backendProfileSkins.get()['anakot-contributor']).toBeUndefined()
-    expect($backendCustomCSS.get().mono).toBe('.work-mono {}')
+    expect($backendCustomCSS.get().cyberpunk).toBe('.work-mono {}')
 
     // In the background: the profile on screen keeps its own `default` stylesheet, and switching back
     // never brings the left-out profile's old one back.
     handleLifecycleEvent(ready({ 'anakot-contributor': stockCSS }))
     $activeGatewayProfile.set('default')
     handleLifecycleEvent(ready({}, launchStockCSS))
-    expect($backendCustomCSS.get().nous).toBe('.launch-stock {}')
+    expect($backendCustomCSS.get().eva).toBe('.launch-stock {}')
     $activeGatewayProfile.set('anakot-contributor')
-    expect($backendCustomCSS.get().nous).toBeUndefined()
+    expect($backendCustomCSS.get().eva).toBeUndefined()
 
     // The backend never left `default`: a later CSS edit there repaints the stylesheet without an
-    // activation over a saved pick, while a switch back to mono repaints.
+    // activation over a saved pick, while a switch back to cyberpunk repaints.
     handleLifecycleEvent(skinEventCtx('skin.changed', stockCSS, { eventProfile: 'anakot-contributor' }))
     $pendingSkinApply.set(null)
     handleLifecycleEvent(ready({}))
@@ -411,17 +411,17 @@ describe('handleLifecycleEvent multiplexed profile skins (HADESK-628)', () => {
         { eventProfile: 'anakot-contributor' }
       )
     )
-    expect($backendCustomCSS.get().nous).toBe('.work-stock-v2 {}')
+    expect($backendCustomCSS.get().eva).toBe('.work-stock-v2 {}')
     expect($pendingSkinApply.get()).toBeNull()
 
     handleLifecycleEvent(
       skinEventCtx(
         'skin.changed',
-        { name: 'mono', profile: 'anakot-contributor' },
+        { name: 'cyberpunk', profile: 'anakot-contributor' },
         { eventProfile: 'anakot-contributor' }
       )
     )
-    expect($pendingSkinApply.get()).toBe('mono')
+    expect($pendingSkinApply.get()).toBe('cyberpunk')
   })
 })
 

@@ -210,9 +210,9 @@ _SCHEMA_OVERRIDES: dict[str, dict[str, Any]] = {
     "stt.gemini.model": _select("Gemini transcription model", *STT_MODEL_CATALOG["gemini"]),
     "stt.gemini.mode": _select("Gemini transcription mode (smart drops fillers and applies spoken corrections)",
                                "verbatim", "smart"),
-    "display.skin": _select("CLI visual theme", "default", "ares", "mono", "slate"),
+    "display.skin": _select("CLI visual theme", "default", "ares"),
     "dashboard.theme": _select(
-        "Web dashboard visual theme", "default", "midnight", "ember", "mono", "cyberpunk", "rose"
+        "Web dashboard visual theme", "default", "cyberpunk", "rose"
     ),
     "display.resume_display": _select("How resumed sessions display history", "minimal", "full", "off"),
     "display.busy_input_mode": _select("Input behavior while agent is running", "interrupt", "queue", "steer"),

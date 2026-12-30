@@ -76,11 +76,11 @@ describe('ingestBackendSkin', () => {
   })
 
   it('carries customCSS for a built-in-named user skin without shadowing the palette', () => {
-    ingestBackendSkin(skinWithCSS('mono', '.chat-input { font-size: 16px; }'), { apply: true })
+    ingestBackendSkin(skinWithCSS('noir', '.chat-input { font-size: 16px; }'), { apply: true })
 
-    expect($backendThemes.get().mono).toBeUndefined() // palette policy preserved
-    expect($pendingSkinApply.get()).toBe('mono')
-    expect($backendCustomCSS.get().mono).toBe('.chat-input { font-size: 16px; }')
+    expect($backendThemes.get().noir).toBeUndefined() // palette policy preserved
+    expect($pendingSkinApply.get()).toBe('noir')
+    expect($backendCustomCSS.get().noir).toBe('.chat-input { font-size: 16px; }')
   })
 
   it('keys default-named skin CSS under the resolved desktop default', () => {
@@ -95,14 +95,14 @@ describe('ingestBackendSkin', () => {
   })
 
   it('clears customCSS when a built-in-named skin drops the field', () => {
-    ingestBackendSkin(skinWithCSS('mono', 'a { color: red; }'), { apply: true })
-    expect($backendCustomCSS.get().mono).toBe('a { color: red; }')
+    ingestBackendSkin(skinWithCSS('noir', 'a { color: red; }'), { apply: true })
+    expect($backendCustomCSS.get().noir).toBe('a { color: red; }')
 
     // Same skin, CSS removed from the YAML — the entry must go so stale rules
     // don't linger after the next apply.
-    ingestBackendSkin(skin('mono'), { apply: true })
+    ingestBackendSkin(skin('noir'), { apply: true })
 
-    expect($backendCustomCSS.get().mono).toBeUndefined()
+    expect($backendCustomCSS.get().noir).toBeUndefined()
   })
 
   it('does not populate the CSS store for non-built-in skins (converter carries it)', () => {
@@ -131,8 +131,8 @@ describe('ingestBackendSkin', () => {
   })
 
   it('drops junk and built-in names from the cached registry', async () => {
-    const mono = { name: 'mono', label: 'x', colors: { background: '#000', foreground: '#fff', primary: '#f0f' } }
-    window.localStorage.setItem('hermes-desktop-backend-themes-v1', JSON.stringify({ mono, bad: { name: 'bad' } }))
+    const noir = { name: 'noir', label: 'x', colors: { background: '#000', foreground: '#fff', primary: '#f0f' } }
+    window.localStorage.setItem('hermes-desktop-backend-themes-v1', JSON.stringify({ noir, bad: { name: 'bad' } }))
 
     vi.resetModules()
     const fresh = await import('./backend-sync')
@@ -161,24 +161,24 @@ describe('ingestBackendSkin', () => {
   })
 
   it('records a background profile skin without clobbering the active $backendCustomCSS', () => {
-    ingestBackendSkin(skinWithCSS('mono', '.active { color: gold; }'), { apply: false, profile: 'default' })
-    expect($backendCustomCSS.get().mono).toBe('.active { color: gold; }')
+    ingestBackendSkin(skinWithCSS('noir', '.active { color: gold; }'), { apply: false, profile: 'default' })
+    expect($backendCustomCSS.get().noir).toBe('.active { color: gold; }')
 
-    ingestBackendSkin(skinWithCSS('mono', '.other { color: red; }'), {
+    ingestBackendSkin(skinWithCSS('noir', '.other { color: red; }'), {
       apply: false,
       profile: 'anakot-contributor',
       background: true
     })
-    expect($backendCustomCSS.get().mono).toBe('.active { color: gold; }')
-    expect($backendProfileSkins.get()['anakot-contributor']).toBe('mono')
+    expect($backendCustomCSS.get().noir).toBe('.active { color: gold; }')
+    expect($backendProfileSkins.get()['anakot-contributor']).toBe('noir')
   })
 
   it("registers another connection's palette but never its built-in skin CSS", () => {
-    ingestBackendSkin(skinWithCSS('mono', '.active { color: gold; }'), { apply: false, profile: 'default' })
-    ingestBackendSkin(skinWithCSS('mono', '.remote { color: red; }'), { apply: false, activeConnection: false })
+    ingestBackendSkin(skinWithCSS('noir', '.active { color: gold; }'), { apply: false, profile: 'default' })
+    ingestBackendSkin(skinWithCSS('noir', '.remote { color: red; }'), { apply: false, activeConnection: false })
     ingestBackendSkin(skin('neon'), { apply: false, profile: 'remote', activeConnection: false })
 
-    expect($backendCustomCSS.get().mono).toBe('.active { color: gold; }')
+    expect($backendCustomCSS.get().noir).toBe('.active { color: gold; }')
     expect($backendThemes.get().neon?.name).toBe('neon')
     expect($backendProfileSkins.get().remote).toBeUndefined()
   })
@@ -190,17 +190,17 @@ describe('ingestBackendSkin', () => {
       $activeGatewayProfile.set('default')
     }
 
-    // `default` and `nous` share one stylesheet key; the later report wins, a stylesheet-less one clears it.
+    // `default` and its resolved default skin (`eva`) share one stylesheet key; the later report wins, a stylesheet-less one clears it.
     ingestBackendSkin(skinWithCSS('default', '.stock {}'), { apply: false, profile: 'default' })
-    ingestBackendSkin(skin('nous'), { apply: false, profile: 'default' })
-    expect($backendCustomCSS.get().nous).toBeUndefined()
+    ingestBackendSkin(skin('eva'), { apply: false, profile: 'default' })
+    expect($backendCustomCSS.get().eva).toBeUndefined()
     switchAwayAndBack()
-    expect($backendCustomCSS.get().nous).toBeUndefined()
+    expect($backendCustomCSS.get().eva).toBeUndefined()
 
     ingestBackendSkin(skinWithCSS('default', '.stock {}'), { apply: false, profile: 'default' })
-    expect($backendCustomCSS.get().nous).toBe('.stock {}')
+    expect($backendCustomCSS.get().eva).toBe('.stock {}')
     switchAwayAndBack()
-    expect($backendCustomCSS.get().nous).toBe('.stock {}')
+    expect($backendCustomCSS.get().eva).toBe('.stock {}')
   })
 
   it("registers another connection's custom skin palette without its customCSS", () => {
@@ -283,17 +283,17 @@ describe('ingestBackendSkin', () => {
   }
 
   it('keeps the boot-time skin when the connection on screen is first named', async () => {
-    const fresh = await bootWith(skinWithCSS('mono', '.boot { color: gold; }'))
-    expect(fresh.$backendProfileSkins.get()).toEqual({ default: 'mono' })
+    const fresh = await bootWith(skinWithCSS('noir', '.boot { color: gold; }'))
+    expect(fresh.$backendProfileSkins.get()).toEqual({ default: 'noir' })
 
     // $activeConnectionId goes null -> 'local' before that gateway's first gateway.ready.
     fresh.activateConnectionSkins('local')
-    expect(fresh.$backendProfileSkins.get()).toEqual({ default: 'mono' })
-    expect(fresh.$backendCustomCSS.get()).toEqual({ mono: '.boot { color: gold; }' })
+    expect(fresh.$backendProfileSkins.get()).toEqual({ default: 'noir' })
+    expect(fresh.$backendCustomCSS.get()).toEqual({ noir: '.boot { color: gold; }' })
   })
 
   it('retires the boot-time skin once the gateway on screen reports that profile, and never gives it to that gateway', async () => {
-    const fresh = await bootWith(skinWithCSS('mono', '.boot { color: gold; }'))
+    const fresh = await bootWith(skinWithCSS('noir', '.boot { color: gold; }'))
 
     // A remote primary is the first connection named, and its default profile is on the stock skin.
     fresh.activateConnectionSkins('remote')
@@ -324,7 +324,7 @@ describe('ingestBackendSkin', () => {
   })
 
   it("never paints this computer's boot skin on another connection's same-named profile", async () => {
-    const fresh = await bootWith(skinWithCSS('mono', '.boot { color: gold; }'))
+    const fresh = await bootWith(skinWithCSS('noir', '.boot { color: gold; }'))
 
     // A remote primary whose ready is partial (no profile_skins) and launched on `work`, not the
     // boot profile: nothing from it ever speaks for its own `default`.
@@ -335,13 +335,13 @@ describe('ingestBackendSkin', () => {
 
     // Back on this computer's gateway, which has not reported yet: the boot skin is its own.
     fresh.activateConnectionSkins('local')
-    expect(fresh.$backendProfileSkins.get()).toEqual({ default: 'mono' })
-    expect(fresh.$backendCustomCSS.get()).toEqual({ mono: '.boot { color: gold; }' })
+    expect(fresh.$backendProfileSkins.get()).toEqual({ default: 'noir' })
+    expect(fresh.$backendCustomCSS.get()).toEqual({ noir: '.boot { color: gold; }' })
   })
 
   it('a reconnect gap that names no connection keeps the skins on screen', () => {
     $activeGatewayProfile.set('default')
-    ingestBackendSkin(skinWithCSS('mono', '.local { color: gold; }'), {
+    ingestBackendSkin(skinWithCSS('noir', '.local { color: gold; }'), {
       apply: false,
       profile: 'default',
       connectionId: 'local'
@@ -350,10 +350,10 @@ describe('ingestBackendSkin', () => {
 
     // use-gateway-request drops $connection to null on a failed reconnect attempt.
     activateConnectionSkins(null)
-    expect($backendProfileSkins.get()).toEqual({ default: 'mono' })
-    expect($backendCustomCSS.get()).toEqual({ mono: '.local { color: gold; }' })
+    expect($backendProfileSkins.get()).toEqual({ default: 'noir' })
+    expect($backendCustomCSS.get()).toEqual({ noir: '.local { color: gold; }' })
 
     activateConnectionSkins('local')
-    expect($backendProfileSkins.get()).toEqual({ default: 'mono' })
+    expect($backendProfileSkins.get()).toEqual({ default: 'noir' })
   })
 })

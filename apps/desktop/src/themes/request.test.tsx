@@ -13,7 +13,7 @@ import {
 
 import { $backendCustomCSS, __resetBackendSkinSync } from './backend-sync'
 import { modePref, skinPref, ThemeProvider, useTheme } from './context'
-import { midnightTheme } from './presets'
+import { noirTheme } from './presets'
 import { requestMode, requestTheme } from './request'
 import type { DesktopTheme } from './types'
 import { THEMES_AREA } from './user-themes'
@@ -48,11 +48,11 @@ describe('requestTheme', () => {
 
     let accepted = false
     act(() => {
-      accepted = requestTheme('mono')
+      accepted = requestTheme('cyberpunk')
     })
 
     expect(accepted).toBe(true)
-    expect(ctx.themeName).toBe('mono')
+    expect(ctx.themeName).toBe('cyberpunk')
   })
 
   // The imperative door must land in the same place the React one does, or a
@@ -60,9 +60,9 @@ describe('requestTheme', () => {
   it('persists per profile like a manual pick', () => {
     renderProbe()
 
-    act(() => void requestTheme('midnight'))
+    act(() => void requestTheme('noir'))
 
-    expect(skinPref.resolve('default')).toBe('midnight')
+    expect(skinPref.resolve('default')).toBe('noir')
   })
 
   it('switches and persists light/dark from outside React', () => {
@@ -81,21 +81,21 @@ describe('requestTheme', () => {
     setSessionOwnerHint(work, { connectionId: 'local', profile: 'work', targetProfile: 'work' })
     skinPref.assign('home', 'noir')
     modePref.assign('home', 'light')
-    skinPref.assign('work', 'mono')
+    skinPref.assign('work', 'cyberpunk')
     modePref.assign('work', 'light')
 
     try {
       $selectedStoredSessionId.set(home)
       renderProbe()
       act(() => {
-        requestTheme('midnight')
+        requestTheme('noir')
         requestMode('dark')
         $selectedStoredSessionId.set(work)
       })
 
-      expect(skinPref.resolve('work')).toBe('mono')
+      expect(skinPref.resolve('work')).toBe('cyberpunk')
       expect(modePref.resolve('work')).toBe('light')
-      expect(skinPref.resolve('home')).toBe('midnight')
+      expect(skinPref.resolve('home')).toBe('noir')
       expect(modePref.resolve('home')).toBe('dark')
     } finally {
       act(() => $selectedStoredSessionId.set(null))
@@ -108,7 +108,7 @@ describe('requestTheme', () => {
     const work = 'saved-work-chat'
     $connection.set({ mode: 'local', sharedPrimary: true } as AnakotConnection)
     setSessionOwnerHint(work, { connectionId: 'local', profile: 'work', targetProfile: 'work' })
-    skinPref.assign('work', 'midnight')
+    skinPref.assign('work', 'noir')
     skinPref.assign('default', 'noir')
     modePref.assign('default', 'dark')
     $backendCustomCSS.set({ noir: 'body { color: red; }' })
@@ -131,7 +131,7 @@ describe('requestTheme', () => {
       )
       paints.length = 0
       act(() => $selectedStoredSessionId.set(work))
-      expect(ctx.themeName).toBe('midnight')
+      expect(ctx.themeName).toBe('noir')
       expect(paints).toEqual([ctx.theme.colors.background])
     } finally {
       act(() => $selectedStoredSessionId.set(null))
@@ -148,10 +148,10 @@ describe('requestTheme', () => {
       renderProbe()
       const root = window.document.documentElement
       delete root.dataset.themeSwitching
-      act(() => ctx.setTheme('midnight'))
+      act(() => ctx.setTheme('cyberpunk'))
       vi.advanceTimersToNextFrame()
       expect(root.dataset.themeSwitching).toBeDefined()
-      act(() => ctx.setTheme('noir'))
+      act(() => ctx.setTheme('catppuccin'))
       vi.advanceTimersToNextFrame()
       expect(root.dataset.themeSwitching).toBeDefined()
       vi.advanceTimersToNextFrame()
@@ -166,7 +166,7 @@ describe('requestTheme', () => {
     $connection.set({ mode: 'local', sharedPrimary: true } as AnakotConnection)
     setSessionOwnerHint(work, { connectionId: 'local', profile: 'work', targetProfile: 'work' })
     if (fallback) {
-      skinPref.assign('work', 'mono')
+      skinPref.assign('work', 'cyberpunk')
       skinPref.assign('default', fallback)
     }
 
@@ -176,11 +176,11 @@ describe('requestTheme', () => {
       const onInstalled = ctx.setTheme
       act(() => $selectedStoredSessionId.set(null))
       const initial = ctx.themeName
-      act(() => onInstalled('midnight'))
+      act(() => onInstalled('noir'))
 
       expect(ctx.themeName).toBe(initial)
       act(() => $selectedStoredSessionId.set(work))
-      expect(ctx.themeName).toBe('midnight')
+      expect(ctx.themeName).toBe('noir')
       act(() => $selectedStoredSessionId.set(null))
       expect(ctx.themeName).toBe(initial)
       expect(skinPref.stored('default')).toBe(fallback)
@@ -194,7 +194,7 @@ describe('requestTheme', () => {
   it('refuses a name that does not resolve, leaving the appearance untouched', () => {
     renderProbe()
 
-    act(() => void requestTheme('mono'))
+    act(() => void requestTheme('cyberpunk'))
     const painted = cssVar('--theme-foreground')
 
     let accepted = true
@@ -203,14 +203,14 @@ describe('requestTheme', () => {
     })
 
     expect(accepted).toBe(false)
-    expect(ctx.themeName).toBe('mono')
+    expect(ctx.themeName).toBe('cyberpunk')
     expect(cssVar('--theme-foreground')).toBe(painted)
   })
 
   // The whole plugin loop: contribute a palette through THEMES_AREA, then
   // activate it on an event with no component in scope.
   it('activates a theme contributed through the registry', () => {
-    const zeus: DesktopTheme = { ...midnightTheme, description: 'Zeus', label: 'Zeus', name: 'zeus' }
+    const zeus: DesktopTheme = { ...noirTheme, description: 'Zeus', label: 'Zeus', name: 'zeus' }
     const dispose = registry.register({ area: THEMES_AREA, data: zeus, id: 'zeus' })
 
     renderProbe()

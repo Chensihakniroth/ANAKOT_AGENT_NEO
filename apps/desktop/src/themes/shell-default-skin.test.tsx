@@ -39,8 +39,8 @@ it('paints the redesign in its own palette until the user picks a skin, without 
   expect(seen?.defaultThemeName).toBe('portal')
 
   act(() => $shellChoice.set(false))
-  expect(seen?.themeName).toBe('nous')
-  expect(seen?.defaultThemeName).toBe('nous')
+  expect(seen?.themeName).toBe('eva')
+  expect(seen?.defaultThemeName).toBe('eva')
 
   act(() => $shellChoice.set(true))
   expect(seen?.themeName).toBe('portal')
@@ -54,16 +54,17 @@ it('keeps an explicit pick in both shells', () => {
 
   act(() => $shellChoice.set(false))
   expect(seen?.themeName).toBe('everforest')
-  expect(seen?.defaultThemeName).toBe('nous')
+  expect(seen?.defaultThemeName).toBe('eva')
 })
 
 it('offers Portal only in the redesign', () => {
   mount()
-  expect(seen?.availableThemes[0]?.name).toBe('portal')
+  expect(seen?.availableThemes.map(theme => theme.name)).toContain('portal')
 
   act(() => $shellChoice.set(false))
-  expect(seen?.availableThemes[0]?.name).toBe('nous')
-  expect(seen?.availableThemes.map(theme => theme.name)).not.toContain('portal')
+  const classic = seen?.availableThemes.map(theme => theme.name) ?? []
+  expect(classic.length).toBeGreaterThan(0)
+  expect(classic).not.toContain('portal')
 })
 
 it('paints a Portal pick as the classic default in classic and restores it with the redesign', () => {
@@ -72,7 +73,7 @@ it('paints a Portal pick as the classic default in classic and restores it with 
   const stored = window.localStorage.getItem(SKIN_KEY)
 
   act(() => $shellChoice.set(false))
-  expect(seen?.themeName).toBe('nous')
+  expect(seen?.themeName).toBe('eva')
   expect(window.localStorage.getItem(SKIN_KEY)).toBe(stored)
 
   act(() => $shellChoice.set(true))
@@ -83,5 +84,5 @@ it('refuses the Portal skin as an explicit classic pick', () => {
   $shellChoice.set(false)
   mount()
   act(() => seen?.setTheme('portal'))
-  expect(seen?.themeName).toBe('nous')
+  expect(seen?.themeName).toBe('eva')
 })
