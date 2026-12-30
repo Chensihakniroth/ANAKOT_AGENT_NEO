@@ -12,7 +12,7 @@
   inlined so the standalone updater needs no asset server, dithered into a dot
   grid: it converges from particles across the window, sheds motes on the
   breeze and drips blood from its foot while the update runs, and dissolves
-  with the copy on success.
+  with the copy on success. A low fog drifts behind it.
   - Layout: mark + one title + one muted stage/elapsed line. No
     progress bar, stage list, or cancel (see #75895 for the arguments).
     The one addition is a collapsed "Show details" row that reveals the
@@ -191,6 +191,43 @@
   const drips = []
   const footDots = []
   let nextDrip = 0
+  // Fog: soft blobs on a low-res field upscaled into the canvas, so the blur is
+  // free and the haze drifts behind the mark instead of costing a filter pass.
+  const fogField = document.createElement('canvas')
+  const fogCtx = fogField.getContext && fogField.getContext('2d')
+  const fogBlobs = Array.from({ length: 7 }, (_, i) => ({
+    x: (i + Math.random() * 0.8) / 7,
+    y: 0.15 + Math.random() * 0.7,
+    drift: 0.006 + Math.random() * 0.012,
+    bob: 0.004 + Math.random() * 0.01,
+    phase: Math.random() * 2 * Math.PI,
+    radius: 0.16 + Math.random() * 0.22,
+    alpha: 0.05 + Math.random() * 0.07
+  }))
+  function fogRgb() {
+    const raw = getComputedStyle(document.body).color.match(/\d+/g)
+    return raw ? `${raw[0]}, ${raw[1]}, ${raw[2]}` : '214, 214, 214'
+  }
+  function paintFog(w, h, time) {
+    if (!fogCtx) return
+    const fw = 96, fh = Math.max(56, Math.round(fw * h / w))
+    if (fogField.width !== fw || fogField.height !== fh) { fogField.width = fw; fogField.height = fh }
+    fogCtx.clearRect(0, 0, fw, fh)
+    const rgb = fogRgb()
+    for (const blob of fogBlobs) {
+      const x = (((blob.x + time * blob.drift) % 1) + 1) % 1 * fw
+      const y = (blob.y + Math.sin(time * 0.35 + blob.phase) * blob.bob) * fh
+      const r = blob.radius * fw
+      const grad = fogCtx.createRadialGradient(x, y, 0, x, y, r)
+      grad.addColorStop(0, `rgba(${rgb}, ${blob.alpha})`)
+      grad.addColorStop(1, `rgba(${rgb}, 0)`)
+      fogCtx.fillStyle = grad
+      fogCtx.fillRect(x - r, y - r, r * 2, r * 2)
+    }
+    ctx.globalAlpha = 1
+    ctx.imageSmoothingEnabled = true
+    ctx.drawImage(fogField, 0, 0, w, h)
+  }
   const start = performance.now()
   function draw(now) {
     if (!ctx || !dots.length) return
@@ -214,6 +251,7 @@
     ctx.fillStyle = brandRed
     const time = ((exitStart || now) - start) / 1000
     const radius = Math.hypot(w, h) * 0.49
+    paintFog(w, h, time)
     for (const dot of dots) {
       const f = still ? 1 : clamp((t - dot.delay) / 2.6)
       const spread = 1 - f * f * (3 - 2 * f)
