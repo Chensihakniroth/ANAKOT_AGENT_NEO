@@ -12,7 +12,7 @@
   inlined so the standalone updater needs no asset server, dithered into a dot
   grid: it converges from particles across the window, sheds motes on the
   breeze and drips blood from its foot while the update runs, and dissolves
-  with the copy on success. A low fog drifts behind it.
+  with the copy on success. ASCII fog flows behind it.
   - Layout: mark + one title + one muted stage/elapsed line. No
     progress bar, stage list, or cancel (see #75895 for the arguments).
     The one addition is a collapsed "Show details" row that reveals the
@@ -191,42 +191,46 @@
   const drips = []
   const footDots = []
   let nextDrip = 0
-  // Fog: soft blobs on a low-res field upscaled into the canvas, so the blur is
-  // free and the haze drifts behind the mark instead of costing a filter pass.
-  const fogField = document.createElement('canvas')
-  const fogCtx = fogField.getContext && fogField.getContext('2d')
-  const fogBlobs = Array.from({ length: 7 }, (_, i) => ({
-    x: (i + Math.random() * 0.8) / 7,
-    y: 0.15 + Math.random() * 0.7,
-    drift: 0.006 + Math.random() * 0.012,
-    bob: 0.004 + Math.random() * 0.01,
-    phase: Math.random() * 2 * Math.PI,
-    radius: 0.16 + Math.random() * 0.22,
-    alpha: 0.05 + Math.random() * 0.07
-  }))
-  function fogRgb() {
-    const raw = getComputedStyle(document.body).color.match(/\d+/g)
-    return raw ? `${raw[0]}, ${raw[1]}, ${raw[2]}` : '214, 214, 214'
+  // ASCII fog: a field of glyphs on a coarse grid, each cell's character and
+  // alpha taken from a drifting sine-noise density, so the haze flows behind
+  // the mark as particles of type rather than a blur pass. Painted in the
+  // theme's foreground colour so it reads as mist on both cards.
+  const fogRamp = '.:;+*xX#'
+  let fogRgb = ''
+  function foregroundRgb() {
+    if (!fogRgb) {
+      const raw = getComputedStyle(document.body).color.match(/\d+/g)
+      fogRgb = raw ? `${raw[0]}, ${raw[1]}, ${raw[2]}` : '214, 214, 214'
+    }
+    return fogRgb
   }
   function paintFog(w, h, time) {
-    if (!fogCtx) return
-    const fw = 96, fh = Math.max(56, Math.round(fw * h / w))
-    if (fogField.width !== fw || fogField.height !== fh) { fogField.width = fw; fogField.height = fh }
-    fogCtx.clearRect(0, 0, fw, fh)
-    const rgb = fogRgb()
-    for (const blob of fogBlobs) {
-      const x = (((blob.x + time * blob.drift) % 1) + 1) % 1 * fw
-      const y = (blob.y + Math.sin(time * 0.35 + blob.phase) * blob.bob) * fh
-      const r = blob.radius * fw
-      const grad = fogCtx.createRadialGradient(x, y, 0, x, y, r)
-      grad.addColorStop(0, `rgba(${rgb}, ${blob.alpha})`)
-      grad.addColorStop(1, `rgba(${rgb}, 0)`)
-      fogCtx.fillStyle = grad
-      fogCtx.fillRect(x - r, y - r, r * 2, r * 2)
+    const scale = w / innerWidth
+    const cellW = 7.5 * scale, cellH = 12 * scale
+    const cols = Math.ceil(w / cellW), rows = Math.ceil(h / cellH)
+    ctx.font = `${11 * scale}px ui-monospace, Consolas, monospace`
+    ctx.textBaseline = 'top'
+    ctx.fillStyle = `rgb(${foregroundRgb()})`
+    const tick = Math.floor(time * 3) * 0.5
+    for (let row = 0; row < rows; row++) {
+      const v = row / rows
+      for (let col = 0; col < cols; col++) {
+        const u = col / cols
+        const density = 0.5 + 0.5 * Math.sin(u * 6.2 + time * 0.5 + Math.sin(v * 5.1 - time * 0.35) * 1.6) *
+          Math.cos(v * 4.4 - time * 0.42 + Math.sin(u * 4.8 + time * 0.28) * 1.4)
+        if (density < 0.42) continue
+        const step = (density - 0.42) / 0.58
+        const flicker = Math.sin(col * 12.9898 + row * 78.233 + tick) * 0.5 + 0.5
+        if (flicker > 0.35 + step * 0.65) continue
+        // Thinner over the copy, fuller at the edges: the mist frames the card
+        // instead of fighting the muted stage line.
+        const clear = 0.35 + 0.65 * Math.min(1, Math.hypot((u - 0.5) * 1.6, (v - 0.5) * 1.2) * 1.5)
+        ctx.globalAlpha = (0.07 + 0.16 * step) * clear
+        ctx.fillText(fogRamp[Math.min(fogRamp.length - 1, Math.floor(step * fogRamp.length))], col * cellW, row * cellH)
+      }
     }
     ctx.globalAlpha = 1
-    ctx.imageSmoothingEnabled = true
-    ctx.drawImage(fogField, 0, 0, w, h)
+    ctx.fillStyle = brandRed
   }
   const start = performance.now()
   function draw(now) {
