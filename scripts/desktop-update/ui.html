@@ -20,6 +20,9 @@
     orchestration is doing, the log says why a stage is taking long.
     Elapsed comes from the orchestrator or is omitted -- a clock
     started here would measure when this window painted, not the update.
+
+    Preview it without a hand-off: `just update-ui 40` runs the orchestrators'
+    own -SelfTestUi (windows.ps1) / --self-test-ui (posix.sh) for a 40s hold.
   - Appearance follows the OS. Dark seeds are the installer's neutral
     charcoal (#232323 base, foreground #d6d6d6) — never brand blue.
 -->
