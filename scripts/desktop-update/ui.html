@@ -17,7 +17,8 @@
     progress bar, stage list, or cancel (see #75895 for the arguments).
     The one addition is a collapsed "Show details" row that reveals the
     tail of the hand-off log on demand: the stage line says what the
-    orchestration is doing, the log says why a stage is taking long.
+    orchestration is doing, the log says why a stage is taking long,
+    and the mark steps down to a thumb in the top half instead of leaving.
     Elapsed comes from the orchestrator or is omitted -- a clock
     started here would measure when this window painted, not the update.
 
@@ -73,7 +74,7 @@
     to { opacity: 1; transform: translateY(0); }
   }
   .wrap { animation: anakot-fade-in 0.45s ease-out both; }
-  #loader { position: relative; width: 60px; height: 136px; }
+  #loader { position: relative; width: 90px; height: 204px; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   #glyph {
     width: 80px;
@@ -132,7 +133,7 @@
   #log {
     position: fixed;
     inset: auto 0 0 0;
-    height: 56%;
+    height: 48%;
     margin: 0;
     padding: 8px 12px 12px;
     overflow-y: auto;
@@ -149,10 +150,11 @@
     cursor: text;
     text-align: left;
   }
-  /* With the log open the copy keeps the top 44% and the wing steps aside, so
-     nothing sits under the panel. */
-  body.details .wrap { height: 44%; gap: 8px; }
-  body.details #loader, body.details canvas { display: none; }
+  /* With the log open the top half keeps the mark -- scaled down to a thumb
+     by the renderer, which sizes the dot grid from this box -- the title and
+     the stage line. Nothing sits under the panel. */
+  body.details .wrap { height: 52%; gap: 8px; }
+  body.details #loader { width: 36px; height: 82px; }
 </style>
 </head>
 <body>
@@ -252,7 +254,12 @@
     ctx.clearRect(0, 0, w, h)
     const box = document.getElementById('loader').getBoundingClientRect()
     const scale = w / innerWidth
-    const size = cell * scale
+    // The mark is drawn to fit its box (#loader): 90x204 by default, a 36x82
+    // thumb once the details panel takes the bottom half. Layout, not the
+    // window, decides the size.
+    const zoom = box.height > 0 ? box.height / (rows * cell) : 1
+    const S = scale * zoom
+    const size = cell * S
     const cx = w / 2
     const cy = (box.top + box.bottom) * scale / 2
     ctx.fillStyle = brandRed
@@ -263,14 +270,14 @@
       const f = still ? 1 : clamp((t - dot.delay) / 2.6)
       const spread = 1 - f * f * (3 - 2 * f)
       // Project a uniformly sampled ball, then draw it into the mark.
-      const arc = Math.sin(f * Math.PI) * 42 * scale
+      const arc = Math.sin(f * Math.PI) * 42 * S
       const sx = cx + dot.sx * radius
       const sy = h / 2 + dot.sy * radius
       // Release the tips first. Fade the copy with the last grains.
       const age = clamp((out - dot.release) / 0.52)
       const fade = age * age * (3 - 2 * age)
-      const x = cx + dot.x * scale
-      const y = cy + dot.y * scale
+      const x = cx + dot.x * S
+      const y = cy + dot.y * S
       const px = x + (sx - x) * spread + Math.cos(dot.angle) * arc + age * (36 + 84 * dot.v) * scale
       const py = y + (sy - y) * spread + Math.sin(dot.angle) * arc - age * (46 + 32 * Math.sin(dot.angle)) * scale
       const shimmer = still || exitStart ? 1 : 0.84 + 0.16 * Math.sin(time * dot.twinkle + dot.phase)
@@ -286,9 +293,9 @@
         const fade = clamp(age / 0.12) * (1 - clamp((age - 0.3) / 0.7))
         if (fade <= 0) continue
         const travel = span * age * (mote.wind + mote.gust * age)
-        const x = cx + mote.x * scale + travel
+        const x = cx + mote.x * S + travel
         const wave = Math.sin(2 * Math.PI * (x / (w * 0.25) - time / 2))
-        const y = cy + mote.y * scale + h * mote.rise * age * 4 +
+        const y = cy + mote.y * S + h * mote.rise * age * 4 +
           Math.min(1, age * 2.5) * (h * 0.012 * wave + size * 0.6 * Math.sin(15 * age + mote.angle))
         ctx.globalAlpha = 0.78 * fade
         ctx.fillRect(Math.round(x - size / 2), Math.round(y - size / 2), size, size)
@@ -303,8 +310,8 @@
         const dot = footDots[Math.floor(Math.random() * footDots.length)]
         if (dot) {
           drips.push({
-            x: cx + dot.x * scale + (Math.random() - 0.5) * size * 3,
-            y: cy + dot.y * scale + size / 2,
+            x: cx + dot.x * S + (Math.random() - 0.5) * size * 3,
+            y: cy + dot.y * S + size / 2,
             born: now, life: 1.2 + 0.9 * Math.random(), weight: 0.8 + 0.6 * Math.random()
           })
           nextDrip = now + 150 + 380 * Math.random()
@@ -503,6 +510,9 @@
     logEl.hidden = !open
     document.body.classList.toggle('details', open)
     detailsEl.textContent = open ? 'Hide details' : 'Show details'
+    // Re-measure the mark's box now that the layout changed; the animation
+    // loop is idle after a terminal state, so ask for one frame.
+    if (!settled && dots.length) { cancelAnimationFrame(frame); draw(performance.now()) }
     clearInterval(logTimer)
     if (open) {
       refreshLog().catch(() => {})

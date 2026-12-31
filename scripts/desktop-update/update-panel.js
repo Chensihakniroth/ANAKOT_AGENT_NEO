@@ -44,13 +44,13 @@ function run (argv) {
   }
   const page = $.NSURL.fileURLWithPath(pagePath)
 
-  // 280x320 like the Chrome --window-size the shim uses.
+  // 440x520 like the Chrome --window-size the shim uses.
   const styleMask =
     $.NSWindowStyleMaskTitled |
     $.NSWindowStyleMaskClosable
 
   const win = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer(
-    $.NSMakeRect(0, 0, 280, 320),
+    $.NSMakeRect(0, 0, 440, 520),
     styleMask,
     $.NSBackingStoreBuffered,
     false

@@ -601,8 +601,9 @@ function Show-ProgressWindow {
     if ($NoUi) { return }
 
     # ── Primary: the HTML shim in a chromeless default-browser app window ──
-    # Same footprint as the card (280x320), spawned as a normal window: it
-    # claims attention once by appearing, then competes with nothing.
+    # 440x520: the mark, the title, one stage line, and room for the details
+    # panel to open under it. Spawned as a normal window: it claims attention
+    # once by appearing, then competes with nothing.
     $htmlPath = Get-UiHtmlPath
     $browser = Get-DefaultBrowserExe
     if ($htmlPath -and $browser) {
@@ -619,7 +620,7 @@ function Show-ProgressWindow {
                     "--user-data-dir=$browserProfile",
                     "--no-first-run", "--no-default-browser-check",
                     "--disable-features=msImplicitSignin",
-                    "--window-size=280,320"
+                    "--window-size=440,520"
                 )
                 $server.BrowserProc = Start-Process -FilePath $browser -ArgumentList $browserArgs -PassThru
                 $server.Profile = $browserProfile
