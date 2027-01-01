@@ -1131,7 +1131,7 @@ Built-in themes:
 | **Midnight** (`midnight`) | Deep blue-violet, Inter + JetBrains Mono |
 | **Ember** (`ember`) | Warm crimson + bronze, Spectral serif + IBM Plex Mono |
 | **Mono** (`mono`) | Grayscale, IBM Plex, compact |
-| **Cyberpunk** (`cyberpunk`) | Night City — yellow, cyan and magenta neon on midnight, Share Tech Mono |
+| **Cyberpunk** (`cyberpunk`) | Night City — neon pink and ice-white light on midnight navy, Share Tech Mono |
 | **Rosé** (`rose`) | Pink + ivory, Fraunces serif, spacious |
 
 To build your own theme, add a plugin tab, inject into shell slots, or expose plugin-specific REST endpoints, see **[Extending the Dashboard](./extending-the-dashboard)** — the complete guide covers:

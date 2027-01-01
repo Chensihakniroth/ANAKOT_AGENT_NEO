@@ -339,7 +339,7 @@ Dashboard 内置六个主题，并可通过用户自定义主题、插件标签�
 | **Midnight** (`midnight`) | 深蓝紫色，Inter + JetBrains Mono |
 | **Ember** (`ember`) | 暖深红 + 古铜色，Spectral 衬线体 + IBM Plex Mono |
 | **Mono** (`mono`) | 灰度，IBM Plex，紧凑 |
-| **Cyberpunk** (`cyberpunk`) | 夜之城 — 午夜底上的黄、青、品红霓虹，Share Tech Mono |
+| **Cyberpunk** (`cyberpunk`) | 夜之城 — 午夜深蓝底上的霓虹粉与冰白高光，Share Tech Mono |
 | **Rosé** (`rose`) | 粉色 + 象牙色，Fraunces 衬线体，宽松 |
 
 如需构建自定义主题、添加插件标签页、注入 shell 插槽或暴露插件专属 REST 端点，请参阅 **[扩展 Dashboard](./extending-the-dashboard)**——完整指南涵盖：

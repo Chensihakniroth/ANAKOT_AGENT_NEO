@@ -172,37 +172,37 @@ export const THEME_PRESET_PALETTES = {
       userBubbleBorder: '#2d353b'
     }
   },
-  // Night City — Cyberpunk 2077: cyberpunk yellow primary, neon cyan accent,
-  // hot magenta danger, midnight-navy surfaces. Contrast measured on every
-  // pair the shell paints (see apps/desktop presets.test.ts).
+  // Night City — Cyberpunk 2077: electric pink primary, ice-white light text,
+  // neon cyan/yellow accents, midnight-navy surfaces. Contrast measured on
+  // every pair the shell paints (see apps/desktop presets.test.ts).
   cyberpunk: {
     colors: {
-      background: '#05070d',
-      foreground: '#e9f5ff',
-      card: '#0b1018',
-      cardForeground: '#e9f5ff',
-      muted: '#121a26',
-      mutedForeground: '#93a9bd',
-      popover: '#0a0f17',
-      popoverForeground: '#e9f5ff',
-      primary: '#fcee0a',
-      primaryForeground: '#0a0e14',
-      secondary: '#0f2a3a',
-      secondaryForeground: '#7fe1ff',
-      accent: '#0e2233',
-      accentForeground: '#00e5ff',
-      border: '#1c2b3b',
-      input: '#1c2b3b',
-      ring: '#00e5ff',
-      midground: '#00e5ff',
-      midgroundForeground: '#04121a',
-      composerRing: '#00e5ff',
-      destructive: '#ff2e88',
-      destructiveForeground: '#0a0e14',
-      sidebarBackground: '#04060b',
-      sidebarBorder: '#101b28',
-      userBubble: '#0c1b29',
-      userBubbleBorder: '#1b4258'
+      background: '#070a18',
+      foreground: '#f0fbff',
+      card: '#0e1328',
+      cardForeground: '#f0fbff',
+      muted: '#171e3a',
+      mutedForeground: '#a3b4d9',
+      popover: '#0b0f22',
+      popoverForeground: '#f0fbff',
+      primary: '#ff2a9d',
+      primaryForeground: '#0a0518',
+      secondary: '#3a0f33',
+      secondaryForeground: '#ffb3e6',
+      accent: '#2b0f33',
+      accentForeground: '#ff8ad1',
+      border: '#2a2350',
+      input: '#2a2350',
+      ring: '#ff2a9d',
+      midground: '#ff2a9d',
+      midgroundForeground: '#0a0518',
+      composerRing: '#ff2a9d',
+      destructive: '#ff4d6d',
+      destructiveForeground: '#0a0518',
+      sidebarBackground: '#05070f',
+      sidebarBorder: '#1a1638',
+      userBubble: '#2a1030',
+      userBubbleBorder: '#5a1a4a'
     }
   },
 } satisfies Record<string, ThemePresetPalette>

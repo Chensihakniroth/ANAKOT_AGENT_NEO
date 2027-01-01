@@ -211,32 +211,32 @@ export const noirTheme: DesktopTheme = {
   `
 }
 
-/** Night City — Cyberpunk 2077: yellow, cyan and magenta neon on midnight navy. */
+/** Night City — Cyberpunk 2077: electric pink, ice-white light, cyan/yellow neon on midnight navy. */
 export const cyberpunkTheme: DesktopTheme = {
   name: 'cyberpunk',
   label: 'Cyberpunk',
-  description: 'Night City — yellow, cyan and magenta neon on midnight',
+  description: 'Night City — neon pink and ice-white light on midnight navy',
   ...THEME_PRESET_PALETTES.cyberpunk,
   darkTerminal: {
-    foreground: '#e9f5ff',
-    cursor: '#fcee0a',
-    selectionBackground: '#1b4258',
-    black: '#0b1018',
-    red: '#ff2e88',
+    foreground: '#f0fbff',
+    cursor: '#ff2a9d',
+    selectionBackground: '#3a0f33',
+    black: '#0e1328',
+    red: '#ff4d6d',
     green: '#3df5b0',
-    yellow: '#fcee0a',
+    yellow: '#f2f52b',
     blue: '#2e9bff',
-    magenta: '#ff5cf0',
+    magenta: '#ff2a9d',
     cyan: '#00e5ff',
-    white: '#c9d8e8',
-    brightBlack: '#5b6b7d',
-    brightRed: '#ff6ba8',
+    white: '#dce9ff',
+    brightBlack: '#5a6a8c',
+    brightRed: '#ff6b86',
     brightGreen: '#6bffc8',
     brightYellow: '#fff56b',
     brightBlue: '#6bb8ff',
-    brightMagenta: '#ff8cf5',
+    brightMagenta: '#ff6bc4',
     brightCyan: '#6beeff',
-    brightWhite: '#f4faff'
+    brightWhite: '#ffffff'
   },
   typography: {
     fontMono: `"Courier New", Courier, ${SYSTEM_MONO}`,

@@ -120,12 +120,13 @@ describe('EVA-01 is the shipped identity and a switchable preset', () => {
 // magenta danger on midnight navy. A single (dark) palette — paletteFor reuses
 // it verbatim for both modes, so only one appearance is asserted.
 describe('Cyberpunk is the Night City palette and stays readable', () => {
-  it('carries the Cyberpunk yellow, neon cyan and hot magenta', () => {
+  it('carries the Night City neon pink, ice-white light and magenta danger', () => {
     const c = cyberpunkTheme.colors
 
-    expect(c.primary.toLowerCase()).toBe('#fcee0a')
-    expect((c.midground ?? '').toLowerCase()).toBe('#00e5ff')
-    expect(c.destructive.toLowerCase()).toBe('#ff2e88')
+    expect(c.primary.toLowerCase()).toBe('#ff2a9d')
+    expect(c.foreground.toLowerCase()).toBe('#f0fbff')
+    expect((c.midground ?? '').toLowerCase()).toBe('#ff2a9d')
+    expect(c.destructive.toLowerCase()).toBe('#ff4d6d')
   })
 
   it('clears WCAG AA on every pair the shell paints', () => {

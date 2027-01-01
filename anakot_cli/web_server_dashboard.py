@@ -352,7 +352,7 @@ _BUILTIN_DASHBOARD_THEMES = [
     {"name": "default",       "label": "Anakot Teal",         "description": "Classic dark teal — the canonical Anakot look"},
     {"name": "default-large", "label": "Anakot Teal (Large)", "description": "Anakot Teal with bigger fonts and roomier spacing"},
     {"name": "nous-blue",     "label": "Nous Blue",           "description": "Light mode — vivid Nous-blue accents on cream canvas"},
-    {"name": "cyberpunk", "label": "Cyberpunk",      "description": "Night City — yellow, cyan and magenta neon on midnight"},
+    {"name": "cyberpunk", "label": "Cyberpunk",      "description": "Night City — neon pink and ice-white light on midnight navy"},
     {"name": "rose",      "label": "Rosé",           "description": "Soft pink and warm ivory — easy on the eyes"},
 ]
 
