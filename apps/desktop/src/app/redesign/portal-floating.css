@@ -43,6 +43,24 @@
   padding: 4px;
 }
 
+/* Menus open over the status bar strip and the docked global rail. The rail docks at
+   --portal-layer-status-bar + 1 (51, portal-shell.css) while the app stack's menus are z-50, so a
+   row's menu opened near the window floor painted UNDER the dock — a project's right-click menu's
+   Delete row sat behind the icon strip. The portal shell floats its menus on the popover rung
+   (55): over the rail (51), the status bar (50) and the spotlight (52), still under the app's
+   modal rungs (--z-modal-backdrop 120). A menu portalled inside a dialog keeps its own z utility:
+   its stacking context is the dialog, not the window. */
+:root[data-shell='portal']
+  :is(
+    [data-slot='dropdown-menu-content'],
+    [data-slot='dropdown-menu-sub-content'],
+    [data-slot='context-menu-content'],
+    [data-slot='context-menu-sub-content'],
+    [data-slot='popover-content']
+  ):not([data-slot='dialog-content'] *) {
+  z-index: var(--portal-layer-popover);
+}
+
 /* A select's menu is at least its trigger's width (the menu's own 4px inset, not the trigger plus
    a second viewport inset), shows whole rows only (eight 32px rows, then it scrolls inside) and
    never runs past the window. */
