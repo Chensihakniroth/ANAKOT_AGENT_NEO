@@ -211,12 +211,33 @@ export const noirTheme: DesktopTheme = {
   `
 }
 
-/** Neon green on black. Matches the CLI cyberpunk skin and dashboard theme. */
+/** Night City — Cyberpunk 2077: yellow, cyan and magenta neon on midnight navy. */
 export const cyberpunkTheme: DesktopTheme = {
   name: 'cyberpunk',
   label: 'Cyberpunk',
-  description: 'Neon green on black — matrix terminal',
+  description: 'Night City — yellow, cyan and magenta neon on midnight',
   ...THEME_PRESET_PALETTES.cyberpunk,
+  darkTerminal: {
+    foreground: '#e9f5ff',
+    cursor: '#fcee0a',
+    selectionBackground: '#1b4258',
+    black: '#0b1018',
+    red: '#ff2e88',
+    green: '#3df5b0',
+    yellow: '#fcee0a',
+    blue: '#2e9bff',
+    magenta: '#ff5cf0',
+    cyan: '#00e5ff',
+    white: '#c9d8e8',
+    brightBlack: '#5b6b7d',
+    brightRed: '#ff6ba8',
+    brightGreen: '#6bffc8',
+    brightYellow: '#fff56b',
+    brightBlue: '#6bb8ff',
+    brightMagenta: '#ff8cf5',
+    brightCyan: '#6beeff',
+    brightWhite: '#f4faff'
+  },
   typography: {
     fontMono: `"Courier New", Courier, ${SYSTEM_MONO}`,
     fontSans: `"Courier New", Courier, ${THAI_SANS_FALLBACK}, ${SYSTEM_MONO}`

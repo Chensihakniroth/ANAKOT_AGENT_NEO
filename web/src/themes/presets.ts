@@ -85,7 +85,7 @@ export const defaultTheme: DashboardTheme = {
 export const cyberpunkTheme: DashboardTheme = {
   name: "cyberpunk",
   label: "Cyberpunk",
-  description: "Neon green on black — matrix terminal",
+  description: "Night City — yellow, cyan and magenta neon on midnight",
   palette: {
     ...webPresetFromShared(THEME_PRESET_PALETTES.cyberpunk),
     noiseOpacity: 1.2,
@@ -102,9 +102,9 @@ export const cyberpunkTheme: DashboardTheme = {
     radius: "0",
   },
   colorOverrides: {
-    success: "#00ff88",
-    warning: "#ffd700",
-    destructive: "#ff0055",
+    success: "#3df5b0",
+    warning: "#fcee0a",
+    destructive: "#ff2e88",
   },
 };
 

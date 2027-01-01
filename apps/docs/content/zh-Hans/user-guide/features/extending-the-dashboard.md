@@ -269,7 +269,7 @@ CSS 在主题应用时以单个带作用域的 `<style data-anakot-theme-css>` �
 | **Midnight**（`midnight`） | 深蓝紫色 | Inter + JetBrains Mono，14px | 0.75rem 圆角，comfortable |
 | **Ember**（`ember`） | 暖深红 + 古铜色 | Spectral（衬线）+ IBM Plex Mono，15px | 0.25rem 圆角，comfortable |
 | **Mono**（`mono`） | 灰度 | IBM Plex Sans + IBM Plex Mono，13px | 0 圆角，compact |
-| **Cyberpunk**（`cyberpunk`） | 黑底霓虹绿 | Share Tech Mono 全局，14px | 0 圆角，compact |
+| **Cyberpunk**（`cyberpunk`） | 夜之城 — 午夜底上的黄、青、品红霓虹 | Share Tech Mono 全局，14px | 0 圆角，compact |
 | **Rosé**（`rose`） | 粉色 + 象牙色 | Fraunces（衬线）+ DM Mono，16px | 1rem 圆角，spacious |
 
 引用 Google Fonts 的主题（除 Anakot Teal 外均如此）会按需加载样式表——首次切换时会向 `<head>` 注入一个 `<link>` 标签。

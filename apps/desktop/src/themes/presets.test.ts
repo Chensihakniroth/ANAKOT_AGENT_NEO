@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   BUILTIN_THEME_LIST,
   BUILTIN_THEMES,
+  cyberpunkTheme,
   DEFAULT_SKIN_NAME,
   DEFAULT_TYPOGRAPHY,
   evaTheme
@@ -111,6 +112,40 @@ describe('EVA-01 is the shipped identity and a switchable preset', () => {
       for (const [fg, bg, min, label] of pairs) {
         expect(contrastRatio(fg, bg), `${modeName}: ${label}`).toBeGreaterThanOrEqual(min)
       }
+    }
+  })
+})
+
+// Night City (Cyberpunk 2077): cyberpunk yellow primary, neon cyan accent, hot
+// magenta danger on midnight navy. A single (dark) palette — paletteFor reuses
+// it verbatim for both modes, so only one appearance is asserted.
+describe('Cyberpunk is the Night City palette and stays readable', () => {
+  it('carries the Cyberpunk yellow, neon cyan and hot magenta', () => {
+    const c = cyberpunkTheme.colors
+
+    expect(c.primary.toLowerCase()).toBe('#fcee0a')
+    expect((c.midground ?? '').toLowerCase()).toBe('#00e5ff')
+    expect(c.destructive.toLowerCase()).toBe('#ff2e88')
+  })
+
+  it('clears WCAG AA on every pair the shell paints', () => {
+    const c = cyberpunkTheme.colors
+    const pairs: Array<[string, string, number, string]> = [
+      [c.foreground, c.background, 7, 'body text'],
+      [c.foreground, c.card, 7, 'text on cards'],
+      [c.foreground, c.sidebarBackground!, 7, 'sidebar text'],
+      [c.foreground, c.userBubble!, 7, 'text in your own bubble'],
+      [c.mutedForeground, c.background, 4.5, 'secondary text'],
+      [c.primaryForeground, c.primary, 4.5, 'ink on the primary button'],
+      [c.secondaryForeground, c.secondary, 4.5, 'ink on secondary'],
+      [c.accentForeground, c.accent, 4.5, 'ink on accent'],
+      [c.midground!, c.background, 4.5, 'neon accent as text'],
+      [c.destructiveForeground, c.destructive, 4.5, 'ink on danger'],
+      [c.popoverForeground, c.popover, 7, 'popover text']
+    ]
+
+    for (const [fg, bg, min, label] of pairs) {
+      expect(contrastRatio(fg, bg), label).toBeGreaterThanOrEqual(min)
     }
   })
 })
