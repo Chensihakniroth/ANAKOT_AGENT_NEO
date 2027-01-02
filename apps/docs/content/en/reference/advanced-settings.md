@@ -66,6 +66,7 @@ The second command changes the number of saved output files per job. Use `anakot
 | `computer_use.capture_after_mode` | `"som"` | For a follow-up capture, `som` shows numbered elements and `vision` returns pixels alone. |
 | `computer_use.max_image_dimension` | `1456` | Limit the longest screenshot edge in pixels. Zero disables resizing. |
 | `updates.refresh_cua_driver` | `true` | Allow the updater to refresh the computer-control driver on supported installs. |
+| `updates.source_products` | `"all"` | Products a source update rebuilds: `all`, or a comma list from `tui`, `web`, `desktop`, `webapp` (e.g. `desktop` for a Desktop-GUI-only checkout). Skipped products download no Node dependencies and build on first launch. |
 
 ## Terminal and message display
 

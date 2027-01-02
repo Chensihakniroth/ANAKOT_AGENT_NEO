@@ -66,6 +66,7 @@ anakot config set cron.output_retention 100
 | `computer_use.capture_after_mode` | `"som"` | 后续截图使用 `som` 显示编号元素，`vision` 只返回图像。 |
 | `computer_use.max_image_dimension` | `1456` | 截图最长边的像素上限。0 不缩放。 |
 | `updates.refresh_cua_driver` | `true` | 允许更新程序在支持的安装中刷新电脑控制驱动。 |
+| `updates.source_products` | `"all"` | 源码更新重建的产品：`all`，或 `tui`、`web`、`desktop`、`webapp` 的逗号列表（例如仅用桌面 GUI 时填 `desktop`）。跳过的产品不会下载 Node 依赖，在首次启动时按需构建。 |
 
 ## 终端和消息显示
 

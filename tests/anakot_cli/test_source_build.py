@@ -234,6 +234,48 @@ def _events(root):
     return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
 
+@pytest.mark.parametrize("value, expected", [
+    ("all", {"tui", "web", "desktop", "webapp"}),
+    ("desktop", {"desktop"}),
+    ("desktop, tui", {"desktop", "tui"}),
+    (["web", "desktop"], {"web", "desktop"}),
+    ("nonsense", {"tui", "web", "desktop", "webapp"}),
+    ("", {"tui", "web", "desktop", "webapp"}),
+    (None, {"tui", "web", "desktop", "webapp"}),
+])
+def test_source_products_reads_the_config(monkeypatch, value, expected):
+    from anakot_cli import source_build
+
+    monkeypatch.setattr("anakot_cli.config.load_config", lambda: {"updates": {"source_products": value}})
+    assert source_build.source_products_enabled() == frozenset(expected)
+
+
+def test_update_builds_only_the_selected_products(tmp_path, monkeypatch):
+    from anakot_cli import main_install_repair, source_build
+
+    root = tmp_path / "checkout"
+    for workspace in ("ui-tui", "web"):
+        (root / workspace).mkdir(parents=True)
+        (root / workspace / "package.json").write_text("{}", encoding="utf-8")
+    (root / "apps/desktop/scripts").mkdir(parents=True)
+    (root / "apps/desktop/scripts/build-webapp.mjs").write_text("", encoding="utf-8")
+
+    built = []
+    monkeypatch.setattr(source_build, "source_products_enabled", lambda: frozenset({"desktop"}))
+    monkeypatch.setattr(main_install_repair, "_install_configured_features_missing_deps", lambda project_root: None)
+    monkeypatch.setattr(source_build, "source_build_env", lambda **kwargs: {"PATH": ""})
+    monkeypatch.setattr(source_build, "prepare_source_dependencies",
+                        lambda project_root, workspaces, **kwargs: built.append(("deps", tuple(workspaces))))
+    monkeypatch.setattr(source_build, "build_source_tui", lambda *a, **k: built.append("tui"))
+    monkeypatch.setattr(source_build, "build_source_web", lambda *a, **k: built.append("web"))
+    monkeypatch.setattr(source_build, "_build_desktop_product", lambda *a, **k: built.append("desktop"))
+    monkeypatch.setattr(source_build, "_rebuild_served_webapp", lambda *a, **k: built.append("webapp"))
+
+    source_build.build_update_products(root, desktop=True)
+
+    assert built == [("deps", ("apps/desktop",)), "desktop"]
+
+
 @pytest.mark.platforms("posix")
 def test_preparation_reuses_only_the_exact_completed_workspace_union(source_checkout):
     from anakot_cli.source_build import prepare_source_dependencies, source_build_env
