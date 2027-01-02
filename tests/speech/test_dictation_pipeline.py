@@ -132,6 +132,24 @@ def test_store_defaults_and_round_trip(tmp_path):
     assert store.set_prefs({"cleanup": False}) == Prefs(cleanup=False, style=Style.POLISHED)
 
 
+def test_a_prefs_merge_reads_under_the_store_lock(tmp_path):
+    """Two prefs patches arriving together (clean-up toggle + style, one click each) must merge,
+    not both build on the same stale read and lose one: set_prefs reads while holding the lock."""
+    store = DictationStore(tmp_path / "dictation.json")
+    original = store._read
+    locked_at_read: list[bool] = []
+
+    def read():
+        locked_at_read.append(store._lock.locked())
+        return original()
+
+    store._read = read  # type: ignore[method-assign]
+    prefs = store.set_prefs({"cleanup": False})
+
+    assert locked_at_read and all(locked_at_read)
+    assert prefs == Prefs(cleanup=False, style=Style.NATURAL)
+
+
 def test_store_records_history_and_day_numbers(tmp_path):
     store = DictationStore(tmp_path / "dictation.json")
 

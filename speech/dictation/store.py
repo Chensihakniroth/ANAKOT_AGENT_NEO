@@ -147,9 +147,12 @@ class DictationStore:
         return snippets
 
     def set_prefs(self, patch: Any) -> Prefs:
-        prefs = Prefs.from_dict({**self.settings().prefs.to_dict(), **(patch if isinstance(patch, dict) else {})})
+        # Merge under the lock: two patches sent at once (cleanup + style from one click each)
+        # must not both merge into the same stale read and lose one of them.
         with self._lock:
             data = self._read()
+            current = Prefs.from_dict(data.get("prefs")).to_dict()
+            prefs = Prefs.from_dict({**current, **(patch if isinstance(patch, dict) else {})})
             data["prefs"] = prefs.to_dict()
             self._write(data)
         return prefs
