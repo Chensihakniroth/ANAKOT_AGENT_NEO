@@ -37,6 +37,84 @@ export interface AudioTranscriptionResponse {
   transcript: string
 }
 
+/** `POST /api/audio/dictation` — one dictation clip through speech-to-text, the dictionary, the
+ *  snippets and the clean-up; `transcript` is what lands in the draft, `raw` what was heard. */
+export interface DictationResponse {
+  ok: boolean
+  provider?: string
+  transcript: string
+  raw: string
+  cleaned: boolean
+}
+
+/** One `from` → `to` swap the dictation applies after transcription. */
+export interface DictationReplacement {
+  id?: string
+  from: string
+  to: string
+}
+
+/** One spoken trigger that expands to fixed text. */
+export interface DictationSnippet {
+  id?: string
+  trigger: string
+  text: string
+}
+
+/** How the clean-up may rewrite a transcript: `verbatim` keeps the words, `natural` fixes
+ *  punctuation and fillers, `polished` also rephrases. */
+export type DictationStyle = 'verbatim' | 'natural' | 'polished'
+
+export interface DictationPrefs {
+  cleanup: boolean
+  style: DictationStyle
+}
+
+export interface DictationCounts {
+  words: number
+  seconds: number
+  dictations: number
+}
+
+export interface DictationStats {
+  today: DictationCounts
+  days: string[]
+  total: DictationCounts
+  words_per_minute: number
+  minutes_saved: number
+}
+
+export interface DictationHistoryEntry {
+  id?: string
+  date: number
+  text: string
+  words: number
+  seconds: number
+  app: string | null
+}
+
+/** `GET /api/audio/dictation` (and the `POST /api/audio/dictation/config` reply): the profile's
+ *  whole dictation state in one read. */
+export interface DictationStateResponse {
+  ok: boolean
+  words: string[]
+  replacements: DictationReplacement[]
+  snippets: DictationSnippet[]
+  prefs: DictationPrefs
+  stats: DictationStats
+  history: DictationHistoryEntry[]
+}
+
+/** Any subset of the dictation state to replace; omitted fields stay as they are. */
+export interface DictationConfigPatch {
+  words?: string[]
+  replacements?: Array<Pick<DictationReplacement, 'from' | 'to'>>
+  snippets?: Array<Pick<DictationSnippet, 'trigger' | 'text'>>
+  prefs?: Partial<DictationPrefs>
+  /** Empty the history; the day numbers stay. */
+  clear_history?: boolean
+}
+
 export interface AudioSpeakResponse {
   ok: boolean
   data_url: string

@@ -4,10 +4,10 @@ import type { ChangeEvent, ReactNode } from 'react'
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { type SetURLSearchParams, useSearchParams } from 'react-router'
 
+import { getAnakotConfigSchema, getElevenLabsVoices } from '@/anakot'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
-import { getElevenLabsVoices, getAnakotConfigSchema } from '@/anakot'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
 import { isSubmitEnter } from '@/lib/ime'
@@ -33,7 +33,7 @@ import { normalizeProfileKey } from '@/store/profile'
 import { repoDiscoveryPolicyFromConfig, repoDiscoveryPolicySignature, scanAndRecordRepos } from '@/store/projects'
 import { $settingsRequestProfile } from '@/store/settings-scope'
 import { usePortalShell } from '@/store/shell-variant'
-import type { ConfigFieldSchema, AnakotConfigRecord } from '@/types/anakot'
+import type { AnakotConfigRecord, ConfigFieldSchema } from '@/types/anakot'
 
 import { useAgentSettingsEditorCopy } from '../agent-settings/settings-copy'
 import { useAgentSettingsLayoutCopy } from '../agent-settings/settings-layout-copy'
@@ -57,6 +57,7 @@ import { ConfigTransferGroup } from './config-transfer'
 import { DELEGATION_ROUTE_COMPANION_KEY, DelegationRouteRow } from './delegation-route-row'
 import { DelegationRoutingSlot } from './delegation/routing-section'
 import { SubagentModelGate } from './delegation/subagent-model-gate'
+import { DictationSettings } from './dictation-settings'
 import {
   clearsEnabledToolsets,
   configFieldValue,
@@ -1078,6 +1079,7 @@ function ConfigSettingsInner({
         writeScope={writeScope}
       />
       {activeSectionId === 'voice' && !compactAgent ? <VoiceDesktopRows subpage={subpage} /> : null}
+      {activeSectionId === 'voice' && !compactAgent ? <DictationSettings subpage={subpage} /> : null}
       {showEmptyState ? <EmptyState description={c.emptyDesc} title={c.emptyTitle} /> : renderFields(trailingFields)}
     </>
   )

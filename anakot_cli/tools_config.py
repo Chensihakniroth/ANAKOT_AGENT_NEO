@@ -191,6 +191,8 @@ TOOL_CATEGORIES: dict[str, dict[str, Any]] = {
     "stt": {
         "name": "Speech-to-Text", "icon": "🎙️",
         "providers": [
+            _row(_STT_LABELS["parakeet"], "local · free", "NVIDIA Parakeet TDT 0.6B v3 via sherpa-onnx — 25 languages, no API key",
+                 stt_provider="parakeet", post_setup="parakeet"),
             _row(_STT_LABELS["local"], "★ recommended · free", "faster-whisper on-device, no API key", stt_provider="local",
                  post_setup="faster_whisper"),
             _row("Nous Subscription", "subscription", "Managed OpenAI transcription billed to your subscription",

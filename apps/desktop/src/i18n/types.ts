@@ -1123,6 +1123,32 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
       voiceShortcutHintDesc: string
       desktopReadAloudTitle: string
       desktopReadAloudDesc: string
+      dictationTitle: string
+      dictationDesc: string
+      dictationCleanupTitle: string
+      dictationCleanupDesc: string
+      dictationStyleTitle: string
+      dictationStyleDesc: string
+      dictationStyleVerbatim: string
+      dictationStyleNatural: string
+      dictationStylePolished: string
+      dictationWordsTitle: string
+      dictationWordsDesc: string
+      dictationWordsPlaceholder: string
+      dictationReplacementsTitle: string
+      dictationReplacementsDesc: string
+      dictationSnippetsTitle: string
+      dictationSnippetsDesc: string
+      dictationTrigger: string
+      dictationSay: string
+      dictationInsert: string
+      dictationAdd: string
+      dictationRemove: string
+      dictationStatsTitle: string
+      dictationStatsSummary: (words: number, minutes: number, dictations: number) => string
+      dictationClearHistory: string
+      dictationLoadFailed: string
+      dictationSaveFailed: string
       showOptions: string
     }
     hudModifier: {

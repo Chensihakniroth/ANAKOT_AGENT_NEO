@@ -47,6 +47,7 @@ MAX_FILE_SIZE = 25 * 1024 * 1024  # 25 MB
 # feeds the `anakot tools` picker, the dashboard selects and the auto-correction sets below.
 # DeepInfra has no static list: its picker reads the live catalog.
 STT_MODEL_CATALOG = {
+    "parakeet": ["parakeet-tdt-0.6b-v3"],
     "local": ["base", "tiny", "small", "medium", "large-v3", "turbo"],
     "groq": ["whisper-large-v3-turbo", "whisper-large-v3"],
     "openai": ["whisper-1", "gpt-4o-mini-transcribe", "gpt-4o-transcribe", "gpt-transcribe"],
@@ -69,10 +70,13 @@ RETIRED_GROQ_MODELS = frozenset({"distil-whisper-large-v3-en"})
 # (``anakot tools``, the desktop Voice settings) and every transcription error, on the relay and the
 # desktop's client-direct path (``speech.voice.client_config`` ships the label), use it.
 BUILTIN_STT_LABELS = {
-    "local": "Local Whisper", "local_command": "Local command", "groq": "Groq", "openai": "OpenAI",
+    "parakeet": "Parakeet (local)", "local": "Local Whisper", "local_command": "Local command",
+    "groq": "Groq", "openai": "OpenAI",
     "mistral": "Mistral Voxtral", "xai": "xAI", "elevenlabs": "ElevenLabs Scribe", "deepinfra": "DeepInfra",
     "gemini": "Google Gemini"}
 BUILTIN_STT_PROVIDERS = frozenset(BUILTIN_STT_LABELS)
+# Built-in providers that run on this machine: audio never leaves it and no upload cap applies.
+LOCAL_STT_PROVIDERS = frozenset({"parakeet", "local", "local_command"})
 
 
 def stt_provider_label(provider: str) -> str:
@@ -88,7 +92,7 @@ def stt_provider_label(provider: str) -> str:
 
 
 # Built-in providers that upload audio to a remote API.
-CLOUD_STT_PROVIDERS = frozenset(BUILTIN_STT_PROVIDERS - {"local", "local_command"})
+CLOUD_STT_PROVIDERS = frozenset(BUILTIN_STT_PROVIDERS - LOCAL_STT_PROVIDERS)
 
 
 def _error_result(error: str, **extra: Any) -> dict[str, Any]:

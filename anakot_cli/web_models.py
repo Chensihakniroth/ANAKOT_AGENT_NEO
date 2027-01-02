@@ -110,6 +110,25 @@ class AudioTranscriptionRequest(BaseModel):
     data_url: str
     mime_type: Optional[str] = None
 
+
+class DictationRequest(BaseModel):
+    data_url: str
+    mime_type: Optional[str] = None
+    # The app the words will land in ("Slack"), named to the clean-up like KOHI does.
+    app: Optional[str] = None
+
+
+class DictationConfigPatch(BaseModel):
+    """Any subset of the dictionary, replacements, snippets and prefs (absent = untouched)."""
+
+    words: Optional[list[str]] = None
+    replacements: Optional[list[dict]] = None
+    snippets: Optional[list[dict]] = None
+    prefs: Optional[dict] = None
+    # Empty the dictation history (the day numbers stay).
+    clear_history: Optional[bool] = None
+
+
 class ManagedFileUpload(BaseModel):
     path: str
     data_url: str

@@ -37,6 +37,7 @@ ANCHORS: dict[str, str | tuple[str, ...]] = {
     "wake": "pyopen_wakeword",
     "wake-openwakeword": "pyopen_wakeword",
     "wake-sherpa": "sherpa_onnx",
+    "stt-parakeet": "sherpa_onnx",
     "wake-porcupine": "pvporcupine",
     "fal": "fal_client",
     "messaging": "telegram",

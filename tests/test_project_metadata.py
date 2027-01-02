@@ -117,6 +117,7 @@ def test_lazy_installable_extras_excluded_from_all():
         "edge-tts", "tts-premium",
         "voice",  # faster-whisper / sounddevice / numpy (composes stt-whisper + audio-io)
         "stt-whisper",
+        "stt-parakeet",
         "modal", "daytona", "vercel",
         "messaging", "slack", "matrix", "matrix-e2ee", "feishu",
         "telegram", "discord",
