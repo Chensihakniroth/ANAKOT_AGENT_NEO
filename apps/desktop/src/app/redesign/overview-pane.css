@@ -994,14 +994,6 @@
   text-align: center;
 }
 
-.portal-overview-live-idle-ring {
-  width: 2.75rem;
-  height: 2.75rem;
-  border: 1px solid color-mix(in srgb, var(--portal-text-primary) 14%, transparent);
-  border-radius: var(--portal-radius-round);
-  box-shadow: 0 0 0 0.75rem color-mix(in srgb, var(--portal-text-primary) 6%, transparent);
-}
-
 .portal-overview-live-idle-text {
   display: flex;
   flex-direction: column;

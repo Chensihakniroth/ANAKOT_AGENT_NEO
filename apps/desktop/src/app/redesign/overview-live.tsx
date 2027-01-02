@@ -47,7 +47,6 @@ export function OverviewLiveBody() {
   if (!caption.speaking || caption.active < 0) {
     return (
       <div className="portal-overview-live-idle" data-section="live">
-        <span aria-hidden className="portal-overview-live-idle-ring" />
         <p className="portal-overview-live-idle-text">
           <strong>{copy.quietTitle}</strong>
           <span>{copy.quietBody}</span>
