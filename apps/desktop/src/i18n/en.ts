@@ -1320,6 +1320,35 @@ export const en: Translations = {
       desktopReadAloudTitle: 'Read replies aloud in this app',
       desktopReadAloudDesc:
         'Speak each finished reply in Desktop. Same switch as the composer button; it applies to every open window, and turning it off stops a reply mid-sentence. "Read Responses Aloud" below is for messaging and the CLI.',
+      dictationTitle: 'Dictation',
+      dictationDesc:
+        'What dictation inserts into the draft. Hold the voice shortcut to talk, double-tap to keep listening, Escape to cancel.',
+      dictationCleanupTitle: 'Clean up dictation',
+      dictationCleanupDesc:
+        'Let the auxiliary model tidy the transcript — punctuation, filler words — before it lands. The audio never leaves this machine.',
+      dictationStyleTitle: 'Clean-up style',
+      dictationStyleDesc: 'Verbatim keeps your words; Natural fixes punctuation and fillers; Polished also rephrases.',
+      dictationStyleVerbatim: 'Verbatim',
+      dictationStyleNatural: 'Natural',
+      dictationStylePolished: 'Polished',
+      dictationWordsTitle: 'Dictionary',
+      dictationWordsDesc: 'Names and jargon dictation should always spell this way.',
+      dictationWordsPlaceholder: 'Add a word',
+      dictationReplacementsTitle: 'Replacements',
+      dictationReplacementsDesc: 'Swap a spoken phrase for fixed text after transcription.',
+      dictationSnippetsTitle: 'Snippets',
+      dictationSnippetsDesc: 'Say the trigger to insert its expansion — a signature, an address, a link.',
+      dictationTrigger: 'Trigger',
+      dictationSay: 'Say',
+      dictationInsert: 'Insert',
+      dictationAdd: 'Add',
+      dictationRemove: 'Remove',
+      dictationStatsTitle: 'Dictation numbers',
+      dictationStatsSummary: (words: number, minutes: number, dictations: number) =>
+        `${words} words · ${minutes} min saved · ${dictations} dictations`,
+      dictationClearHistory: 'Clear history',
+      dictationLoadFailed: 'Could not load the dictation settings.',
+      dictationSaveFailed: 'Could not save the dictation settings.',
       showOptions: 'Show options'
     },
     hudModifier: {

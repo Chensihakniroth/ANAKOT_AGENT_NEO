@@ -85,6 +85,16 @@ def test_the_config_route_replaces_any_subset_and_reads_it_back(client):
     assert state["snippets"][0]["text"] == "Belle journée"
 
 
+def test_clearing_the_history_keeps_the_numbers(client, heard):
+    client.post("/api/audio/dictation", json={"data_url": _data_url()})
+    before = client.get("/api/audio/dictation").json()
+    assert len(before["history"]) == 1
+
+    after = client.post("/api/audio/dictation/config", json={"clear_history": True}).json()
+    assert after["history"] == []
+    assert after["stats"]["total"] == before["stats"]["total"]
+
+
 def test_a_clip_comes_back_with_the_dictionary_and_snippets_applied(client, heard):
     client.post("/api/audio/dictation/config", json={
         "words": ["Supabase"],

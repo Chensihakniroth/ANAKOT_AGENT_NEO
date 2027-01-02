@@ -268,6 +268,8 @@ async def update_dictation_config(payload: DictationConfigPatch, profile: Option
             store.set_snippets(payload.snippets)
         if payload.prefs is not None:
             store.set_prefs(payload.prefs)
+        if payload.clear_history:
+            store.clear_history()
         return _dictation_view(store)
 
     return {"ok": True, **await _run_config_scoped(profile, _run)}

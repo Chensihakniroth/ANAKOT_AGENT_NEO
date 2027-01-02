@@ -125,6 +125,8 @@ class DictationConfigPatch(BaseModel):
     replacements: Optional[list[dict]] = None
     snippets: Optional[list[dict]] = None
     prefs: Optional[dict] = None
+    # Empty the dictation history (the day numbers stay).
+    clear_history: Optional[bool] = None
 
 
 class ManagedFileUpload(BaseModel):

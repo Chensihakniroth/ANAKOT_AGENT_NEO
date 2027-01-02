@@ -9,7 +9,9 @@ import type {
   CancelUpdateResponse,
   CuratorStatusResponse,
   DebugShareResponse,
+  DictationConfigPatch,
   DictationResponse,
+  DictationStateResponse,
   ElevenLabsVoicesResponse,
   MemoryProviderConfig,
   MemoryProviderOAuthStatus,
@@ -308,6 +310,28 @@ export function dictateAudio(
   return owner
     ? anakotApiAs<DictationResponse>(owner, request)
     : anakotApi<DictationResponse>({ ...profileScoped(), ...request })
+}
+
+/** The profile's dictation state (`GET /api/audio/dictation`): dictionary, replacements,
+ *  snippets, prefs, numbers and the recent history. */
+export function getDictationState(owner?: ResolvedOwner): Promise<DictationStateResponse> {
+  const request = { path: '/api/audio/dictation', method: 'GET' }
+
+  return owner
+    ? anakotApiAs<DictationStateResponse>(owner, request)
+    : anakotApi<DictationStateResponse>({ ...profileScoped(), ...request })
+}
+
+/** Replace any subset of the profile's dictation config; the reply is the new state. */
+export function updateDictationConfig(
+  patch: DictationConfigPatch,
+  owner?: ResolvedOwner
+): Promise<DictationStateResponse> {
+  const request = { path: '/api/audio/dictation/config', method: 'POST', body: patch }
+
+  return owner
+    ? anakotApiAs<DictationStateResponse>(owner, request)
+    : anakotApi<DictationStateResponse>({ ...profileScoped(), ...request })
 }
 
 // `owner` = the speaking session's (connection, profile) — a Bot's own TTS
