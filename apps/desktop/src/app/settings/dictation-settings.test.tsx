@@ -76,7 +76,7 @@ function mount() {
 
   return render(
     <QueryClientProvider client={client}>
-      <DictationSettings subpage="speech" />
+      <DictationSettings subpage="transcription" />
     </QueryClientProvider>
   )
 }
@@ -138,12 +138,12 @@ describe('DictationSettings', () => {
     await waitFor(() => expect(mocks.update).toHaveBeenCalledWith({ clear_history: true }))
   })
 
-  it('stays off the conversation tab', async () => {
+  it('stays off the text-to-speech tab', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
     render(
       <QueryClientProvider client={client}>
-        <DictationSettings subpage="conversation" />
+        <DictationSettings subpage="speech" />
       </QueryClientProvider>
     )
 

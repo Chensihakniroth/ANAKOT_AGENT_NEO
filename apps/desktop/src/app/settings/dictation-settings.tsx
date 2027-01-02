@@ -100,8 +100,8 @@ export function DictationSettings({ subpage }: { subpage?: string }) {
   const [newReplacement, setNewReplacement] = useState({ from: '', to: '' })
   const [newSnippet, setNewSnippet] = useState({ trigger: '', text: '' })
 
-  // The panel belongs to the speech tab; a page drawn without tabs shows it too.
-  const visible = subpage === undefined || subpage === 'speech'
+  // The panel belongs to the transcription tab (stt.*); a page drawn without tabs shows it too.
+  const visible = subpage === undefined || subpage === 'transcription'
 
   const { data, error } = useQuery({
     enabled: visible,
