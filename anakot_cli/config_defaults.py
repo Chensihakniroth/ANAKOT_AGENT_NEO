@@ -2304,6 +2304,11 @@ DEFAULT_CONFIG: dict[str, Any] = {
         # Refresh an installed cua-driver during `anakot update` (best-effort, macOS only). Turn off
         # e.g. on non-admin accounts where /Applications isn't writable.
         "refresh_cua_driver": True,
+        # Which products a source update (and install) rebuilds: "all" (default) or a comma list
+        # drawn from tui, web, desktop, webapp — e.g. "desktop" for a Desktop-GUI-only checkout.
+        # A skipped product's Node dependencies are not downloaded either, and it still builds on
+        # demand the first time it is launched.
+        "source_products": "all",
     },
     # LSP diagnostics (pyright, gopls, rust-analyzer...) in the post-write lint check of
     # write_file/patch. Runs only when the cwd or edited file is inside a git worktree; otherwise

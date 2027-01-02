@@ -243,6 +243,14 @@ _SCHEMA_OVERRIDES: dict[str, dict[str, Any]] = {
             "not writable."
         ),
     },
+    "updates.source_products": {
+        "type": "string",
+        "description": (
+            "Products a source update rebuilds: 'all' (default) or a comma list from "
+            "tui, web, desktop, webapp. A skipped product's Node dependencies are not "
+            "downloaded either, and it builds on demand at first launch."
+        ),
+    },
     "browser.headed": {
         "type": "boolean",
         "description": "Run the local browser in headed mode (visible window). Also keeps the window open between turns; idle sessions are still reaped after browser.inactivity_timeout.",

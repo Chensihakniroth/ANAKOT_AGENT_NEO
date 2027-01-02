@@ -189,6 +189,39 @@ def source_frontends(project_root: Path) -> tuple[str, ...]:
     return tuple(name for name in ("ui-tui", "web") if (project_root / name / "package.json").is_file())
 
 
+#: Products a source update (and install) can build, and the workspace each frontend product
+#: compiles from. ``updates.source_products`` picks a subset; the skipped ones download no Node
+#: dependencies and still build on demand the first time they are launched (their launch paths
+#: check ``source_product_current`` themselves).
+SOURCE_PRODUCTS = ("tui", "web", "desktop", "webapp")
+_FRONTEND_PRODUCTS = {"ui-tui": "tui", "web": "web"}
+
+
+def source_products_enabled() -> frozenset[str]:
+    """The products a source update builds, from ``updates.source_products`` (default ``all``).
+
+    ``all`` (or an absent/empty/malformed value) means every product: a typo must never
+    silently skip a build someone relies on. Unknown names are dropped; a list naming no known
+    product falls back to ``all`` for the same reason.
+    """
+    try:
+        from anakot_cli.config import load_config
+
+        section = (load_config() or {}).get("updates", {})
+        value = section.get("source_products", "all") if isinstance(section, dict) else "all"
+    except Exception:  # health: allow BLE001 -- an unreadable config must not skip builds
+        return frozenset(SOURCE_PRODUCTS)
+    if isinstance(value, str):
+        names = [name.strip().lower() for name in value.replace(",", " ").split()]
+    elif isinstance(value, (list, tuple)):
+        names = [str(name).strip().lower() for name in value]
+    else:
+        names = []
+    if not names or "all" in names:
+        return frozenset(SOURCE_PRODUCTS)
+    return frozenset(names) & frozenset(SOURCE_PRODUCTS) or frozenset(SOURCE_PRODUCTS)
+
+
 class ProductBuildError(RuntimeError):
     """One or more products failed; every independent product was still attempted."""
 
@@ -233,10 +266,16 @@ def build_update_products(project_root: Path, *, desktop: bool, after_dependenci
             return False
 
     attempt("feature dependencies", lambda: _install_configured_features_missing_deps(project_root))
-    frontends = source_frontends(project_root)
-    if not frontends and after_dependencies is not None:
+    products = source_products_enabled()
+    if products != frozenset(SOURCE_PRODUCTS):
+        chosen = ", ".join(name for name in SOURCE_PRODUCTS if name in products)
+        print(f"  ⓘ Building only {chosen} (updates.source_products); the others build on first launch")
+    frontends = tuple(name for name in source_frontends(project_root)
+                      if _FRONTEND_PRODUCTS.get(name, name) in products)
+    desktop = desktop and "desktop" in products
+    if not frontends and not desktop and after_dependencies is not None:
         after_dependencies()
-    if frontends:
+    if frontends or desktop:
         desktop_built = False
         env: dict = {}
         workspaces = frontends + (("apps/desktop",) if desktop else ())
@@ -252,7 +291,7 @@ def build_update_products(project_root: Path, *, desktop: bool, after_dependenci
         # Every product compiles from these node_modules: without them there is nothing to build.
         prepared = attempt("Node dependencies", lambda: node_dependencies(workspaces))
         desktop_skipped = False
-        if not prepared and desktop and env:
+        if not prepared and desktop and env and frontends:
             # Only apps/desktop brings native addons (node-pty, electron) into the union: a host
             # whose compiler cannot build them must still get the TUI and web UI it runs.
             print("  → Retrying Node dependencies without the desktop app")
@@ -291,7 +330,7 @@ def build_update_products(project_root: Path, *, desktop: bool, after_dependenci
             # One whole line the Desktop hand-off scripts match: the follow-up text is truncated
             # and names whichever products failed first, so it cannot say if THIS app was rebuilt.
             print(f"  Desktop app build owed: {desktop_reason} failed")
-    if (project_root / "apps/desktop/scripts/build-webapp.mjs").is_file():
+    if "webapp" in products and (project_root / "apps/desktop/scripts/build-webapp.mjs").is_file():
         # Its dependencies live in a private workspace, so it never waits on the union above.
         attempt("Webapp build", lambda: _rebuild_served_webapp(project_root, publish_stage))
     # A configured memory provider that no longer ships in core is installed from the
