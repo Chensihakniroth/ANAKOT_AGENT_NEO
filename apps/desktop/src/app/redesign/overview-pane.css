@@ -759,8 +759,53 @@
   justify-content: center;
 }
 
-/* The ring of ticks around the orb (Overview live draft B): still and dim at rest, lifting and
-   turning the brand ink while the voice is out. */
+/* The orb's ambient glow: absent at rest, breathing softly from behind once the voice is out. */
+.portal-overview-orb-frame::before {
+  content: '';
+  position: absolute;
+  inset: -1.25rem;
+  border-radius: var(--portal-radius-round);
+  background: radial-gradient(circle, color-mix(in srgb, var(--portal-text-brand) 20%, transparent), transparent 68%);
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+  pointer-events: none;
+}
+
+.portal-overview-orb-frame[data-speaking]::before {
+  opacity: 1;
+  transform: scale(1);
+  animation: portal-overview-orb-glow 2.4s ease-in-out infinite;
+}
+
+@keyframes portal-overview-orb-glow {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* A hairline orbit just outside the orb; while the voice is out one brand-lit arc sweeps round it. */
+.portal-overview-halo-ring {
+  position: absolute;
+  inset: 0.4375rem;
+  border: 1px solid color-mix(in srgb, var(--portal-text-primary) 8%, transparent);
+  border-top-color: transparent;
+  border-radius: var(--portal-radius-round);
+  pointer-events: none;
+}
+
+.portal-overview-orb-frame[data-speaking] .portal-overview-halo-ring {
+  border-top-color: var(--portal-text-brand);
+  animation: portal-overview-halo-orbit 2.6s linear infinite;
+}
+
+@keyframes portal-overview-halo-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The ring of ticks around the orb: a voiceprint at rest, a travelling swell while speaking. */
 .portal-overview-halo {
   position: absolute;
   inset: -0.625rem;
@@ -768,33 +813,35 @@
 }
 
 .portal-overview-halo > i {
+  --portal-halo-angle: 0deg;
+
   position: absolute;
   top: 50%;
   left: 50%;
   width: 0.15625rem;
-  height: 0.5rem;
-  margin: -0.25rem 0 0 -0.078125rem;
   border-radius: var(--portal-radius-round);
-  background: color-mix(in srgb, var(--portal-text-primary) 16%, transparent);
+  background: color-mix(in srgb, var(--portal-text-primary) 20%, transparent);
+  transform: translate(-50%, -50%) rotate(var(--portal-halo-angle)) translateY(-3.125rem);
   transform-origin: 50% 50%;
-  transition: height 0.25s ease, background 0.25s ease, opacity 0.25s ease;
+  transition: background 0.3s ease, box-shadow 0.3s ease, opacity 0.3s ease;
 }
 
 .portal-overview-orb-frame[data-speaking] .portal-overview-halo > i {
   background: var(--portal-text-brand);
+  box-shadow: 0 0 0.375rem color-mix(in srgb, var(--portal-text-brand) 55%, transparent);
   animation: portal-overview-halo-spoke 1.2s ease-in-out infinite;
 }
 
 @keyframes portal-overview-halo-spoke {
   0%,
   100% {
-    height: 0.375rem;
-    opacity: 0.3;
+    opacity: 0.35;
+    transform: translate(-50%, -50%) rotate(var(--portal-halo-angle)) translateY(-3.125rem) scaleY(0.55);
   }
 
   45% {
-    height: 1.0625rem;
-    opacity: 0.95;
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(var(--portal-halo-angle)) translateY(-3.125rem) scaleY(1.85);
   }
 }
 
@@ -972,6 +1019,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .portal-overview-orb-frame[data-speaking]::before,
+  .portal-overview-orb-frame[data-speaking] .portal-overview-halo-ring,
   .portal-overview-orb-frame[data-speaking] .portal-overview-halo > i,
   .portal-overview-tab[aria-pressed='true'] .portal-overview-tab-dot,
   .portal-overview-status-dot[data-status='live'],

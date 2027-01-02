@@ -9,14 +9,23 @@ import { useOverviewLiveCopy } from './overview-live-copy'
 /** Ticks in the ring around the orb (the mock's 44-spoke halo). */
 export const OVERVIEW_HALO_TICKS = 44
 
+/** Spoke length at rest (in rem): a slow six-lobed voiceprint around the ring instead of 44
+ *  identical dashes, so the halo reads as a waveform even when nothing is sounding. */
+function haloSpokeHeight(index: number): number {
+  return 0.28 + 0.36 * (0.5 + 0.5 * Math.sin((index / OVERVIEW_HALO_TICKS) * Math.PI * 12))
+}
+
 /** The ring of ticks around the Overview orb while the Live tab is showing: still at rest,
- *  pumping while the agent's voice is coming out of the speakers. */
+ *  pumping while the agent's voice is coming out of the speakers. The stagger is a full phase
+ *  spread across the circle, so the swell travels round the ring like a voiceprint rather than
+ *  pulsing all at once. */
 export function OverviewHaloTicks() {
   const ticks = Array.from({ length: OVERVIEW_HALO_TICKS }, (_, index) => {
     const angle = (360 / OVERVIEW_HALO_TICKS) * index
     const style = {
-      animationDelay: `${-(((index * 7) % 13) / 10).toFixed(2)}s`,
-      transform: `rotate(${angle}deg) translateY(-3.125rem)`
+      '--portal-halo-angle': `${angle}deg`,
+      animationDelay: `${-((index / OVERVIEW_HALO_TICKS) * 1.2).toFixed(3)}s`,
+      height: `${haloSpokeHeight(index).toFixed(3)}rem`
     } as CSSProperties
 
     return <i key={index} style={style} />
@@ -24,6 +33,7 @@ export function OverviewHaloTicks() {
 
   return (
     <span aria-hidden className="portal-overview-halo">
+      <span className="portal-overview-halo-ring" />
       {ticks}
     </span>
   )
