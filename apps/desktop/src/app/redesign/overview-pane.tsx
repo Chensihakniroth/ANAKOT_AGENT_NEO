@@ -1,9 +1,10 @@
 import './overview-pane.css'
 
 import { useStore } from '@nanostores/react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
 
+import { type CronJob, pauseCronJob, resumeCronJob, type SessionInfo } from '@/anakot'
 import { useChatItemsCopy } from '@/app/chat/items/chat-items-copy'
 import { useChatItems } from '@/app/chat/items/use-chat-items'
 import { OverviewAgentScreen } from '@/app/chat/sidebar/portal/portal-agent-screen'
@@ -24,7 +25,6 @@ import { Switch } from '@/components/ui/switch'
 import { Tip } from '@/components/ui/tooltip'
 import { ContribRender } from '@/contrib/react/boundary'
 import type { DesktopAgentRoster } from '@/global'
-import { type CronJob, pauseCronJob, resumeCronJob, type SessionInfo } from '@/anakot'
 import { useI18n } from '@/i18n'
 import { openExternalLink } from '@/lib/external-link'
 import { Plus } from '@/lib/icons'
@@ -58,7 +58,10 @@ import { $delegatingSessionIds, $sessionDotStateById } from '@/store/session-dot
 import { $focusedStoredSessionId } from '@/store/session-focus'
 import { $sessionStates } from '@/store/session-states'
 import { $toolProgress } from '@/store/tool-progress'
+import { $voiceCaption } from '@/store/voice-captions'
 
+import { OverviewHaloTicks, OverviewLiveBody } from './overview-live'
+import { useOverviewLiveCopy } from './overview-live-copy'
 import { OVERVIEW_STATUS_LABELS, useDebouncedOverviewStatus } from './overview-status'
 
 export const OVERVIEW_PANE_ID = 'portal-overview'
@@ -457,6 +460,8 @@ function OverviewRoutinesSection({
 function OverviewPaneContent() {
   const advancedChrome = useStore($showsAdvancedChrome)
   const copy = useChatItemsCopy()
+  const liveCopy = useOverviewLiveCopy()
+  const caption = useStore($voiceCaption)
   const navigate = useNavigate()
   const focusedId = useStore($focusedStoredSessionId)
   const runtimeId = useStore($activeSessionId)
@@ -470,6 +475,22 @@ function OverviewPaneContent() {
   const profile = owner.profile ?? ambientProfile
   const { name, orbConnectionId } = useOverviewAgent(owner.connectionId, focusedId, profile)
   const [itemFilter, setItemFilter] = useState<'all' | 'artifacts' | 'files' | 'links'>('all')
+
+  // The Live tab opens itself while the agent is speaking and steps back to Overview once the
+  // speech is over — unless the person picked a tab by hand during that speech session.
+  const speaking = caption.speaking
+  const [picked, setPicked] = useState<'live' | 'overview' | null>(null)
+  const liveTab = picked === null ? speaking : picked === 'live'
+
+  useEffect(() => {
+    if (!speaking) {
+      setPicked(null)
+    }
+  }, [speaking])
+
+  const selectTab = (live: boolean) => {
+    setPicked(live ? 'live' : 'overview')
+  }
 
   const openRoutine = (job: (typeof routines)[number]) => {
     selectRoutine(refOf({ ...job, profile: job.profile ?? profile ?? 'default' }))
@@ -541,24 +562,50 @@ function OverviewPaneContent() {
     >
       <div className="portal-overview-inner">
         <header className="portal-overview-agent" data-section="agent">
-          <span className="portal-overview-orb">
-            <AgentOrb
-              className="portal-overview-orb-tile"
-              connectionId={orbConnectionId}
-              profile={profile}
-              size={88}
-            />
+          <span
+            className="portal-overview-orb-frame"
+            data-live={liveTab ? '' : undefined}
+            data-speaking={liveTab && speaking ? '' : undefined}
+          >
+            {liveTab && <OverviewHaloTicks />}
+            <span className="portal-overview-orb">
+              <AgentOrb
+                className="portal-overview-orb-tile"
+                connectionId={orbConnectionId}
+                profile={profile}
+                size={88}
+              />
+            </span>
           </span>
           <h2 className="portal-overview-name">{name}</h2>
           <p aria-live="polite" className="portal-overview-status">
-            <span aria-hidden className="portal-overview-status-dot" data-status={status} />
-            <span className="portal-overview-status-word" data-status={status}>
-              {OVERVIEW_STATUS_LABELS[status]}
+            <span aria-hidden className="portal-overview-status-dot" data-status={speaking ? 'live' : status} />
+            <span className="portal-overview-status-word" data-status={speaking ? 'live' : status}>
+              {speaking ? liveCopy.statusSpeaking : OVERVIEW_STATUS_LABELS[status]}
             </span>
           </p>
         </header>
 
-        {needs.length > 0 && (
+        <div aria-label={liveCopy.tabsLabel} className="portal-overview-tabs" role="group">
+          <button
+            aria-pressed={!liveTab}
+            className="portal-overview-tab"
+            onClick={() => selectTab(false)}
+            type="button"
+          >
+            {liveCopy.tabOverview}
+          </button>
+          <button aria-pressed={liveTab} className="portal-overview-tab" onClick={() => selectTab(true)} type="button">
+            <span aria-hidden className="portal-overview-tab-dot" />
+            {liveCopy.tabLive}
+          </button>
+        </div>
+
+        {liveTab ? (
+          <OverviewLiveBody />
+        ) : (
+          <>
+            {needs.length > 0 && (
           <section className="portal-overview-section" data-section="needs">
             <h3 className="portal-overview-section-label">Needs you</h3>
             <div className="portal-overview-needs">
@@ -633,6 +680,8 @@ function OverviewPaneContent() {
             )}
           </div>
         </section>
+          </>
+        )}
       </div>
     </section>
   )

@@ -9,6 +9,7 @@ without requiring the ``piper-tts`` package to actually be installed
 import json
 import sys
 import types
+import wave
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -72,13 +73,14 @@ class _StubPiperVoice:
         instance.use_cuda = use_cuda
         return instance
 
-    def synthesize_wav(self, text, wav_file, syn_config=None):
+    def synthesize_wav(self, text, wav_file, syn_config=None, set_wav_format=True):
         # Minimal valid WAV: an empty frame set is fine for our size check.
         # The wave module accepts any frames; we just need the file to exist
         # with non-zero bytes after close.
-        wav_file.setnchannels(1)
-        wav_file.setsampwidth(2)
-        wav_file.setframerate(22050)
+        if set_wav_format:
+            wav_file.setnchannels(1)
+            wav_file.setsampwidth(2)
+            wav_file.setframerate(22050)
         wav_file.writeframes(b"\x00\x00" * 1024)
         _StubPiperVoice.calls.append((text, getattr(self, "model_path", ""), syn_config))
 
@@ -128,6 +130,22 @@ class TestGeneratePiperTts:
         # But both synthesize calls went through.
         assert [c[0] for c in _StubPiperVoice.calls] == ["one", "two"]
 
+
+    def test_clause_pause_splits_a_sentence_at_commas(self, tmp_path, monkeypatch):
+        """clause_pause reads a sentence clause by clause with silence between, the way a
+        person pauses mid-sentence instead of running a whole sentence on one tank of air."""
+        model = self._prepare_voice_files(tmp_path)
+        monkeypatch.setattr(tts_tool, "_import_piper", lambda: _StubPiperVoice)
+        fake_syn_cls = MagicMock()
+        monkeypatch.setitem(sys.modules, "piper", types.SimpleNamespace(SynthesisConfig=fake_syn_cls))
+        out_path = str(tmp_path / "out.wav")
+        config = {"piper": {"voice": str(model), "clause_pause": 0.1}}
+
+        tts_tool._generate_piper_tts("One thing, another thing; a third.", out_path, config)
+
+        assert [c[0] for c in _StubPiperVoice.calls] == ["One thing,", "another thing;", "a third."]
+        with wave.open(out_path, "rb") as w:
+            assert w.getnframes() == 1024 * 3 + 2 * int(22050 * 0.1)
 
     def test_speaker_id_alone_triggers_synconfig(self, tmp_path, monkeypatch):
         """Setting ONLY speaker_id (no other advanced knobs) still constructs SynthesisConfig.

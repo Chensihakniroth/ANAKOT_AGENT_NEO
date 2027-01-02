@@ -15,6 +15,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from anakot_cli import web_server
 import anakot_cli.web_server_gateway as _web_server_gateway
+from anakot_cli.web_routers.audio import _speak_gap_pcm
 
 
 @pytest.fixture
@@ -66,13 +67,23 @@ def _speak(stream_client, *sentences: str) -> dict:
         start = conn.receive_json()
         assert start["type"] == "start"
         audio = b""
+        captions: list[str] = []
         while True:
             frame = conn.receive()
             if frame.get("bytes") is not None:
                 audio += frame["bytes"]
-            elif json.loads(frame["text"]) == {"type": "end"}:
+            else:
+                message = json.loads(frame["text"])
+                if message.get("type") == "caption":
+                    captions.append(message["text"])
+                    continue
+                assert message == {"type": "end"}
                 break
-        assert audio == b"\x01\x02" * len(sentences)
+        # Every sentence ends with the inter-sentence breath: silence bytes, never audio.
+        gap = _speak_gap_pcm(type("S", (), {"sample_rate": start["sample_rate"], "channels": start["channels"]})())
+        plain = audio.replace(gap, b"")
+        assert plain == b"\x01\x02" * len(sentences)
+        assert len(captions) == len(sentences) and all(captions)
     return start
 
 
@@ -161,7 +172,9 @@ def test_start_frame_carries_rate_learned_during_first_stream(stream_client, mon
     with stream_client.websocket_connect(_url()) as conn:
         conn.send_text(json.dumps({"text": "Hello there.", "done": True}))
         assert conn.receive_json() == {"type": "start", "sample_rate": 44100, "channels": 1}
+        assert conn.receive_json() == {"type": "caption", "text": "Hello there."}
         assert conn.receive_bytes() == b"\x01\x02"
+        assert conn.receive_bytes() == _speak_gap_pcm(streamer)
         assert conn.receive_json() == {"type": "end"}
 
 
@@ -174,8 +187,10 @@ def test_streams_pcm_frames_then_end(stream_client, monkeypatch):
         start = conn.receive_json()
         assert start == {"type": "start", "sample_rate": 24000, "channels": 1}
 
+        assert conn.receive_json() == {"type": "caption", "text": "Hello there."}
         assert conn.receive_bytes() == b"\x01\x02\x03\x04"
         assert conn.receive_bytes() == b"\x05\x06"
+        assert conn.receive_bytes() == _speak_gap_pcm(streamer)
         assert conn.receive_json() == {"type": "end"}
 
     assert streamer.requests == ["Hello there."]
@@ -195,7 +210,10 @@ def test_short_cjk_opener_is_synthesized_alone_with_configured_min_len(stream_cl
         while True:
             message = conn.receive()
             if message.get("bytes") is None:
-                assert json.loads(message["text"]) == {"type": "end"}
+                frame = json.loads(message["text"])
+                if frame.get("type") == "caption":
+                    continue
+                assert frame == {"type": "end"}
                 break
 
     assert streamer.requests[0] == "记得，叫团团.", streamer.requests
@@ -218,18 +236,27 @@ def test_long_text_is_split_across_provider_requests(stream_client, monkeypatch)
             )
         )
         assert conn.receive_json()["type"] == "start"
-        # One PCM frame per split piece, then end.
+        # One PCM frame per split piece, then end. Each piece is announced by its caption frame
+        # and followed by the inter-sentence breath (silence at the streamer's rate).
+        gap = _speak_gap_pcm(streamer)
         frames = 0
+        captions = 0
         while True:
             message = conn.receive()
             if message.get("bytes") is not None:
-                frames += 1
-            else:
-                assert json.loads(message["text"]) == {"type": "end"}
-                break
+                if message["bytes"] != gap:
+                    frames += 1
+                continue
+            frame = json.loads(message["text"])
+            if frame.get("type") == "caption":
+                captions += 1
+                continue
+            assert frame == {"type": "end"}
+            break
 
     assert len(streamer.requests) > 1
     assert frames == len(streamer.requests)
+    assert captions == len(streamer.requests)
     # Nothing lost in the split: every sentence reached the provider.
     joined = " ".join(streamer.requests)
     for fragment in ("First sentence here.", "Second sentence here.", "Third one."):
@@ -304,7 +331,13 @@ def test_edge_speak_stream_speaks_each_sentence_instead_of_whole_text_fallback(
     assert {"type": "fallback"} not in frames
     assert frames[0] == {"type": "start", "sample_rate": 24000, "channels": 1}
     assert frames[-1] == {"type": "end"}
-    assert frames[1:-1] == pcm
+    gap = _speak_gap_pcm(_FakeStreamer([]))
+    captions = [frame["text"] for frame in frames if isinstance(frame, dict) and frame.get("type") == "caption"]
+    audio = [frame for frame in frames if isinstance(frame, bytes)]
+    assert audio == [pcm[0], gap, pcm[1], gap]
+    assert len(captions) == 2
+    assert first in captions[0] and second not in captions[0]
+    assert second in captions[1] and first not in captions[1]
     assert len(calls) == 2
     assert first in calls[0] and second not in calls[0]
     assert second in calls[1] and first not in calls[1]

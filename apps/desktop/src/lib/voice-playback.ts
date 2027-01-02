@@ -1,13 +1,15 @@
 import { resolveGatewayWsUrl } from '@anakot/shared'
 
+import { getApiRequestConnection, getApiRequestProfile, speakText } from '@/anakot'
 import { openGatewaySocket } from '@/api/canonical-protocol'
 import type { OwnerScope } from '@/api/client'
-import { getApiRequestConnection, getApiRequestProfile, speakText } from '@/anakot'
 import { endAudibleSpeech, markSpeechAudible } from '@/lib/voice-audible-speech'
+import { captionCursorAt, type CaptionSpan } from '@/lib/voice-captions'
 import { directTtsConfig, type DirectTtsConfig } from '@/lib/voice-client-direct'
 import { openClientDirectSpeechSession } from '@/lib/voice-direct-speech'
 import { clearVoiceSpeechFailure, reportVoiceSpeechFailure } from '@/lib/voice-speech-failure'
 import { RECONNECT_ATTEMPT_TIMEOUT_MS, withTimeout } from '@/lib/with-timeout'
+import { clearVoiceCaption, publishVoiceCaption } from '@/store/voice-captions'
 import {
   $voicePlayback,
   setVoicePlaybackState,
@@ -241,6 +243,7 @@ export function stopVoicePlayback() {
   liveStops.clear()
   soundingUntil.clear()
   endAudibleSpeech()
+  clearVoiceCaption()
 
   if (currentAudio) {
     currentAudio.pause()
@@ -404,6 +407,11 @@ function openSpeechStream(wsUrl: string, options: VoicePlaybackOptions): SpeechS
   let finished = false
   let sentText = ''
   const pendingSends: string[] = []
+  // Live captions: each sentence arrives as a `caption` frame just before its PCM, so the
+  // sentence is placed on the same clock its buffers are scheduled on.
+  const captionSpans: CaptionSpan[] = []
+  let captionPending: null | string = null
+  let captionTicker: null | number = null
 
   let settle: (value: 'done' | 'fallback') => void = () => undefined
 
@@ -421,6 +429,13 @@ function openSpeechStream(wsUrl: string, options: VoicePlaybackOptions): SpeechS
 
       settled = true
       liveStops.delete(stop)
+
+      if (captionTicker !== null) {
+        window.clearInterval(captionTicker)
+        captionTicker = null
+      }
+
+      clearVoiceCaption()
 
       try {
         ws.close()
@@ -465,6 +480,44 @@ function openSpeechStream(wsUrl: string, options: VoicePlaybackOptions): SpeechS
     }, remainingMs + 100)
   }
 
+  const publishCaption = () => {
+    if (!context) {
+      return
+    }
+
+    const cursor = captionCursorAt(captionSpans, context.currentTime)
+
+    publishVoiceCaption({
+      active: cursor.index,
+      lines: captionSpans.map(span => span.text),
+      progress: cursor.progress,
+      speaking: true
+    })
+  }
+
+  // A new caption opens a span at the next buffer's start; later chunks of the same sentence
+  // stretch its end. No caption frame (older backend) → no caption, playback unchanged.
+  const trackCaption = (startAt: number, endAt: number) => {
+    if (captionPending !== null) {
+      captionSpans.push({ endAt, startAt, text: captionPending })
+      captionPending = null
+    } else {
+      const last = captionSpans[captionSpans.length - 1]
+
+      if (!last) {
+        return
+      }
+
+      last.endAt = endAt
+    }
+
+    if (captionTicker === null) {
+      captionTicker = window.setInterval(publishCaption, 90)
+    }
+
+    publishCaption()
+  }
+
   const schedule = (data: ArrayBuffer) => {
     if (!context) {
       return
@@ -507,6 +560,7 @@ function openSpeechStream(wsUrl: string, options: VoicePlaybackOptions): SpeechS
     source.start(startAt)
     nextStartAt = startAt + buffer.duration
     markSounding(context, nextStartAt)
+    trackCaption(startAt, nextStartAt)
 
     if (!started) {
       started = true
@@ -526,7 +580,7 @@ function openSpeechStream(wsUrl: string, options: VoicePlaybackOptions): SpeechS
       return
     }
 
-    let frame: { channels?: number; error?: string; sample_rate?: number; type?: string }
+    let frame: { channels?: number; error?: string; sample_rate?: number; text?: string; type?: string }
 
     try {
       frame = JSON.parse(event.data) as typeof frame
@@ -548,6 +602,8 @@ function openSpeechStream(wsUrl: string, options: VoicePlaybackOptions): SpeechS
       }
 
       nextStartAt = 0
+    } else if (frame.type === 'caption') {
+      captionPending = frame.text ?? ''
     } else if (frame.type === 'end') {
       finishWhenDrained(true)
     } else if (frame.type === 'fallback') {

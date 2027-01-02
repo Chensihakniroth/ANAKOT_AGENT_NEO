@@ -9,6 +9,7 @@ container. Piper and KittenTTS keep loaded models in small LRU caches registered
 from __future__ import annotations
 
 import logging
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -135,7 +136,19 @@ def _load_piper_voice_for_config(tts_config: dict[str, Any]) -> tuple[Any, dict[
     return _tts_cache_get_or_load(_piper_voice_cache, cache_key, _load_piper_voice), piper_config
 
 
-_PIPER_ADVANCED_KNOBS = ("length_scale", "noise_scale", "noise_w_scale", "volume", "normalize_audio", "speaker_id")
+_PIPER_ADVANCED_KNOBS = (
+    "length_scale", "noise_scale", "noise_w_scale", "volume", "normalize_audio", "speaker_id",
+    "sentence_silence", "clause_pause",
+)
+
+# A clause ends after one of these marks, so the voice can take a breath there the way a person
+# does mid-sentence instead of running the whole sentence on one tank of air.
+_PIPER_CLAUSE_SPLIT_RE = re.compile(r"(?<=[,;:])\s+")
+
+
+def _piper_clauses(text: str) -> list[str]:
+    """Split *text* at comma/semicolon/colon boundaries, keeping each mark attached."""
+    return [part for part in (p.strip() for p in _PIPER_CLAUSE_SPLIT_RE.split(text)) if part]
 
 
 def _generate_piper_tts(text: str, output_path: str, tts_config: dict[str, Any]) -> str:
@@ -156,12 +169,29 @@ def _generate_piper_tts(text: str, output_path: str, tts_config: dict[str, Any])
                 noise_w_scale=float(piper_config.get("noise_w_scale", 0.8)),
                 volume=float(piper_config.get("volume", 1.0)),
                 normalize_audio=bool(piper_config.get("normalize_audio", True)),
+                sentence_silence=float(piper_config.get("sentence_silence", 0.0)),
                 speaker_id=speaker_id)
         except ImportError:
             logger.warning("[Piper] SynthesisConfig not available in this piper-tts version — advanced knobs ignored")
+    try:
+        clause_pause = max(0.0, float(piper_config.get("clause_pause", 0.0)))
+    except (TypeError, ValueError):
+        clause_pause = 0.0
+    clauses = _piper_clauses(text) if syn_config is not None and clause_pause > 0 else []
     wav_path = _wav_sidecar_path(output_path)
     with wave.open(wav_path, "wb") as wav_file:
-        if syn_config is not None:
+        if len(clauses) > 1:
+            # Clause-by-clause with a breath between: the one synthesis call would run them flat.
+            rate = int(getattr(getattr(voice, "config", None), "sample_rate", 0) or 22050)
+            wav_file.setnchannels(1)
+            wav_file.setsampwidth(2)
+            wav_file.setframerate(rate)
+            silence = b"\x00\x00" * int(rate * clause_pause)
+            for index, clause in enumerate(clauses):
+                if index:
+                    wav_file.writeframes(silence)
+                voice.synthesize_wav(clause, wav_file, syn_config=syn_config, set_wav_format=False)
+        elif syn_config is not None:
             voice.synthesize_wav(text, wav_file, syn_config=syn_config)
         else:
             voice.synthesize_wav(text, wav_file)

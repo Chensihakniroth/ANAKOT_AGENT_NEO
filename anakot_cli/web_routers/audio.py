@@ -575,6 +575,19 @@ async def tts_lease(payload: TTSLeaseRequest, profile: Optional[str] = None):
     return {"ok": True, "lease": lease, "active": payload.active, **result}
 
 
+# Trailing pause after each spoken sentence on the speak-stream socket: the local engines stop
+# dead on the last phoneme, so without air the next sentence runs straight into it.
+_SPEAK_SENTENCE_GAP_SECONDS = 0.24
+
+
+def _speak_gap_pcm(streamer) -> bytes:
+    """Silence after a spoken sentence: int16 mono frames at the streamer's rate (b"" at 0)."""
+    frames = int((getattr(streamer, "sample_rate", 0) or 0) * _SPEAK_SENTENCE_GAP_SECONDS)
+    if frames <= 0:
+        return b""
+    return b"\x00" * (frames * 2 * max(1, int(getattr(streamer, "channels", 1) or 1)))
+
+
 class _SyncSentencePCMStreamer:
     """Speak one sentence through the sync TTS tool and yield int16 mono PCM.
 
@@ -815,7 +828,9 @@ async def speak_stream_ws(ws: WebSocket) -> None:
                ``{"stop": true}`` or disconnect = barge-in
       server → ``{"type": "start", "sample_rate": N, "channels": 1}`` (sent
                with the first PCM frame, once the provider's rate is final),
-               binary PCM frames, then ``{"type": "end"}``
+               ``{"type": "caption", "text": "..."}`` before each sentence's
+               first PCM frame (the Overview's live captions read it), binary
+               PCM frames, then ``{"type": "end"}``
       server → ``{"type": "fallback"}`` only when sentence synthesis produced
                no audio. Providers with no chunked API (edge, the default)
                still speak per sentence via ``text_to_speech_tool`` and stream
@@ -929,11 +944,21 @@ async def speak_stream_ws(ws: WebSocket) -> None:
                 if not cleaned:
                     continue
                 for piece in _split_text_for_speak_stream(cleaned, cap):
+                    announced = False
                     for chunk in streamer.stream(piece):
                         if stop.is_set():
                             return
+                        if not announced:
+                            # The caption rides ahead of the sentence's first PCM so the client can
+                            # show the words on the same schedule as the audio.
+                            announced = True
+                            loop.call_soon_threadsafe(chunks.put_nowait, ("caption", piece))
                         produced_audio = True
-                        loop.call_soon_threadsafe(chunks.put_nowait, chunk)
+                        loop.call_soon_threadsafe(chunks.put_nowait, ("pcm", chunk))
+                    if announced and not stop.is_set():
+                        gap = _speak_gap_pcm(streamer)
+                        if gap:
+                            loop.call_soon_threadsafe(chunks.put_nowait, ("pcm", gap))
         except Exception as exc:
             _log.warning("speak-stream synthesis failed: %s", exc)
             synthesis_failed = True
@@ -963,11 +988,15 @@ async def speak_stream_ws(ws: WebSocket) -> None:
     pump = asyncio.ensure_future(_pump_client())
     try:
         while True:
-            chunk = await chunks.get()
-            if chunk is None:
+            item = await chunks.get()
+            if item is None:
                 break
+            kind, payload = item
             await _send_start()
-            await ws.send_bytes(chunk)
+            if kind == "caption":
+                await ws.send_json({"type": "caption", "text": payload})
+            else:
+                await ws.send_bytes(payload)
         if not stop.is_set():
             # Fallback is the last resort: sentence synthesis was asked for and
             # produced nothing. A normal edge reply has already streamed PCM.
