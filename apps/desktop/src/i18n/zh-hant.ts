@@ -47,7 +47,7 @@ export const zhHantOverrides = {
       'nav.back': '上一頁',
       'nav.forward': '下一頁',
       'composer.voice': '開始 / 停止語音對話',
-      'composer.dictate': '開始 / 停止語音聽寫'
+      'composer.dictate': '按住聽寫'
     }
   },
   gatewayGroupOpen: {

@@ -99,7 +99,7 @@ export const arChrome = {
       'composer.focus': 'التركيز على المحرّر',
       'composer.modelPicker': 'فتح منتقي النموذج',
       'composer.voice': 'بدء / إيقاف المحادثة الصوتية',
-      'composer.dictate': 'بدء / إيقاف الإملاء',
+      'composer.dictate': 'اضغط مطولاً للإملاء',
       'composer.reasoningUp': 'رفع مستوى التفكير',
       'composer.reasoningDown': 'خفض مستوى التفكير',
       'view.toggleSidebar': 'تبديل الشريط الجانبي للجلسات',

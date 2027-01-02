@@ -490,7 +490,7 @@ export const zhOverrides = {
       'composer.focus': '聚焦输入框',
       'composer.modelPicker': '打开模型选择器',
       'composer.voice': '开始 / 停止语音对话',
-      'composer.dictate': '开始 / 停止听写',
+      'composer.dictate': '按住听写',
       'composer.reasoningUp': '提高推理等级',
       'composer.reasoningDown': '降低推理等级',
       'view.toggleSidebar': '切换会话侧边栏',

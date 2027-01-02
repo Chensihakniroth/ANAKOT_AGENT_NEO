@@ -702,7 +702,7 @@ export const frOverrides = {
       'composer.focus': 'Mettre le focus sur le compositeur',
       'composer.modelPicker': 'Ouvrir le sélecteur de modèle',
       'composer.voice': 'Démarrer / arrêter la conversation vocale',
-      'composer.dictate': 'Démarrer / arrêter la dictée',
+      'composer.dictate': 'Maintenir pour dicter',
       'composer.reasoningUp': 'Augmenter le niveau de raisonnement',
       'composer.reasoningDown': 'Réduire le niveau de raisonnement',
       'view.toggleSidebar': 'Basculer la barre latérale des sessions',

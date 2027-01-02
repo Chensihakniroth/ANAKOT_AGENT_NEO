@@ -702,7 +702,7 @@ export const deOverrides = {
       'composer.focus': 'Composer fokussieren',
       'composer.modelPicker': 'Modellauswahl öffnen',
       'composer.voice': 'Sprachkonversation starten / stoppen',
-      'composer.dictate': 'Diktat starten / stoppen',
+      'composer.dictate': 'Zum Diktieren gedrückt halten',
       'composer.reasoningUp': 'Reasoning-Stufe erhöhen',
       'composer.reasoningDown': 'Reasoning-Stufe senken',
       'view.toggleSidebar': 'Session-Sidebar umschalten',

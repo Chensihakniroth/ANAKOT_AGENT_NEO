@@ -10,13 +10,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 const request = vi.hoisted(() => vi.fn())
 const listeners = vi.hoisted(() => new Map<string, Set<(event: Record<string, unknown>) => void>>())
 // The room's dictation runs the composer's recorder; the mic and the transcription are faked.
-const mic = vi.hoisted(() => ({ gate: Promise.resolve(), owner: null as unknown, recording: false, transcript: 'hello from the mic' }))
+const mic = vi.hoisted(() => ({ gate: Promise.resolve(), owner: null as unknown, recording: false, starts: 0, transcript: 'hello from the mic' }))
 
 vi.mock('@/app/chat/composer/hooks/use-mic-recorder', () => ({
   useMicRecorder: () => ({
     handle: {
       cancel: () => { mic.recording = false },
-      start: async () => { mic.recording = true },
+      start: async () => { mic.recording = true; mic.starts += 1 },
       stop: async () => {
         mic.recording = false
 
@@ -641,6 +641,29 @@ it('puts the dictation key\'s transcript in the room\'s composer while the room 
     expect(chat.dictation).not.toHaveBeenCalled()
     // Transcribed on the room's own connection and profile, not the window's.
     expect(mic.owner).toEqual({ connectionId: 'local', profile: 'team' })
+  } finally {
+    restore()
+  }
+})
+
+it('holds the dictation key in the room: press opens the mic (repeat ignored), release inserts the words', async () => {
+  const { chat, composer, focus, restore } = await splitWithBusyChat()
+  mic.starts = 0
+
+  try {
+    act(() => focus.requestComposerDictationPress())
+    await screen.findByRole('button', { name: 'Cancel dictation' })
+    // Key repeat while held must not toggle the take off.
+    act(() => focus.requestComposerDictationPress())
+    expect(mic.recording).toBe(true)
+
+    await new Promise(resolve => setTimeout(resolve, 330))
+    act(() => focus.requestComposerDictationRelease())
+
+    await waitFor(() => expect(composer.value).toBe('hello from the mic'))
+    // One take: the release finished the hold and did not open a second mic.
+    expect(mic.starts).toBe(1)
+    expect(chat.dictation).not.toHaveBeenCalled()
   } finally {
     restore()
   }

@@ -10,6 +10,12 @@ export interface SurfaceDictation {
   cancel: () => void
   /** Start dictating, or stop and transcribe the take in progress. */
   dictate: () => void
+  /** The dictation key went down (hold to talk, double-tap for hands-free). */
+  dictationKeyDown: () => void
+  /** Another key went down while that key was held: the chord was a shortcut, so cancel. */
+  dictationKeyOther: () => void
+  /** The dictation key came up: release finishes a held take, or opens the double-tap window. */
+  dictationKeyUp: () => void
   /** Stop and hand the transcript to `onTranscriptAndSend` (to `onTranscript` when there is none). */
   stopAndSend: () => void
   status: VoiceStatus
@@ -34,7 +40,16 @@ export function useSurfaceDictation({
    *  connection and profile, not whichever the window has in front. */
   owner: { connectionId: null | string; profile: null | string }
 }): SurfaceDictation {
-  const { cancel, dictate, stopAndSend, voiceActivityState, voiceStatus } = useVoiceRecorder({
+  const {
+    cancel,
+    dictate,
+    dictationKeyDown,
+    dictationKeyOther,
+    dictationKeyUp,
+    stopAndSend,
+    voiceActivityState,
+    voiceStatus
+  } = useVoiceRecorder({
     focusInput,
     onTranscribeAudio: transcribeVoiceClip,
     onTranscript,
@@ -43,5 +58,14 @@ export function useSurfaceDictation({
     owner
   })
 
-  return { activity: voiceActivityState, cancel, dictate, status: voiceStatus, stopAndSend }
+  return {
+    activity: voiceActivityState,
+    cancel,
+    dictate,
+    dictationKeyDown,
+    dictationKeyOther,
+    dictationKeyUp,
+    status: voiceStatus,
+    stopAndSend
+  }
 }

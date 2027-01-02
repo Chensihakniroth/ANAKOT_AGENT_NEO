@@ -705,7 +705,7 @@ export const esOverrides = {
       'composer.focus': 'Enfocar compositor',
       'composer.modelPicker': 'Abrir selector de modelo',
       'composer.voice': 'Iniciar / detener conversación por voz',
-      'composer.dictate': 'Iniciar / detener dictado',
+      'composer.dictate': 'Mantén pulsado para dictar',
       'composer.reasoningUp': 'Subir nivel de razonamiento',
       'composer.reasoningDown': 'Bajar nivel de razonamiento',
       'view.toggleSidebar': 'Alternar barra lateral de sesiones',

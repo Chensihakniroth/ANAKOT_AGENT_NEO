@@ -471,6 +471,12 @@ export function useVoiceRecorder({
     runDictationAction(action)
   }
 
+  /** A different key went down while the dictation key is held (or during the tap wait): the chord
+   *  was a shortcut, so the take is dropped. Hands-free listening is not interrupted. */
+  const dictationKeyOther = () => {
+    runDictationAction(keyLogicRef.current.otherKey())
+  }
+
   const voiceActivityState: VoiceActivityState = {
     elapsedSeconds,
     levelStore,
@@ -482,6 +488,7 @@ export function useVoiceRecorder({
     cancel,
     dictate,
     dictationKeyDown,
+    dictationKeyOther,
     dictationKeyUp,
     finishDictation,
     hasDictation,

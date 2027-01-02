@@ -137,7 +137,18 @@ export function useRoomComposerClaim(surface: RefObject<HTMLElement | null>, roo
     attachImages: uploads ? (blobs => upload(blobs.map(blob => new File([blob], 'pasted-image', { type: blob.type })))) : undefined,
     // A take in progress keeps the dictation key, so the same key stops it.
     available: feature => !locked || !NEEDS_UNLOCKED.has(feature) || (feature === 'dictation' && dictation.status !== 'idle'),
-    dictate: dictation.dictate,
+    // Hold to talk, double-tap for hands-free — the room's recorder runs the same key logic.
+    dictate: kind => {
+      if (kind === 'press') {
+        dictation.dictationKeyDown()
+      } else if (kind === 'release') {
+        dictation.dictationKeyUp()
+      } else if (kind === 'other') {
+        dictation.dictationKeyOther()
+      } else {
+        dictation.dictate()
+      }
+    },
     draft: {
       read: () => draft.current,
       write: text => {

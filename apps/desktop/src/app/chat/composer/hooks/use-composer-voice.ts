@@ -214,6 +214,7 @@ export function useComposerVoice({
     cancel: discardTake,
     dictate,
     dictationKeyDown,
+    dictationKeyOther,
     dictationKeyUp,
     finishDictation,
     hasDictation,
@@ -784,7 +785,8 @@ export function useComposerVoice({
   // including its recording/transcribing state machine. A disabled composer
   // can stop an active recording, but cannot start one.
   // Flow keys: `press` starts (hold to talk), `release` finishes or opens the
-  // double-tap window; `toggle` keeps the mic button / older callers working.
+  // double-tap window, `other` (another key while held) cancels; `toggle` keeps
+  // the mic button / older callers working.
   useEffect(
     () =>
       onComposerDictationRequest((requested, kind) => {
@@ -796,11 +798,13 @@ export function useComposerVoice({
           dictationKeyDown()
         } else if (kind === 'release') {
           dictationKeyUp()
+        } else if (kind === 'other') {
+          dictationKeyOther()
         } else {
           dictate()
         }
       }),
-    [dictate, dictationKeyDown, dictationKeyUp, disabled, target, voiceStatus]
+    [dictate, dictationKeyDown, dictationKeyOther, dictationKeyUp, disabled, target, voiceStatus]
   )
 
   useEffect(() => {

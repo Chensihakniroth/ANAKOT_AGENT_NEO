@@ -2,7 +2,14 @@ import { act, cleanup, render } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { markActiveComposer, requestComposerDictation, requestVoiceToggle } from '../focus'
+import {
+  markActiveComposer,
+  requestComposerDictation,
+  requestComposerDictationOtherKey,
+  requestComposerDictationPress,
+  requestComposerDictationRelease,
+  requestVoiceToggle
+} from '../focus'
 import { ComposerScopeProvider, ComposerSurfaceProvider, MAIN_COMPOSER_SCOPE } from '../scope'
 
 import { useComposerVoice } from './use-composer-voice'
@@ -10,6 +17,9 @@ import { useComposerVoice } from './use-composer-voice'
 const mocks = vi.hoisted(() => ({
   conversationEnabled: [] as boolean[],
   dictate: vi.fn(),
+  keyDown: vi.fn(),
+  keyOther: vi.fn(),
+  keyUp: vi.fn(),
   voiceStatus: 'idle',
   endConversation: vi.fn(async () => undefined)
 }))
@@ -17,6 +27,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock('./use-voice-recorder', () => ({
   useVoiceRecorder: () => ({
     dictate: mocks.dictate,
+    dictationKeyDown: mocks.keyDown,
+    dictationKeyOther: mocks.keyOther,
+    dictationKeyUp: mocks.keyUp,
     hasDictation: () => false,
     voiceActivityState: {
       elapsedSeconds: 0,
@@ -144,6 +157,9 @@ afterEach(() => {
   document.body.innerHTML = ''
   mocks.voiceStatus = 'idle'
   mocks.dictate.mockClear()
+  mocks.keyDown.mockClear()
+  mocks.keyOther.mockClear()
+  mocks.keyUp.mockClear()
   mocks.endConversation.mockClear()
   mocks.conversationEnabled.length = 0
   markActiveComposer('main')
@@ -207,5 +223,21 @@ describe('composer voice shortcuts', () => {
     })
     expect(mocks.dictate).toHaveBeenCalledTimes(2)
     expect(mocks.conversationEnabled).toContain(true)
+  })
+
+  it('routes the Flow key press / release / other-key to the recorder key logic, not the toggle', async () => {
+    renderComposers(mountComposer('main', false))
+
+    await act(async () => {
+      requestComposerDictationPress('main')
+      requestComposerDictationRelease('main')
+      requestComposerDictationOtherKey('main')
+      await new Promise(resolve => window.setTimeout(resolve, 0))
+    })
+
+    expect(mocks.keyDown).toHaveBeenCalledTimes(1)
+    expect(mocks.keyUp).toHaveBeenCalledTimes(1)
+    expect(mocks.keyOther).toHaveBeenCalledTimes(1)
+    expect(mocks.dictate).not.toHaveBeenCalled()
   })
 })

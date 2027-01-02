@@ -68,7 +68,7 @@ export const jaOverrides = {
       'nav.back': '戻る',
       'nav.forward': '進む',
       'composer.voice': '音声会話を開始 / 停止',
-      'composer.dictate': '音声入力を開始 / 停止'
+      'composer.dictate': '長押しで音声入力'
     }
   },
   gatewayGroupOpen: {

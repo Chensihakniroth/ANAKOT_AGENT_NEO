@@ -7,6 +7,7 @@ import {
   claimActiveComposer,
   type ComposerFeature,
   type ComposerInsertMode,
+  type DictationRequestKind,
   getActiveComposer,
   onComposerAttachImagesRequest,
   onComposerDictationRequest,
@@ -31,8 +32,9 @@ export interface ActiveComposerClaim {
   draft?: { read: () => string; write: (text: string) => boolean }
   /** Image blobs pasted while no input had focus. */
   attachImages?: (blobs: Blob[]) => void
-  /** Start or stop dictation (the dictation key). */
-  dictate?: () => void
+  /** The dictation key: `press` starts a hold, `release` finishes it, `other` cancels a hold and
+   *  `toggle` is the mic button — the same kinds the chat composer receives. */
+  dictate?: (kind: DictationRequestKind) => void
   /** Withdraw a feature for a moment (a locked input): it then goes on to the chat. */
   available?: (feature: ComposerFeature) => boolean
 }
@@ -106,9 +108,9 @@ export function useActiveComposerClaim(
           current.current.attachImages?.(detail.blobs)
         }
       }),
-      onComposerDictationRequest(requested => {
+      onComposerDictationRequest((requested, kind) => {
         if (requested === target) {
-          current.current.dictate?.()
+          current.current.dictate?.(kind)
         }
       }),
       onComposerDraftRequests(

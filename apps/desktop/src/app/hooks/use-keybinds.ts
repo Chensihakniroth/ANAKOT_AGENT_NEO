@@ -39,7 +39,7 @@ import {
   TAB_SLOT_COUNT
 } from '@/lib/keybinds/actions'
 import { handleApprovalKey, releaseApprovalKey } from '@/lib/keybinds/approval-keys'
-import { actionAllowedInInput, comboFromEvent, IS_MAC, isEditableTarget, isFocusWithin } from '@/lib/keybinds/combo'
+import { actionAllowedInInput, canonicalizeCombo, comboFromEvent, IS_MAC, isEditableTarget, isFocusWithin } from '@/lib/keybinds/combo'
 import {
   composerFocusKeysAllowed,
   composerFocusSoftTypeChar,
@@ -131,6 +131,7 @@ import { openNewWindow } from '@/store/windows'
 import { useTheme } from '@/themes/context'
 
 import {
+  requestComposerDictationOtherKey,
   requestComposerDictationPress,
   requestComposerDictationRelease,
   requestComposerFocus,
@@ -788,6 +789,12 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
         return
       }
 
+      // Flow dictation: a different key going down while the dictation key is held (or during its
+      // double-tap wait) means the chord was a shortcut, not dictation — the composer cancels it.
+      if (!bindingsFor('composer.dictate').some(bound => canonicalizeCombo(bound) === combo)) {
+        requestComposerDictationOtherKey()
+      }
+
       // The open find bar owns ⌘G / ⌘⇧G / Escape. Its own capture-phase
       // listener runs those actions; bail here so the registry doesn't ALSO
       // fire the action bound to the same combo (⌘G = view.toggleReview,
@@ -903,6 +910,9 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
 
     const onBlur = () => {
       releaseApprovalKey()
+
+      // A hold whose keyup lands in another window would leave the mic open: end it here.
+      requestComposerDictationRelease()
 
       if (switcherActive()) {
         closeSwitcher()

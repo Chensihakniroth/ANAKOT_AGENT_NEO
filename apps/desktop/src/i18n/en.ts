@@ -668,7 +668,7 @@ export const en: Translations = {
       'composer.focus': 'Focus composer',
       'composer.modelPicker': 'Open model picker',
       'composer.voice': 'Start / stop voice conversation',
-      'composer.dictate': 'Start / stop dictation',
+      'composer.dictate': 'Hold to dictate',
       'composer.reasoningUp': 'Reasoning level up',
       'composer.reasoningDown': 'Reasoning level down',
       'view.toggleSidebar': 'Toggle sessions sidebar',

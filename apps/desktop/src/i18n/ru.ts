@@ -364,7 +364,7 @@ export const ruOverrides = {
       'composer.focus': 'Сфокусировать композер',
       'composer.modelPicker': 'Открыть выбор модели',
       'composer.voice': 'Начать / остановить голосовой диалог',
-      'composer.dictate': 'Начать / остановить диктовку',
+      'composer.dictate': 'Удерживайте для диктовки',
       'composer.reasoningUp': 'Повысить уровень размышлений',
       'composer.reasoningDown': 'Понизить уровень размышлений',
       'view.toggleSidebar': 'Показать / скрыть панель сеансов',

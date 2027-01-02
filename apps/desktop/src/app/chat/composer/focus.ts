@@ -828,8 +828,9 @@ export const onComposerVoiceToggleRequest = (handler: (target: ComposerTarget) =
   subscribe<{ target: ComposerTarget }>(VOICE_TOGGLE_EVENT, ({ target }) => handler(target))
 
 /** How a dictation request ended up on the composer: the toggle (mic button, older callers), the
- *  Flow key going down (hold to talk) or coming up (release finishes, or waits for a second tap). */
-export type DictationRequestKind = 'toggle' | 'press' | 'release'
+ *  Flow key going down (hold to talk) or coming up (release finishes, or waits for a second tap),
+ *  or another key pressed while that key is held (it was a shortcut, not dictation — cancel). */
+export type DictationRequestKind = 'toggle' | 'press' | 'release' | 'other'
 
 /** Start or stop dictation on one composer. Like voice conversation, the
  *  rebindable action targets only the active visible composer. */
@@ -845,6 +846,10 @@ export const requestComposerDictationPress = (target: ComposerTarget | 'active' 
 /** The dictation key came up: release finishes a held take, or opens the double-tap window. */
 export const requestComposerDictationRelease = (target: ComposerTarget | 'active' = 'active') =>
   requestComposerDictation(target, 'release')
+
+/** A different key went down while the dictation key was held: the chord was a shortcut. */
+export const requestComposerDictationOtherKey = (target: ComposerTarget | 'active' = 'active') =>
+  requestComposerDictation(target, 'other')
 
 export const onComposerDictationRequest = (handler: (target: ComposerTarget, kind: DictationRequestKind) => void) =>
   subscribe<{ kind?: DictationRequestKind; target: ComposerTarget }>(DICTATION_EVENT, ({ kind, target }) =>
