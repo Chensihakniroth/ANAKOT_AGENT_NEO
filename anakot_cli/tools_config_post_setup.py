@@ -94,6 +94,11 @@ def _python_hook(module, extra, label, installing, on_install=(), always=()) -> 
 
 
 _PYTHON_POST_SETUP_HOOKS: dict = {
+    "parakeet": _python_hook(
+        "sherpa_onnx", "stt-parakeet", "sherpa-onnx", "Installing sherpa-onnx (Parakeet speech engine)...",
+        on_install=("The Parakeet model (parakeet-tdt-0.6b-v3-int8, ~670MB) is read from "
+                    "<anakot home>/models/parakeet-tdt-0.6b-v3-int8",
+                    "or a KOHI install's own model folder — nothing is downloaded here")),
     "faster_whisper": _python_hook(
         "faster_whisper", "stt-whisper", "faster-whisper", "Installing faster-whisper (model ~150MB downloads on first use)...",
         on_install=(f"Model sizes: {_LOCAL_STT_MODEL_SUMMARY}",

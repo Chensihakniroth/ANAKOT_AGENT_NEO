@@ -9,6 +9,7 @@ import type {
   CancelUpdateResponse,
   CuratorStatusResponse,
   DebugShareResponse,
+  DictationResponse,
   ElevenLabsVoicesResponse,
   MemoryProviderConfig,
   MemoryProviderOAuthStatus,
@@ -17,9 +18,9 @@ import type {
 } from '@/types/anakot'
 
 import {
-  capabilityScoped,
   anakotApi,
   anakotApiAs,
+  capabilityScoped,
   type OwnerScope,
   ownerScoped,
   type ProfileScope,
@@ -284,6 +285,29 @@ export function transcribeAudio(
   return owner
     ? anakotApiAs<AudioTranscriptionResponse>(owner, request)
     : anakotApi<AudioTranscriptionResponse>({ ...profileScoped(), ...request })
+}
+
+/** One dictation clip → the text to insert (`/api/audio/dictation`): the same transcription as
+ *  `transcribeAudio`, then the profile's dictionary, snippets and clean-up on the way. `owner` =
+ *  the recording's owner, so the text is processed and recorded on the backend its mic targeted. */
+export function dictateAudio(
+  dataUrl: string,
+  mimeType?: string,
+  owner?: ResolvedOwner
+): Promise<DictationResponse> {
+  const request = {
+    path: '/api/audio/dictation',
+    method: 'POST',
+    body: {
+      data_url: dataUrl,
+      mime_type: mimeType
+    },
+    timeoutMs: audioTranscribeRequestTimeoutMs(dataUrl)
+  }
+
+  return owner
+    ? anakotApiAs<DictationResponse>(owner, request)
+    : anakotApi<DictationResponse>({ ...profileScoped(), ...request })
 }
 
 // `owner` = the speaking session's (connection, profile) — a Bot's own TTS

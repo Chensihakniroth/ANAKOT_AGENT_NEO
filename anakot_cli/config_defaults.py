@@ -1123,15 +1123,15 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "enabled": True,
         # Echo the raw transcript of gateway voice messages back as a 🎙️ message.
         "echo_transcripts": True,
-        # No seeded "provider" (stored = explicit pick; unset = Nous if signed in, else local): local | groq |
-        # openai | mistral | elevenlabs | deepinfra | xai | gemini. Global language hint unless a per-provider one
-        # overrides it; "en" because Whisper auto-detect misreads short clips; "" = auto; "es", ...
+        # No seeded "provider" (stored = explicit pick; unset = Nous if signed in, else local): parakeet | local | groq | openai |
+        # mistral | elevenlabs | deepinfra | xai | gemini. Global language hint unless a per-provider one overrides it; "en" because Whisper auto-detect misreads short clips; "" = auto; "es", ...
         "language": "en",
         "streaming": False,  # live partial text while speaking (openai/xai/elevenlabs); failure = file path
         # Pre-upload ffmpeg silence trim (local whisper uses VAD); failure = raw upload.
         "cloud_trim_silence": True,
         "cloud_trim_threshold_db": -40,  # quieter than this counts as silence
         "cloud_trim_keep_ms": 300,  # how much of each pause survives (natural pacing)
+        "parakeet": {"model": "parakeet-tdt-0.6b-v3", "num_threads": 2},  # sherpa-onnx (speech/transcription/parakeet.py); model in <anakot home>/models or a KOHI install
         "local": {
             "model": "base",  # tiny, base, small, medium, large-v3, turbo
             "language": "",  # blank = inherit stt.language; set "en", "es", ... to force

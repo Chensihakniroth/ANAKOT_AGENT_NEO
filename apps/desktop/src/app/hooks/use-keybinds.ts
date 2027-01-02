@@ -27,6 +27,7 @@ import { activateTreeTabSlot, cycleTreeTabInFocusedZone } from '@/components/pan
 import { setWorkspaceScope } from '@/components/pane-shell/workspace-scope'
 import { onReleaseTypingFocus } from '@/components/ui/keyboard-first'
 import { translateNow } from '@/i18n/runtime'
+import { comboHasKey } from '@/lib/dictation/key-logic'
 import { ESCAPE_PRIORITY, isTopEscapeLayer } from '@/lib/escape-layers'
 import { findBarClaimsCombo } from '@/lib/find-in-page'
 import {
@@ -62,7 +63,14 @@ import {
 } from '@/store/find-in-page'
 import { toggleHud } from '@/store/hud'
 import { $showsAdvancedChrome, toggleSimpleMode } from '@/store/interface-mode'
-import { $capture, $comboIndex, captureStep, endCapture, setBinding } from '@/store/keybinds'
+import {
+  $capture,
+  $comboIndex,
+  bindingsFor,
+  captureStep,
+  endCapture,
+  setBinding
+} from '@/store/keybinds'
 import {
   CHAT_SIDEBAR_PANE_ID,
   cycleSidebarGrouping,
@@ -123,7 +131,8 @@ import { openNewWindow } from '@/store/windows'
 import { useTheme } from '@/themes/context'
 
 import {
-  requestComposerDictation,
+  requestComposerDictationPress,
+  requestComposerDictationRelease,
   requestComposerFocus,
   requestModelMenuToggle,
   requestVoiceToggle
@@ -415,7 +424,8 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
       }
     },
     'composer.voice': requestVoiceToggle,
-    'composer.dictate': requestComposerDictation,
+    // Flow dictation: the press starts (hold to talk), the matching keyup below finishes it.
+    'composer.dictate': () => requestComposerDictationPress(),
     'composer.reasoningUp': () => stepSessionReasoning(1),
     'composer.reasoningDown': () => stepSessionReasoning(-1),
 
@@ -873,6 +883,12 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
     const onKeyUp = (event: KeyboardEvent) => {
       if (event.key === 'Enter' || event.key === 'Escape') {
         releaseApprovalKey()
+      }
+
+      // Flow dictation: letting go of a key of the `composer.dictate` binding ends the hold (or
+      // opens the double-tap window). The composer's own key logic decides what the release means.
+      if (bindingsFor('composer.dictate').some(combo => comboHasKey(combo, event))) {
+        requestComposerDictationRelease()
       }
 
       // The cycle chord is ⌃Tab natively but Alt+] / ⌃⌘] in a browser tab:

@@ -26,7 +26,7 @@ from utils import is_truthy_value
 from speech.transcription.settings import (
     BUILTIN_STT_PROVIDERS, CLOUD_STT_PROVIDERS, DEFAULT_ELEVENLABS_STT_MODEL, DEFAULT_GEMINI_STT_MODEL,
     DEFAULT_GROQ_STT_MODEL, DEFAULT_LOCAL_MODEL, DEFAULT_MISTRAL_STT_MODEL, DEFAULT_PROVIDER,
-    DEFAULT_STT_MODEL, LOCAL_STT_COMMAND_ENV, LOCAL_STT_LANGUAGE_ENV,
+    DEFAULT_STT_MODEL, LOCAL_STT_COMMAND_ENV, LOCAL_STT_LANGUAGE_ENV, LOCAL_STT_PROVIDERS,
     normalize_xai_stt_model, _error_result, _get_stt_section, _ok_result)
 from speech.transcription.audio import (
     _convert_caf_to_wav, _prepare_audio_for_transcription, _trim_silence_for_cloud_stt,
@@ -43,8 +43,11 @@ from speech.transcription.cloud import (
     _transcribe_elevenlabs, _transcribe_gemini, _transcribe_groq, _transcribe_mistral, _transcribe_openai,
     _transcribe_xai)
 from speech.transcription.command import (
-    _apply_pre_transcription_hook, _dispatch_to_plugin_provider, _enforce_prompt_length_limit,
-    _resolve_command_stt_provider_config, _transcribe_command_stt, _unregistered_stt_provider_error)
+    _apply_pre_transcription_hook, _dispatch_to_plugin_provider,
+    _enforce_prompt_length_limit, _resolve_command_stt_provider_config, _transcribe_command_stt,
+    _unregistered_stt_provider_error)
+from speech.transcription import parakeet
+from speech.transcription.parakeet import _transcribe_parakeet
 
 logger = logging.getLogger(__name__)
 
@@ -142,7 +145,7 @@ def _nous_stt_ready() -> bool:
 
 def _is_local_stt_provider(provider: str) -> bool:
     """Whether *provider* is exempt from Anakot's remote upload cap."""
-    return (provider or "").lower().strip() in {"local", "local_command"}
+    return (provider or "").lower().strip() in LOCAL_STT_PROVIDERS
 
 
 # ---- Provider resolution ------------------------------------------------
@@ -166,17 +169,32 @@ def _resolve_explicit_openai() -> str:
     return "none"
 
 
+def _parakeet_ready() -> bool:
+    """Passive: the Parakeet model files are on disk. The sherpa-onnx wheel lazy-installs on the
+    first transcription, so resolution may answer ``parakeet`` before the wheel is there."""
+    return parakeet.is_ready()
+
+
 def _detect_local_backend() -> Optional[str]:
-    """faster-whisper > local whisper CLI; None when no local backend is installed.
+    """Parakeet > faster-whisper > local whisper CLI; None when no local backend is installed.
 
     Resolution only — it must never install. Asking a status probe to resolve the provider used
     to run a full dependency sync here (``_try_lazy_install_stt`` → ``pm.ensure_import``) under
     the per-install lock, so ``wake.status`` and ``/voice status`` could hold a sibling profile's
     backend off its port for the length of a venv rebuild. A missing faster-whisper now reports
     unavailable; the install happens on first transcription, in ``_transcribe_local``."""
+    if _parakeet_ready():
+        return "parakeet"
     if _HAS_FASTER_WHISPER:
         return "local"
     return "local_command" if _has_local_command() else None
+
+
+def _resolve_explicit_parakeet() -> str:
+    if _parakeet_ready():
+        return "parakeet"
+    logger.warning("STT provider 'parakeet' configured but unavailable: %s", parakeet.not_installed_message())
+    return "none"
 
 
 def _resolve_explicit_local() -> str:
@@ -233,6 +251,7 @@ _CLOUD_PROVIDER_SPECS = {
 _EXPLICIT_RESOLVERS = {
     "local": _resolve_explicit_local,
     "local_command": _resolve_explicit_local_command,
+    "parakeet": _resolve_explicit_parakeet,
     "openai": _resolve_explicit_openai}
 
 
@@ -515,6 +534,7 @@ def _limit_model_name(provider: str, stt_config: dict[str, Any], model: Optional
 # Built-in provider -> (stt section, config key, default, treat-empty-as-missing). "local_command"
 # shares ``stt.local``; deepinfra uses the live catalog when empty.
 _BUILTIN_MODEL_KEYS = {
+    "parakeet": ("parakeet", "model", "parakeet-tdt-0.6b-v3", False),
     "local": ("local", "model", DEFAULT_LOCAL_MODEL, False),
     "local_command": ("local", "model", DEFAULT_LOCAL_MODEL, False),
     "groq": ("groq", "model", DEFAULT_GROQ_STT_MODEL, True),
@@ -598,6 +618,8 @@ def _no_provider_error(provider: str, stt_config: dict[str, Any]) -> dict[str, A
             return _error_result(reason)
     if explicit in ("local", "local_command"):
         return _error_result(_local_stt_unavailable(), provider="local")
+    if explicit == "parakeet":
+            return _error_result(parakeet.not_installed_message(), provider="parakeet")
     reason = (_CLOUD_PROVIDER_SPECS.get(explicit or "") or (None, None))[1]
     if reason:
         return _error_result(reason, provider=explicit)
@@ -644,6 +666,8 @@ def transcribe_audio_local_fallback(file_path: str, model: Optional[str] = None)
     if error:
         return error
     local_model = model or (_load_stt_config().get("local") or {}).get("model", DEFAULT_LOCAL_MODEL)
+    if parakeet.is_ready():
+        return _transcribe_parakeet(file_path)
     if _HAS_FASTER_WHISPER:
         return _transcribe_local(file_path, _normalize_local_model(local_model))
     if _has_local_command():

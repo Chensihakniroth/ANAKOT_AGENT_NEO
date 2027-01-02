@@ -1604,6 +1604,7 @@ def _check_plugin_stt_provider(provider: str) -> bool:
 
 # STT providers handled natively by speech.transcription.transcriber -> status label.
 _NATIVE_STT_LABELS = {
+    "parakeet": "local Parakeet",
     "local": "local faster-whisper",
     "local_command": "local command",
     "groq": "Groq",

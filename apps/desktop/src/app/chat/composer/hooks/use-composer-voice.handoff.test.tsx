@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from '@testing-library/react'
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 
@@ -13,6 +13,15 @@ vi.mock('./use-mic-recorder', () => ({ useMicRecorder: () => ({ handle, recordin
 vi.mock('./use-voice-conversation', () => ({ useVoiceConversation: () => ({ end: vi.fn(), status: 'idle' }) }))
 vi.mock('./use-voice-live-conversation', () => ({ useVoiceLiveConversation: () => ({ end: vi.fn(), status: 'idle' }) }))
 vi.mock('@/lib/stt-lease', () => ({ VOICE_INPUT_LEASE: 'voice', syncSttLease: vi.fn(async () => undefined) }))
+vi.mock('@/lib/stt-gate', () => ({ readOwnerSttGate: async () => 'on', assertOwnerSttEnabled: async () => undefined }))
+
+// An older runtime without the dictation route: the clip falls back to the chat's transcription.
+vi.mock('@/anakot', async importOriginal => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  dictateAudio: vi.fn(async () => {
+    throw new Error('404: no such api endpoint')
+  })
+}))
 
 function wrapper({ children }: { children: ReactNode }) {
   return (
@@ -74,6 +83,8 @@ it.each(['opening', 'double off'])('Talk waits for the dictation mic and draft d
   await act(async () => stopping.resolve({ audio: new Blob(['a']) }))
   expect(result.current.voiceConversationActive).toBe(false)
   await act(async () => transcript.resolve('keep this'))
-  expect(insertText).toHaveBeenCalledExactlyOnceWith('keep this')
+  // The clip goes through the dictation route first (a data-URL read, then the route), so the
+  // fallback's transcript lands a few turns later.
+  await waitFor(() => expect(insertText).toHaveBeenCalledExactlyOnceWith('keep this'))
   expect(result.current.voiceConversationActive).toBe(true)
 })

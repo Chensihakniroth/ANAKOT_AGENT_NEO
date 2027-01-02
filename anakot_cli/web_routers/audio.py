@@ -27,6 +27,8 @@ from anakot_cli.web_session_sockets import SPEAK_STREAM_SOCKET, TRANSCRIBE_STREA
 from fastapi import HTTPException, Request, WebSocket, WebSocketDisconnect
 from anakot_cli.web_models import (
     AudioTranscriptionRequest,
+    DictationConfigPatch,
+    DictationRequest,
     STTLeaseRequest,
     TTSSpeakRequest,
     TTSLeaseRequest,
@@ -148,6 +150,127 @@ async def transcribe_audio_upload(
         "ok": True, "transcript": str(result.get("transcript") or "").strip(),
         "provider": result.get("provider"),
     }
+
+
+def _audio_seconds(path: str) -> float:
+    """Duration of a recording, for the dictation numbers; 0.0 when it cannot be measured."""
+    try:
+        from speech.transcription.audio import _find_ffprobe_binary, _run_quiet
+        ffprobe = _find_ffprobe_binary()
+        if not ffprobe:
+            return 0.0
+        done = _run_quiet([ffprobe, "-v", "error", "-show_entries", "format=duration",
+                           "-of", "default=nw=1:nk=1", path], timeout=15)
+        return max(float(str(done.stdout or "0").strip() or 0), 0.0)
+    except Exception:  # health: allow BLE001 -- stats only, never fails a dictation
+        return 0.0
+
+
+def _decode_dictation_audio(data_url: str, mime_type: Optional[str]) -> tuple[bytes, str]:
+    """The uploaded dictation clip as ``(bytes, mime)``; 400 on anything that is not an audio data URL."""
+    raw = (data_url or "").strip()
+    if not raw.startswith("data:") or "," not in raw:
+        raise HTTPException(status_code=400, detail="Invalid audio payload")
+    header, encoded = raw.split(",", 1)
+    if ";base64" not in header:
+        raise HTTPException(status_code=400, detail="Audio payload must be base64 encoded")
+    mime = (mime_type or header[5:].split(";", 1)[0] or "audio/webm").strip()
+    if not (mime.split(";", 1)[0].lower().startswith("audio/") or mime.split(";", 1)[0].lower() == "video/webm"):
+        raise HTTPException(status_code=400, detail="Payload must be an audio recording")
+    try:
+        audio_bytes = base64.b64decode(encoded, validate=True)
+    except (binascii.Error, ValueError):
+        raise HTTPException(status_code=400, detail="Audio payload is not valid base64")
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail="Audio recording is empty")
+    if len(audio_bytes) > _MAX_TRANSCRIPTION_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="Audio recording is too large")
+    return audio_bytes, mime
+
+
+def _dictation_view(store) -> dict[str, Any]:
+    """The whole dictation state one read produces: dictionary, snippets, prefs, stats, history."""
+    settings = store.settings()
+    return {
+        "words": settings.words,
+        "replacements": [row.to_dict() for row in settings.replacements],
+        "snippets": [row.to_dict() for row in settings.snippets],
+        "prefs": settings.prefs.to_dict(),
+        "stats": store.stats(),
+        "history": [entry.to_dict() for entry in store.history()[:50]],
+    }
+
+
+@router.post("/api/audio/dictation")
+async def dictation_transcribe(payload: DictationRequest, profile: Optional[str] = None):
+    """One dictation clip → the text to insert: speech-to-text, then the dictionary, the snippets
+    and (when it is on) the clean-up, recorded in the profile's history and numbers."""
+    audio_bytes, mime_type = _decode_dictation_audio(payload.data_url, payload.mime_type)
+    temp_path = ""
+    try:
+        with http_failure("Dictation transcription failed", 500, "Transcription failed"):
+            with tempfile.NamedTemporaryFile(
+                prefix="anakot-dictation-", suffix=_audio_extension_for_mime(mime_type), delete=False,
+            ) as tmp:
+                tmp.write(audio_bytes)
+                temp_path = tmp.name
+
+            def _run():
+                from speech.dictation import apply_dictation
+                from speech.dictation.store import store_path, DictationStore
+                from speech.voice.mode import transcribe_recording
+                store = DictationStore(store_path())
+                result = transcribe_recording(temp_path)
+                if not result.get("success"):
+                    return result, None
+                outcome = apply_dictation(str(result.get("transcript") or ""), payload.app, store=store)
+                if outcome.text.strip():
+                    store.record(outcome.text, payload.app, _audio_seconds(temp_path))
+                return result, outcome
+
+            result, outcome = await _run_config_scoped(profile, _run)
+    finally:
+        if temp_path:
+            _unlink_quietly(temp_path)
+
+    if not result.get("success"):
+        err = result.get("error") or "Transcription failed"
+        if "empty transcript" in err.lower():
+            return {"ok": True, "transcript": "", "raw": "", "cleaned": False, "provider": result.get("provider")}
+        raise HTTPException(status_code=400, detail=client_error(err))
+    return {
+        "ok": True, "transcript": outcome.text, "raw": outcome.raw, "cleaned": outcome.cleaned,
+        "provider": result.get("provider"),
+    }
+
+
+@router.get("/api/audio/dictation")
+async def get_dictation_state(profile: Optional[str] = None):
+    """The profile's dictation dictionary, snippets, prefs, numbers and recent history."""
+    def _run():
+        from speech.dictation.store import DictationStore, store_path
+        return _dictation_view(DictationStore(store_path()))
+
+    return {"ok": True, **await _run_config_scoped(profile, _run)}
+
+
+@router.post("/api/audio/dictation/config")
+async def update_dictation_config(payload: DictationConfigPatch, profile: Optional[str] = None):
+    """Replace any subset of the dictionary, replacements, snippets and prefs; returns the new state."""
+    def _run():
+        from speech.dictation.store import DictationStore, store_path
+        store = DictationStore(store_path())
+        if payload.words is not None:
+            store.set_words(payload.words)
+        if payload.replacements is not None:
+            store.set_replacements(payload.replacements)
+        if payload.snippets is not None:
+            store.set_snippets(payload.snippets)
+        if payload.prefs is not None:
+            store.set_prefs(payload.prefs)
+        return _dictation_view(store)
+
+    return {"ok": True, **await _run_config_scoped(profile, _run)}
 
 
 @router.get("/api/audio/voice-config")

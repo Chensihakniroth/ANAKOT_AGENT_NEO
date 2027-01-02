@@ -29,6 +29,25 @@ from typing import Any, Optional
 logger = logging.getLogger("speech.transcription.lease")
 
 
+def _warm_parakeet(result: dict[str, Any]) -> dict[str, Any]:
+    """Pre-load the Parakeet recognizer so the next dictation decodes hot (loads on first use)."""
+    from speech.transcription import parakeet
+    if not parakeet.is_ready():
+        result.update(action="error", error=parakeet.not_installed_message())
+        return result
+    started = time.monotonic()
+    rec = parakeet.recognizer()
+    if rec is None and parakeet.try_lazy_install_parakeet():
+        rec = parakeet.recognizer()
+    if rec is None:
+        result.update(action="error", error=parakeet.not_installed_message())
+        return result
+    elapsed_ms = int((time.monotonic() - started) * 1000)
+    result.update(warmed=True, action="loaded" if elapsed_ms > 50 else "cached", elapsed_ms=elapsed_ms)
+    logger.info("[STT] warm-up Parakeet: %s in %dms", result["action"], elapsed_ms)
+    return result
+
+
 def warm_stt_provider(
     stt_config: Optional[dict[str, Any]] = None, provider: Optional[str] = None
 ) -> dict[str, Any]:
@@ -48,6 +67,8 @@ def warm_stt_provider(
         stt_config = transcription_tools._load_stt_config()
     name = (provider or transcription_tools._action_provider(stt_config) or "").lower().strip()
     result: dict[str, Any] = {"provider": name, "warmed": False, "action": "noop"}
+    if name == "parakeet":
+        return _warm_parakeet(result)
     if name not in {"local", "local_command"}:
         return result
     if name == "local_command":

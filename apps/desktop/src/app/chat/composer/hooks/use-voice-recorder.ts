@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { anakotApiAs } from '@/api/client'
 import { type ResolvedOwner, resolveOwnerNow } from '@/anakot'
+import { anakotApiAs } from '@/api/client'
 import { useI18n } from '@/i18n'
+import { type DictationAction, DictationKeyLogic } from '@/lib/dictation/key-logic'
 import { readOwnerSttGate } from '@/lib/stt-gate'
 import { syncSttLease, VOICE_INPUT_LEASE } from '@/lib/stt-lease'
 import { fetchVoiceClientConfigFor } from '@/lib/voice-client-direct'
@@ -77,6 +78,9 @@ export function useVoiceRecorder({
   // unmount clears it, so a warm-up or transcript settling afterwards cannot
   // transcribe, insert text or move focus.
   const dictationRef = useRef<Dictation | null>(null)
+  // The dictation key's hold / double-tap logic (Flow): press starts, release finishes.
+  const keyLogicRef = useRef(new DictationKeyLogic())
+  const tapTimerRef = useRef<number | null>(null)
   // A permission prompt owns the mic before the UI can report recording.
   const hasDictation = useCallback(() => dictationRef.current !== null, [])
 
@@ -105,6 +109,10 @@ export function useVoiceRecorder({
   useEffect(
     () => () => {
       clearTimers()
+      if (tapTimerRef.current !== null) {
+        window.clearTimeout(tapTimerRef.current)
+        tapTimerRef.current = null
+      }
       const dictation = dictationRef.current
       dictationRef.current = null
 
@@ -227,6 +235,7 @@ export function useVoiceRecorder({
   // shared model resident regardless.
   const finish = (dictation: Dictation) => {
     dictationRef.current = null
+    keyLogicRef.current.reset()
     onDictationChange?.(false)
     setPartial('')
     void dictation.live?.().then(session => session?.cancel())
@@ -416,6 +425,52 @@ export function useVoiceRecorder({
     }
   }
 
+  // ── Flow keys: hold to dictate, two quick taps for hands-free ──────────────
+  // The keydown comes from the keybind dispatcher (which already matched the
+  // `composer.dictate` binding); the keyup comes from the same dispatcher's
+  // keyup listener. The action ladder is the ported KOHI KeyLogic.
+  const clearTapTimer = () => {
+    if (tapTimerRef.current !== null) {
+      window.clearTimeout(tapTimerRef.current)
+      tapTimerRef.current = null
+    }
+  }
+
+  const runDictationAction = (action: DictationAction) => {
+    if (action === 'start' || action === 'restart') {
+      if (voiceStatus === 'idle' || action === 'restart') {
+        void start()
+      }
+    } else if (action === 'finish') {
+      void stop()
+    } else if (action === 'cancel') {
+      cancel()
+    }
+  }
+
+  /** The dictation key went down: hold to talk, or lock hands-free after a second tap. */
+  const dictationKeyDown = () => {
+    runDictationAction(keyLogicRef.current.keyDown(performance.now()))
+  }
+
+  /** The dictation key came up: release finishes the take, or starts the double-tap window. */
+  const dictationKeyUp = () => {
+    const logic = keyLogicRef.current
+    const now = performance.now()
+    const action = logic.keyUp(now)
+    const remaining = logic.tapWaitRemaining(now)
+
+    if (remaining !== null) {
+      clearTapTimer()
+      tapTimerRef.current = window.setTimeout(() => {
+        tapTimerRef.current = null
+        runDictationAction(logic.tick(performance.now()))
+      }, remaining + 10)
+    }
+
+    runDictationAction(action)
+  }
+
   const voiceActivityState: VoiceActivityState = {
     elapsedSeconds,
     levelStore,
@@ -423,7 +478,17 @@ export function useVoiceRecorder({
     status: voiceStatus
   }
 
-  return { cancel, dictate, finishDictation, hasDictation, stopAndSend, voiceActivityState, voiceStatus }
+  return {
+    cancel,
+    dictate,
+    dictationKeyDown,
+    dictationKeyUp,
+    finishDictation,
+    hasDictation,
+    stopAndSend,
+    voiceActivityState,
+    voiceStatus
+  }
 }
 
 /** The dictation owner's cap. Bot tiles can outlive foreground profile changes, so it comes from

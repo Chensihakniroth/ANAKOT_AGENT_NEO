@@ -61,6 +61,7 @@ import { pinFloatingComposerCapture } from '../floating-target'
 import type { ComposerTarget } from '../focus'
 import { onComposerDictationRequest, onComposerVoiceToggleRequest } from '../focus'
 import { useComposerScope, useComposerSurfaceId } from '../scope'
+import { dictationTranscriber } from '../transcribe-voice-clip'
 import type { ChatBarProps } from '../types'
 
 import { type LiveAdmission, useLiveVoiceAdmissions, voiceReplyReaders } from './live-voice-admissions'
@@ -202,9 +203,18 @@ export function useComposerVoice({
   }, [sessionId])
 
   const [voiceToken] = useState(mintVoiceToken)
+  // Dictation takes the backend's dictation route (dictionary, snippets, clean-up, numbers) and
+  // keeps the chat's own transcription as its fallback, so a runtime without the route still
+  // lands the words. Talk's listening keeps the plain transcription.
+  const dictationTranscribe = useMemo(
+    () => (onTranscribeAudio ? dictationTranscriber(onTranscribeAudio) : undefined),
+    [onTranscribeAudio]
+  )
   const {
     cancel: discardTake,
     dictate,
+    dictationKeyDown,
+    dictationKeyUp,
     finishDictation,
     hasDictation,
     stopAndSend,
@@ -223,7 +233,7 @@ export function useComposerVoice({
     },
     onTranscript: insertText,
     onTranscriptAndSend,
-    onTranscribeAudio
+    onTranscribeAudio: dictationTranscribe
   })
 
   const surfaceId = useComposerSurfaceId()
@@ -773,12 +783,24 @@ export function useComposerVoice({
   // The bindable `composer.dictate` action shares the mic button's callback,
   // including its recording/transcribing state machine. A disabled composer
   // can stop an active recording, but cannot start one.
+  // Flow keys: `press` starts (hold to talk), `release` finishes or opens the
+  // double-tap window; `toggle` keeps the mic button / older callers working.
   useEffect(
     () =>
-      onComposerDictationRequest(
-        requested => requested === target && (!disabled || voiceStatus === 'recording') && dictate()
-      ),
-    [dictate, disabled, target, voiceStatus]
+      onComposerDictationRequest((requested, kind) => {
+        if (requested !== target || (disabled && voiceStatus !== 'recording')) {
+          return
+        }
+
+        if (kind === 'press') {
+          dictationKeyDown()
+        } else if (kind === 'release') {
+          dictationKeyUp()
+        } else {
+          dictate()
+        }
+      }),
+    [dictate, dictationKeyDown, dictationKeyUp, disabled, target, voiceStatus]
   )
 
   useEffect(() => {

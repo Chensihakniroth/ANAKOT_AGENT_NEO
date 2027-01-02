@@ -827,13 +827,29 @@ export const requestVoiceToggle = (target: ComposerTarget | 'active' = 'active')
 export const onComposerVoiceToggleRequest = (handler: (target: ComposerTarget) => void) =>
   subscribe<{ target: ComposerTarget }>(VOICE_TOGGLE_EVENT, ({ target }) => handler(target))
 
-/** Start or stop dictation on one composer. Like voice conversation, the
- * rebindable action targets only the active visible composer. */
-export const requestComposerDictation = (target: ComposerTarget | 'active' = 'active') =>
-  dispatch<{ target: ComposerTarget }>(DICTATION_EVENT, { target: resolve(target, 'dictation') })
+/** How a dictation request ended up on the composer: the toggle (mic button, older callers), the
+ *  Flow key going down (hold to talk) or coming up (release finishes, or waits for a second tap). */
+export type DictationRequestKind = 'toggle' | 'press' | 'release'
 
-export const onComposerDictationRequest = (handler: (target: ComposerTarget) => void) =>
-  subscribe<{ target: ComposerTarget }>(DICTATION_EVENT, ({ target }) => handler(target))
+/** Start or stop dictation on one composer. Like voice conversation, the
+ *  rebindable action targets only the active visible composer. */
+export const requestComposerDictation = (
+  target: ComposerTarget | 'active' = 'active',
+  kind: DictationRequestKind = 'toggle'
+) => dispatch<{ kind: DictationRequestKind; target: ComposerTarget }>(DICTATION_EVENT, { kind, target: resolve(target, 'dictation') })
+
+/** The dictation key went down (Flow hold-to-talk). */
+export const requestComposerDictationPress = (target: ComposerTarget | 'active' = 'active') =>
+  requestComposerDictation(target, 'press')
+
+/** The dictation key came up: release finishes a held take, or opens the double-tap window. */
+export const requestComposerDictationRelease = (target: ComposerTarget | 'active' = 'active') =>
+  requestComposerDictation(target, 'release')
+
+export const onComposerDictationRequest = (handler: (target: ComposerTarget, kind: DictationRequestKind) => void) =>
+  subscribe<{ kind?: DictationRequestKind; target: ComposerTarget }>(DICTATION_EVENT, ({ kind, target }) =>
+    handler(target, kind ?? 'toggle')
+  )
 
 /** Mounted composer surfaces that are actually visible to the user (neither in an
  *  inactive keep-alive tab nor hidden beneath a route cover such as Library/Settings). */

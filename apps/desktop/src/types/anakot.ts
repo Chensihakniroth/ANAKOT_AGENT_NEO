@@ -37,6 +37,16 @@ export interface AudioTranscriptionResponse {
   transcript: string
 }
 
+/** `POST /api/audio/dictation` — one dictation clip through speech-to-text, the dictionary, the
+ *  snippets and the clean-up; `transcript` is what lands in the draft, `raw` what was heard. */
+export interface DictationResponse {
+  ok: boolean
+  provider?: string
+  transcript: string
+  raw: string
+  cleaned: boolean
+}
+
 export interface AudioSpeakResponse {
   ok: boolean
   data_url: string
